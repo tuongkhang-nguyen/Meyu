@@ -165,7 +165,7 @@ function Roster({ players, round, imageRoot, revealed, block, action }) {
   </section>
 }
 
-function Teacher({ view, connected, action, pending }) {
+function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
   const { room, round, players } = view
   const closeDialog = useRef(null)
   const revealDialog = useRef(null)
@@ -229,7 +229,7 @@ function Teacher({ view, connected, action, pending }) {
     {room.state === 'LOBBY' && <Invite code={room.code} />}
     {room.mode === 'LISTEN_PICTURE' && room.state !== 'FINISHED' &&
       <label className="reading-setting">
-        <input type="checkbox" role="switch" checked={room.showReadingPrompt !== false} disabled={block}
+        <input type="checkbox" role="switch" checked={pendingReadingPrompt ?? room.showReadingPrompt ?? true} disabled={block}
           onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
         <span>Hiện câu đọc trên màn bé</span>
       </label>}
@@ -405,7 +405,7 @@ function Room({ route }) {
     if (!connected || activeAction.current?.roundKey === roundKey) return
     if (endpoint === 'join' || endpoint === 'avatar') sound('tap')
     const controller = new AbortController()
-    const request = { roundKey, endpoint, choice: body.choice, pending: true, controller }
+    const request = { roundKey, endpoint, body, pending: true, controller }
     activeAction.current = request
     setOperation(request)
     try {
@@ -419,6 +419,8 @@ function Room({ route }) {
   }
 
   const teacherPage = route.page === 'teacher'
+  const pendingReadingPrompt = currentAction?.pending && currentAction.endpoint === 'settings'
+    ? currentAction.body.showReadingPrompt : undefined
   const choiceResolved = view?.selection || view?.room.state === 'ROUND_REVEALED'
   const actionError = currentAction?.endpoint === 'choices' && choiceResolved ? null : currentAction?.error
   const notice = error ?? (view?.role === 'ended' ? view.reason : null)
@@ -437,10 +439,11 @@ function Room({ route }) {
         {waiting && <p className="connection" role="status"><Icon name="wait" /> Đang chờ kết nối…</p>}
         {actionError && <p className="error action-error" role="alert">{actionError}</p>}
         {!view && !waiting && <p className="loading" role="status">Đang mở phòng…</p>}
-        {view?.role === 'teacher' && <Teacher view={view} connected={connected} action={action} pending={currentAction?.pending} />}
+        {view?.role === 'teacher' && <Teacher view={view} connected={connected} action={action}
+          pending={currentAction?.pending} pendingReadingPrompt={pendingReadingPrompt} />}
         {view?.role === 'guest' && <Guest view={view} connected={connected} action={action} pending={currentAction?.pending} />}
         {view?.role === 'child' && <Child view={view} connected={connected} action={action} pending={currentAction?.pending}
-          pendingChoice={connected && currentAction?.pending ? currentAction.choice : null} />}
+          pendingChoice={connected && currentAction?.pending ? currentAction.body.choice : null} />}
       </>}
     </main>
   </>

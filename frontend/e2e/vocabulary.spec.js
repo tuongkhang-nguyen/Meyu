@@ -143,9 +143,27 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     const childPrompt = child.locator('.child-prompt [lang="en"]')
     await expect(promptSwitch).toBeChecked()
     await expect(childPrompt).toHaveText(weather[1].prompt)
-    await promptSwitch.uncheck()
+    let releaseSettings
+    const settingsHeld = new Promise(resolve => { releaseSettings = resolve })
+    await teacher.route('**/settings', async route => {
+      await settingsHeld
+      await route.continue()
+    }, { times: 1 })
+    try {
+      await promptSwitch.uncheck()
+      await expect(promptSwitch).not.toBeChecked()
+      await expect(promptSwitch).toBeDisabled()
+      await expect(childPrompt).toHaveText(weather[1].prompt)
+    } finally {
+      releaseSettings()
+    }
     await expect(childPrompt).toHaveCount(0)
     await expect(child.getByRole('button', { name: 'Nghe câu đọc' })).toBeEnabled()
+    await teacher.route('**/settings', route => route.abort('failed'), { times: 1 })
+    await promptSwitch.click()
+    await expect(teacher.getByRole('alert')).toContainText('Chưa nhận được xác nhận')
+    await expect(promptSwitch).not.toBeChecked()
+    await expect(childPrompt).toHaveCount(0)
     await promptSwitch.check()
     await expect(childPrompt).toHaveText(weather[1].prompt)
     await expect(child.locator('.option-grid button')).toHaveCount(2)
