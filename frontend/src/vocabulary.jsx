@@ -642,8 +642,9 @@ function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
   const revealed = Boolean(selection)
   const view = {
     ...preview, selection, correct: selection ? selection === preview.answer : null,
+    spokenPrompt: preview.mode === 'LISTEN_PICTURE' ? preview.prompt : null,
     room: { mode: preview.mode, totalRounds: preview.totalRounds, stars: Number(starEarned),
-      state: revealed ? 'ROUND_REVEALED' : 'ROUND_OPEN' },
+      state: revealed ? 'ROUND_REVEALED' : 'ROUND_OPEN', showReadingPrompt: false },
   }
   return <>
     <div className="page-heading lesson-editor-heading"><h1>Xem trước</h1>

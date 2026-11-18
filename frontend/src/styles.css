@@ -40,6 +40,17 @@ svg { vertical-align: middle; }
   text-decoration: none;
 }
 .brand img { width: 44px; height: 44px; flex: none; }
+.audio-toggle, .speaker-button {
+  display: inline-grid; place-items: center; flex: none;
+  width: 64px; height: 64px; border-radius: 19px; border: 1px solid #99c9af;
+  background: #e2f4e8; color: #254f3d; cursor: pointer; touch-action: manipulation;
+}
+.audio-toggle { margin-inline-start: auto; }
+.topbar.has-audio .room-tag, .topbar.has-audio .avatar-tag { margin-inline-start: auto; }
+.topbar.has-audio :is(.room-tag, .avatar-tag) + .audio-toggle { margin-inline-start: 0; }
+.audio-toggle[aria-pressed="false"] { border-color: #d4c8bb; background: #f6eee5; color: #614e3d; }
+.speaker-button:hover:not(:disabled), .audio-toggle:hover { box-shadow: 0 2px 0 #325d4640; }
+.speaker-button:disabled { background: #f3efe7; border-color: #ddd5c8; color: #615f55; cursor: default; }
 .room-tag, .avatar-tag {
   background: #eaf0dd;
   border-radius: 100px;
@@ -228,6 +239,14 @@ textarea { resize: vertical; }
 .prompt-top > strong, .round-progress > span { padding: 6px 12px; border-radius: 100px; background: #eaf0dd; font-weight: 800; }
 .reading-label { color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: 19px; font-size: .93rem; }
 .teacher-main .prompt { font-family: Georgia, Cambria, serif; font-size: clamp(2.2rem, 4.5vw, 3.9rem); margin-top: 5px; }
+.teacher-prompt { display: flex; align-items: center; gap: 14px; }
+.teacher-prompt .prompt { min-width: 0; overflow-wrap: anywhere; }
+.reading-setting {
+  display: flex; align-items: center; gap: 10px; width: fit-content; margin: 0 0 16px;
+  padding: 9px 13px; border: 1px solid #d7e4d7; border-radius: 12px; background: #f4faee;
+  color: var(--green); font-weight: 750; cursor: pointer;
+}
+.reading-setting input { width: 22px; height: 22px; accent-color: #2e6f54; }
 .preview-options { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 18px; }
 .preview-option { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 3px; font-weight: 800; border-radius: 10px; }
 .preview-option svg:first-child { width: 36px; }
@@ -376,6 +395,17 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 .answer-card .answer-example { margin-top: 3px; color: var(--muted); }
 .answer-card .choice-image, .answer-card .vocabulary-animal, .answer-animal { width: 72px; height: 72px; object-fit: contain; }
 .answer-card .choice-picture { font-size: 2.6rem; }
+.round-listening {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  margin: 0 auto 18px; max-width: 580px;
+}
+.round-listening:empty { display: none; }
+.child-prompt {
+  display: grid; gap: 3px; min-width: 0; padding: 8px 13px;
+  text-align: left; background: #f4edfa; border: 1px solid #ddcfe9; border-radius: 14px; color: #4e3965;
+}
+.child-prompt span { font-size: .82rem; }
+.child-prompt strong { font-size: clamp(1.05rem, 4.4vw, 1.45rem); overflow-wrap: anywhere; }
 .choice-status, .wait-label {
   display: flex;
   align-items: center;
@@ -658,6 +688,10 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   .shell, .topbar { width: calc(100% - 26px); }
   .brand { gap: 7px; font-size: .98rem; }
   .brand img { width: 36px; height: 36px; }
+  .topbar.has-audio { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding-block: 5px; }
+  .topbar.has-audio .brand { grid-column: 1; grid-row: 1; }
+  .topbar.has-audio :is(.room-tag, .avatar-tag) { grid-column: 1; grid-row: 2; margin: 0; justify-self: start; }
+  .topbar.has-audio .audio-toggle { grid-column: 2; grid-row: 1 / span 2; }
   .room-tag { padding: 7px 9px; font-size: .78rem; }
   .page-heading { align-items: start; }
   .page-heading h1 { font-size: clamp(1.75rem, 8vw, 2.5rem); }
@@ -676,4 +710,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .animal-button.tile-chosen, .animal-button.tile-sending, .animal-button.answer-revealed,
+  .animal-button.choice-revealed, .garden-celebration .garden-mascot { animation: none; }
+  .star-flight, .answer-sparkles { display: none; }
 }

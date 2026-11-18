@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Animal, animalNames, Farm, Garden, Icon, participantName, Star, Stars } from './art.jsx'
+import { AudioProvider, AudioToggle, SpeakerButton, useGameAudio } from './audio.jsx'
 import { choiceColors, ChoiceContent, choiceLabel, Picture, RoundClue, RoundGame, vocabularyModes } from './play.jsx'
 import { attemptKey, maxDisplayName, messageFor, roomRoute } from './room.js'
 import { useRoom } from './useRoom.js'
@@ -9,8 +10,8 @@ import './styles.css'
 
 const title = 'Little English Quest'
 
-function Header({ avatar, code, name }) {
-  return <header className="topbar">
+function Header({ avatar, code, name, audio = false }) {
+  return <header className={'topbar' + (audio ? ' has-audio' : '')}>
     <a className="brand" href="/">
       <img src="/art/rabbit.svg" alt="" width="44" height="44" />
       <span>{title}</span>
@@ -19,6 +20,7 @@ function Header({ avatar, code, name }) {
       <Animal animal={avatar} /><span>{participantName({ name, avatar })}</span>
     </div>}
     {code && <div className="room-tag">Phòng <strong>{code}</strong></div>}
+    {audio && <AudioToggle />}
   </header>
 }
 
@@ -225,6 +227,12 @@ function Teacher({ view, connected, action, pending }) {
       </form>
     </dialog>
     {room.state === 'LOBBY' && <Invite code={room.code} />}
+    {room.mode === 'LISTEN_PICTURE' && room.state !== 'FINISHED' &&
+      <label className="reading-setting">
+        <input type="checkbox" role="switch" checked={room.showReadingPrompt !== false} disabled={block}
+          onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
+        <span>Hiện câu đọc trên màn bé</span>
+      </label>}
     {room.state === 'FINISHED' ? <Finished room={room} /> :
       <div className="teacher-grid">
         <section className="panel teacher-main">
@@ -242,7 +250,10 @@ function Teacher({ view, connected, action, pending }) {
             <p className="reading-label"><Icon name="book" /> {
               !game || room.mode === 'LISTEN_PICTURE' ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
             }</p>
-            <h2 className="prompt" lang="en">{view.prompt}</h2>
+            <div className="teacher-prompt">
+              <h2 className="prompt" lang="en">{view.prompt}</h2>
+              <SpeakerButton text={view.prompt} label="Nghe thử câu đọc" />
+            </div>
             <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
             <div className="preview-options">{round.options.map((choice, index) =>
               <div key={choice} className={'preview-option ' + (game ? choiceColors[index] : choice)}>
@@ -344,6 +355,13 @@ function Child({ view, action, connected, pending, pendingChoice }) {
 }
 
 function Finished({ room }) {
+  const { sound } = useGameAudio()
+  const celebrated = useRef(false)
+  useEffect(() => {
+    if (celebrated.current) return
+    celebrated.current = true
+    sound('fanfare')
+  }, [sound])
   const garden = Boolean(vocabularyModes[room.mode])
   const fullGarden = room.stars === room.totalRounds
   return <section className="finished child-page">
@@ -368,6 +386,7 @@ function Notice({ code, teacher, detail }) {
 
 function Room({ route }) {
   const { view, error, connected, waiting, send } = useRoom(route.code)
+  const { sound } = useGameAudio()
   const activeAction = useRef(null)
   const [operation, setOperation] = useState(null)
   const roundKey = attemptKey(view?.round)
@@ -384,6 +403,7 @@ function Room({ route }) {
 
   async function action(endpoint, body) {
     if (!connected || activeAction.current?.roundKey === roundKey) return
+    if (endpoint === 'join' || endpoint === 'avatar') sound('tap')
     const controller = new AbortController()
     const request = { roundKey, endpoint, choice: body.choice, pending: true, controller }
     activeAction.current = request
@@ -410,7 +430,7 @@ function Room({ route }) {
   }, [teacherPage, roomMode])
 
   return <>
-    <Header code={teacherPage && view?.role === 'teacher' ? route.code : null} avatar={view?.avatar} name={view?.name} />
+    <Header code={teacherPage && view?.role === 'teacher' ? route.code : null} avatar={view?.avatar} name={view?.name} audio />
     <main className={'shell room-content ' + (teacherPage ? 'teacher-page' : '')}>
       {notice ? <Notice code={notice} teacher={teacherPage} /> : <>
         {waiting && <p className="connection" role="status"><Icon name="wait" /> Đang chờ kết nối…</p>}
@@ -430,8 +450,8 @@ function App() {
   if (route) return <Room route={route} />
   if (location.pathname === '/') return <Home />
   const lesson = /^\/lessons(?:\/([0-9a-f-]{36}))?\/?$/i.exec(location.pathname)
-  if (lesson || /^\/vocabulary\/?$/.test(location.pathname)) return <><Header /><TeacherLibrary lessonId={lesson?.[1]} /></>
+  if (lesson || /^\/vocabulary\/?$/.test(location.pathname)) return <><Header audio /><TeacherLibrary lessonId={lesson?.[1]} /></>
   return <><Header /><main className="shell"><Notice code="ROOM_NOT_FOUND" /></main></>
 }
 
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<AudioProvider><App /></AudioProvider>)

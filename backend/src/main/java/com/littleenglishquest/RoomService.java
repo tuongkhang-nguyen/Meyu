@@ -138,6 +138,19 @@ class RoomService {
         });
     }
 
+    RoomView setReadingPrompt(String code, String sessionId, boolean visible) {
+        return access(code, room -> {
+            room.requireActive();
+            room.requireTeacher(sessionId);
+            room.requireState(LOBBY, ROUND_OPEN, ROUND_REVEALED);
+            if (room.showReadingPrompt != visible) {
+                room.showReadingPrompt = visible;
+                room.revision++;
+            }
+            return room.view(sessionId);
+        });
+    }
+
     private static String optionalName(String name) {
         if (name == null || name.codePoints().allMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
             return null;
@@ -295,6 +308,7 @@ class RoomService {
         String teacherName;
         String lessonName;
         RoomView.State state = LOBBY;
+        boolean showReadingPrompt = true;
         long revision = 1;
         int questionIndex = -1;
         UUID attemptId;
@@ -443,7 +457,7 @@ class RoomService {
 
         RoomView view(String sessionId) {
             RoomView.RoomInfo info = new RoomView.RoomInfo(code, state, revision, starredRounds.size(), mode, totalRounds,
-                teacherName, choices.size(), players.size());
+                teacherName, choices.size(), players.size(), showReadingPrompt);
             if (state == CLOSED) {
                 return new RoomView.Ended(info, endReason);
             }
@@ -467,7 +481,9 @@ class RoomService {
             if (participant != null) {
                 String selection = playing ? choices.get(sessionId) : null;
                 Boolean correct = revealed && selection != null ? question.answer().equals(selection) : null;
-                return new RoomView.Child(info, round, participant.avatar(), participant.name(), selection,
+                String spokenPrompt = state == ROUND_OPEN && (mode == GameDeck.Mode.LISTEN_PICTURE || mode == GameDeck.Mode.FARM)
+                    ? question.prompt() : null;
+                return new RoomView.Child(info, round, participant.avatar(), participant.name(), selection, spokenPrompt,
                     revealed ? question.answer() : null,
                     revealed ? question.answerMeaning() : null,
                     revealed ? question.answerPrompt() : null,

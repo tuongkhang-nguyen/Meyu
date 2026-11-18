@@ -45,10 +45,36 @@ const messages = {
   ALREADY_CHOSEN: 'Con đã chọn hình cho lượt này rồi.',
   WAITING_FOR_CHOICES: 'Cô có thể chờ thêm hoặc mở đáp án ngay.',
   INVALID_STATE: 'Phòng vừa chuyển bước. Hãy thử lại ở màn hình hiện tại.',
+  INVALID_REQUEST: 'Cô hãy thử lại thao tác này.',
   NETWORK: 'Chưa nhận được xác nhận. Hãy kiểm tra kết nối rồi thử lại.',
 }
 
 export const maxDisplayName = 32
+const audioKey = 'little-english-quest.audio'
+
+export function audioPreference() {
+  try {
+    return globalThis.localStorage?.getItem(audioKey) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function saveAudioPreference(enabled) {
+  try {
+    globalThis.localStorage?.setItem(audioKey, enabled ? 'on' : 'off')
+  } catch {
+    // The in-memory setting still applies.
+  }
+}
+
+export function roundAudioText({ room, round, answerWord, spokenPrompt }) {
+  if (room.state === 'ROUND_REVEALED') return answerWord
+  if (room.mode === 'PICTURE_WORD' || room.mode === 'MEANING_WORD') {
+    return round.options.map(choice => round.labels?.[choice]).filter(Boolean).join('. ')
+  }
+  return spokenPrompt
+}
 
 export function messageFor(code) {
   return messages[code] || 'Có lỗi xảy ra. Hãy thử lại nhé.'

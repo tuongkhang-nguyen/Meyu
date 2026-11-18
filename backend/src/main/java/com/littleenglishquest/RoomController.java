@@ -35,6 +35,7 @@ class RoomController {
     record ChoiceRequest(String roundId, UUID attemptId, String choice) {}
     record AvatarRequest(String avatar) {}
     record NameRequest(String name) {}
+    record SettingsRequest(Boolean showReadingPrompt) {}
 
     private final RoomService rooms;
     private final TeacherSessions teachers;
@@ -120,6 +121,16 @@ class RoomController {
                                    @RequestBody ChoiceRequest body) {
         OriginPolicy.require(request);
         return ok(rooms.choose(code, TeacherSessions.sessionId(request), body.roundId(), body.attemptId(), body.choice()));
+    }
+
+    @PostMapping("/rooms/{code}/settings")
+    ResponseEntity<RoomView> settings(HttpServletRequest request, @PathVariable String code,
+                                      @RequestBody SettingsRequest body) {
+        OriginPolicy.require(request);
+        if (body.showReadingPrompt() == null) {
+            throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
+        }
+        return ok(rooms.setReadingPrompt(code, TeacherSessions.sessionId(request), body.showReadingPrompt()));
     }
 
     static <T> ResponseEntity<T> ok(T body) {

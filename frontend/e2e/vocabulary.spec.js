@@ -139,6 +139,15 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     expect((await child.request.get(baseURL + replacement)).status()).toBe(403)
     await teacher.getByRole('button', { name: 'Bắt đầu' }).click()
     await expect(teacher.getByRole('heading', { name: weather[1].prompt })).toBeVisible()
+    const promptSwitch = teacher.getByRole('switch', { name: 'Hiện câu đọc trên màn bé' })
+    const childPrompt = child.locator('.child-prompt [lang="en"]')
+    await expect(promptSwitch).toBeChecked()
+    await expect(childPrompt).toHaveText(weather[1].prompt)
+    await promptSwitch.uncheck()
+    await expect(childPrompt).toHaveCount(0)
+    await expect(child.getByRole('button', { name: 'Nghe câu đọc' })).toBeEnabled()
+    await promptSwitch.check()
+    await expect(childPrompt).toHaveText(weather[1].prompt)
     await expect(child.locator('.option-grid button')).toHaveCount(2)
     const first = await (await child.request.get(roomApi)).json()
     for (const field of ['prompt', 'answer', 'answerWord', 'answerMeaning', 'answerPrompt', 'answerPicture',
@@ -156,8 +165,8 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     expect(await child.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     for (const tile of await child.locator('.option-grid button').all()) {
       const bounds = await tile.boundingBox()
-      expect(bounds.width).toBeGreaterThanOrEqual(48)
-      expect(bounds.height).toBeGreaterThanOrEqual(48)
+      expect(bounds.width).toBeGreaterThanOrEqual(64)
+      expect(bounds.height).toBeGreaterThanOrEqual(64)
     }
     await child.screenshot({ path: testInfo.outputPath('round-mobile.png') })
     await child.getByRole('button', { name: childChoice, exact: true }).tap()

@@ -36,6 +36,8 @@ const iconPaths = {
   edit: <path d="m14 5 5 5M4 20l4-1 12-12-4-4L4 15Z" />,
   leave: <path d="M11 4H4v16h7m2-12 4 4-4 4m-4-4h12" />,
   wait: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
+  speaker: <><path d="M11 4 5 9H2v6h3l6 5z" /><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" /></>,
+  muted: <><path d="M11 4 5 9H2v6h3l6 5z" /><path d="m16 9 6 6m0-6-6 6" /></>,
 }
 
 export function Icon({ name, size = 20 }) {

@@ -1,5 +1,8 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { Animal, animalNames, Icon, Star, Stars } from './art.jsx'
+import { SpeakerButton, useGameAudio } from './audio.jsx'
+import { roundAudioText } from './room.js'
+import { cancelSpeech } from './speech.js'
 
 export const vocabularyModes = {
   LISTEN_PICTURE: {
@@ -63,8 +66,12 @@ const feedback = {
 }
 
 export function RoundGame({ view, choose, connected = true, pendingChoice }) {
-  const { room, round, selection, answer, answerWord, answerMeaning, answerPrompt, answerPicture, correct } = view
+  const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture, correct } = view
+  const { hear, sound } = useGameAudio()
+  const previousStars = useRef(room.stars)
+  const heardAttempt = useRef(null)
   const revealed = room.state === 'ROUND_REVEALED'
+  const attemptId = round.attemptId
   const game = vocabularyModes[room.mode]
   const total = room.totalRounds ?? 3
   const playerCount = room.playerCount ?? 0
@@ -74,12 +81,32 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
   const status = revealed
     ? correct === true ? 'right' : correct === false ? 'wrong' : 'revealed'
     : selection ? 'chosen' : pendingChoice ? 'sending' : null
+  const showPrompt = !revealed && room.mode === 'LISTEN_PICTURE' && room.showReadingPrompt !== false && spokenPrompt
+
+  useEffect(() => () => cancelSpeech(), [attemptId])
+  useEffect(() => {
+    const earned = room.stars > previousStars.current
+    previousStars.current = room.stars
+    if (!revealed) {
+      heardAttempt.current = null
+      return
+    }
+    if (heardAttempt.current === attemptId) return
+    heardAttempt.current = attemptId
+    if (correct !== null && correct !== undefined) sound(correct ? 'ding' : 'soft')
+    if (earned) sound('star', 0.20)
+    hear(answerWord)
+  }, [revealed, attemptId, room.stars, correct, answerWord, hear, sound])
 
   return <section className={'child-page play-board' + (revealed ? ' play-board-revealed' : '') +
     (game ? ' garden-round' : '')}>
     <div className="round-progress"><span>Vòng {round.number}/{total}</span>
       <Stars count={room.stars} total={total} animate /></div>
     <h1>{revealed ? <>Đáp án là <span lang={game ? 'en' : undefined}>{answerLabel}</span>!</> : game?.title ?? 'Nghe và chạm hình'}</h1>
+    {!revealed && <div className="round-listening">
+      <SpeakerButton text={roundAudioText(view)} label={spokenPrompt ? 'Nghe câu đọc' : 'Nghe các từ để chọn'} />
+      {showPrompt && <p className="child-prompt"><span>Câu cô đọc</span> <strong lang="en">{spokenPrompt}</strong></p>}
+    </div>}
     {!revealed && <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />}
     <div className={'option-grid' + (game ? ' vocabulary-options' : '') + (round.options.length === 2 ? ' two-options' : '')}>
       {round.options.map((choice, index) => {
@@ -105,7 +132,10 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
         return revealed
           ? <div className={cardClass + ' revealed-option'} key={choice} role="img" aria-label={label}>{content}</div>
           : <button className={cardClass} key={choice} type="button" aria-label={label} aria-pressed={selected}
-              disabled={!connected || Boolean(pendingChoice || selection)} onClick={() => choose(choice)}>{content}</button>
+              disabled={!connected || Boolean(pendingChoice || selection)} onClick={() => {
+                sound('tap')
+                choose(choice)
+              }}>{content}</button>
       })}
     </div>
     <p className="choice-status" role="status">{status && <span className={'choice-feedback ' + status}>
@@ -120,6 +150,7 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
         {answerMeaning && <p>{answerMeaning}</p>}
         {answerPrompt && <p className="answer-example" lang="en">{answerPrompt}</p>}
       </div>
+      <SpeakerButton text={answerWord} label="Nghe từ đúng" />
     </section>}
     {!revealed && playerCount > 0 && <div className="class-progress">
       <span><Icon name="users" size={18} /> {submitted}/{playerCount} bé đã chọn</span>
