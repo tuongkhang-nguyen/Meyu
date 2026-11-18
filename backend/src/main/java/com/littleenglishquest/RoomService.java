@@ -392,7 +392,7 @@ class RoomService {
         }
 
         void revealIfEveryoneChose() {
-            if (state == ROUND_OPEN && !players.isEmpty() && choices.size() == players.size()) {
+            if (state == ROUND_OPEN && choices.size() == players.size()) {
                 reveal();
             }
         }

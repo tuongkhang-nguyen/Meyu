@@ -147,14 +147,14 @@ class RoomServiceTest {
         rooms.choose(code, "third", round.roundId(), round.attemptId(), "cow");
         assertError("TEACHER_ONLY", () -> rooms.command(code, "first", KICK, null, null, "duck"));
         assertError("PLAYER_NOT_FOUND", () -> rooms.command(code, "teacher", KICK, null, null, "horse"));
-        var withoutChoice = (RoomView.Teacher) rooms.command(code, "teacher", KICK, null, null, "pig");
-        assertThat(withoutChoice.room().submittedCount()).isEqualTo(1);
-        assertThat(withoutChoice.room().state()).isEqualTo(ROUND_OPEN);
+        var afterRemovingSubmitter = (RoomView.Teacher) rooms.command(code, "teacher", KICK, null, null, "pig");
+        assertThat(afterRemovingSubmitter.room().submittedCount()).isEqualTo(1);
+        assertThat(afterRemovingSubmitter.room().state()).isEqualTo(ROUND_OPEN);
 
         int eventCount = updates.size();
         var revealed = (RoomView.Teacher) rooms.command(code, "teacher", KICK, null, null, "duck");
         assertThat(updates).hasSize(eventCount + 1);
-        assertThat(revealed.room().revision()).isEqualTo(withoutChoice.room().revision() + 1);
+        assertThat(revealed.room().revision()).isEqualTo(afterRemovingSubmitter.room().revision() + 1);
         assertThat(revealed.room().state()).isEqualTo(ROUND_REVEALED);
         assertThat(revealed.room().stars()).isEqualTo(1);
         var removed = (RoomView.Guest) rooms.snapshot(code, "second");
@@ -164,6 +164,17 @@ class RoomServiceTest {
         var rejoined = (RoomView.Child) rooms.join(code, "second", "goat");
         assertThat(rejoined.avatar()).isEqualTo("goat");
         assertThat(rejoined.selection()).isNull();
+    }
+
+    @Test
+    void removingTheOnlyChildOpensTheAnswerWithoutAwardingAStar() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "first", "rabbit");
+        rooms.command(code, "teacher", START, null, null);
+        var kicked = (RoomView.Teacher) rooms.command(code, "teacher", KICK, null, null, "rabbit");
+        assertThat(kicked.room().state()).isEqualTo(ROUND_REVEALED);
+        assertThat(kicked.room().playerCount()).isZero();
+        assertThat(kicked.room().stars()).isZero();
     }
 
     @Test
