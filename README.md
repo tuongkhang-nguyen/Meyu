@@ -43,16 +43,24 @@ Trong PowerShell, có thể dùng `npm.cmd run dev -- --port 5174` để truyề
 4. Chọn **Nghe và chạm hình**, **Nhìn hình, chọn từ** hoặc **Đọc nghĩa, chọn từ**. Mặc định là **Nghe và chạm hình** với 2 phương án. Cô có thể chọn 3 phương án nếu bài có đủ thẻ. Hai kiểu dùng hình yêu cầu hình riêng cho mỗi thẻ. Kiểu đọc nghĩa yêu cầu nghĩa tiếng Việt riêng cho mỗi thẻ. Với kiểu nghe, câu đọc có thể để trống để màn cô hiện từ tiếng Anh.
 5. Bấm **Lưu bài** bất kỳ lúc nào, kể cả khi còn thẻ thiếu dữ liệu. **Xem trước** cho cô thử vòng đầu dưới giao diện của bé. Cô có thể **Tạo phòng** ngay trong thư viện hoặc trên màn soạn. Nút **Lưu và tạo phòng** xuất hiện khi bài đang có thay đổi chưa lưu.
 
-Server mở một vòng cho mỗi thẻ theo thứ tự cô đã sắp xếp và xáo các lựa chọn trong từng vòng. Phòng giữ phiên bản bài tại lúc mở, vì vậy cô có thể tiếp tục sửa bài gốc cho nhóm khác trong thư viện.
+Server mở một vòng chính cho mỗi thẻ theo thứ tự cô đã sắp xếp và xáo các lựa chọn trong từng vòng. Phòng giữ phiên bản bài tại lúc mở, vì vậy cô có thể tiếp tục sửa bài gốc cho nhóm khác trong thư viện.
+
+## Giới thiệu, ôn và tổng kết
+
+- Khi cô tạo phòng từ thư viện, **Giới thiệu từ trước khi chơi** bật mặc định với bài có từ 3 thẻ. **Tự chèn vòng ôn** bật mặc định cho phòng bài học. Bài thử Farm và yêu cầu API cũ bỏ qua hai tùy chọn sẽ bắt đầu chơi ngay và chạy số vòng chính.
+- Trong phần giới thiệu, cô chuyển thẻ hoặc bỏ qua để vào chơi. Màn bé phát từ tiếng Anh khi chuyển thẻ sau khi bé đã tương tác với trang.
+- Một vòng đạt khi ít nhất 50% số bé trong vòng chọn đúng, làm tròn lên. Khi bật tự ôn, mỗi từ chưa đạt được thêm tối đa một vòng sau hai vòng kế tiếp, hoặc ở cuối bài nếu còn ít vòng hơn. Vòng ôn dùng chung quỹ sao và có thể thêm một sao. **Cho cả lớp thử lại** vẫn dùng cùng vòng hiện tại.
+- Màn tổng kết của cô tính lần trả lời **đầu tiên đã gửi** cho mỗi từ. Lượt bỏ qua được tính là chưa trả lời. Chip từ nhầm ghi một từ mỗi bé từng chọn sai. Danh sách từ khó gồm các từ từng chưa đạt, xếp theo số bé khác nhau chọn sai. Cô có thể **Sao chép tóm tắt** hoặc tạo bài ôn chỉ gồm các thẻ khó, với ảnh của thẻ được giữ lại. Bài ôn có một thẻ vẫn lưu được và mở trong trình soạn bài. Cô có thể thêm thẻ trước khi tạo phòng cho bài đó.
+- Lựa chọn, tên bé và kết quả chỉ nằm trong RAM. Màn tổng kết còn xem được đến khi cô đóng phòng hoặc phòng hết hạn. Bài ôn được cô tạo chỉ lưu từ vựng, nghĩa, hình và câu đọc.
 
 ## Thử vai cô và hai bé
 
 1. Trong trình duyệt thường, tạo bài **Colors**. Dùng **Nhập nhanh từ vựng** để dán `red`, `blue` và `yellow` trên ba dòng. Gắn một hình cho mỗi từ và bấm **Lưu bài**. Khi **Tạo phòng**, nhập tên giáo viên rồi **Sao chép link**. **Bài chơi thử** trên trang chủ mở trò nông trại.
 2. Mở link trong hai hồ sơ trình duyệt độc lập, chẳng hạn một cửa sổ riêng tư của Chrome và một cửa sổ khác của Firefox. Hai tab cùng hồ sơ dùng chung phiên. Bé chạm vào con vật để vào ngay với tên như **Bạn Thỏ**. Bé có thể nhập tên khi vào hoặc thêm tên và đổi con vật trong phòng chờ. Cô bấm vào tên của từng bé để sửa hoặc chọn **Mời bạn ra** nếu cần. Bé được mời ra vẫn có thể vào lại bằng link.
-3. Cô bấm **Bắt đầu** và đọc câu trên màn cô nếu chọn **Nghe và chạm hình**. Bé thấy lựa chọn của mình và tiến độ của lớp, còn cô thấy lựa chọn của từng bé. Đáp án tự mở khi đủ lượt chọn. Cô cũng có thể bấm **Mở đáp án ngay** để cả lớp đi tiếp khi còn bé chưa chọn.
+3. Cô bấm **Bắt đầu** và giới thiệu thẻ nếu đã bật tùy chọn. Trong **Nghe và chạm hình**, cô đọc câu trên màn của cô. Bé thấy lựa chọn của mình và các avatar đã chọn, còn cô thấy lựa chọn của từng bé. Đáp án tự mở khi đủ lượt chọn. Cô cũng có thể bấm **Mở đáp án ngay** để cả lớp đi tiếp khi còn bé chưa chọn.
 4. Mỗi vòng được tối đa một sao nếu ít nhất một nửa số bé trong vòng chọn đúng, làm tròn lên. Bé vào giữa vòng được tính vào ngưỡng. Khi mở sớm, bé chưa chọn vẫn xem được đáp án và được ghi nhận là bỏ qua. **Cho cả lớp thử lại** giữ các sao đã nhận và có thể nhận sao của vòng chưa đạt. Bé mất mạng có thể nối lại với cùng tên, avatar và lựa chọn đã gửi. **Hoàn thành bài** hiện màn chúc mừng sau vòng cuối. Khi cô xác nhận **Đóng phòng**, link mời hết hiệu lực và bài vẫn nằm trong thư viện.
 5. Nút loa phát câu đọc hoặc các phương án tiếng Anh, tùy kiểu chơi. Khi đáp án mở, bé có thể nghe từ đúng và xem hình, nghĩa, câu mẫu theo nội dung cô đã nhập. Trong **Nghe và chạm hình**, mục **Hiện câu đọc trên màn bé** mặc định bật. Cô có thể ẩn dòng chữ, bé vẫn bấm loa để nghe câu. Nút **Âm thanh** trên thanh đầu trang tắt cả phát âm và hiệu ứng trên trình duyệt đang dùng.
-5. Trong lúc chơi, tải lại màn cô hoặc một bé đã chọn hình để kiểm tra phiên được giữ. Có thể tạm ngắt mạng ở một bé, cho cô sang câu mới rồi bật mạng để kiểm tra việc nối lại.
+6. Trong lúc chơi, tải lại màn cô hoặc một bé đã chọn hình để kiểm tra phiên được giữ. Có thể tạm ngắt mạng ở một bé, cho cô sang câu mới rồi bật mạng để kiểm tra việc nối lại.
 
 Khi dạy thật, cô gửi **link HTTPS trên domain của lớp** vào Google Meet. Link `127.0.0.1` hoặc `localhost` chỉ mở được trên máy đang chạy app. Trên điện thoại, bé có thể mở link ở trình duyệt rồi dùng bộ chuyển ứng dụng để quay lại Meet khi cần nghe cô. Nếu Meet hỗ trợ thu nhỏ trên thiết bị, bé có thể dùng chế độ đó. Với lớp có hai thiết bị mỗi bé, một thiết bị mở Meet và thiết bị kia mở link trò chơi.
 

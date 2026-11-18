@@ -109,6 +109,9 @@ test('Colors hides results until the last player chooses and reveals for the who
     }
     await expect(child.locator('.choice-status')).toHaveText(waiting)
     await expect(child.locator('.tile-chosen')).toHaveCount(1)
+    await expect(child.getByRole('img', { name: 'Thỏ đã chọn' })).toBeVisible()
+    await expect(child.getByRole('img', { name: 'Gà con đang chờ' })).toBeVisible()
+    await expect(child.locator('.waiting-rabbit')).toBeVisible()
     await expect(child.locator('.tile-right, .tile-wrong')).toHaveCount(0)
     await expect(teacher.getByText('Đã chọn 1/2', { exact: true })).toBeVisible()
     await expect(teacher.getByText('1 bé chưa chọn', { exact: true })).toBeVisible()

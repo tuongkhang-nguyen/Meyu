@@ -307,6 +307,10 @@ class RoomService {
         if (room == null) {
             throw new RoomError(NOT_FOUND, "ROOM_NOT_FOUND");
         }
+        return access(room, action);
+    }
+
+    private <T> T access(Room room, Function<Room, T> action) {
         boolean changed = false;
         try {
             synchronized (room) {
@@ -328,18 +332,12 @@ class RoomService {
     @Scheduled(fixedDelay = 1000)
     void expireRooms() {
         Instant now = clock.instant();
-        rooms.forEach((code, room) -> {
-            boolean expired;
-            synchronized (room) {
-                expired = room.expire(now);
-                if (room.purgeAt != null && !now.isBefore(room.purgeAt)) {
-                    rooms.remove(code, room);
-                }
+        rooms.forEach((code, entry) -> access(entry, room -> {
+            if (room.purgeAt != null && !now.isBefore(room.purgeAt)) {
+                rooms.remove(code, room);
             }
-            if (expired) {
-                events.publishEvent(new Changed(code));
-            }
-        });
+            return null;
+        }));
     }
 
     private record ScheduledRound(int cardIndex, GameDeck.Question question, boolean review) {}
@@ -518,12 +516,10 @@ class RoomService {
             state = ROUND_REVEALED;
         }
 
-        boolean expire(Instant now) {
+        void expire(Instant now) {
             if (state != CLOSED && !now.isBefore(expiresAt)) {
                 end("ROOM_EXPIRED", now);
-                return true;
             }
-            return false;
         }
 
         void end(String reason, Instant now) {
@@ -598,12 +594,15 @@ class RoomService {
                 Boolean correct = revealed && selection != null ? question.answer().equals(selection) : null;
                 String spokenPrompt = state == ROUND_OPEN && (mode == GameDeck.Mode.LISTEN_PICTURE || mode == GameDeck.Mode.FARM)
                     ? question.prompt() : null;
+                List<RoomView.AvatarStatus> readiness = state == ROUND_OPEN ? players.entrySet().stream()
+                    .map(entry -> new RoomView.AvatarStatus(entry.getValue().avatar(), choices.containsKey(entry.getKey())))
+                    .toList() : null;
                 return new RoomView.Child(info, round, participant.avatar(), participant.name(), selection, spokenPrompt,
                     revealed ? question.answer() : null,
                     revealed ? question.answerMeaning() : null,
                     revealed ? question.answerPrompt() : null,
                     revealed ? question.answerPicture() : null,
-                    revealed ? question.answerWord() : null, correct, state == LOBBY ? availableAvatars() : null, intro);
+                    revealed ? question.answerWord() : null, correct, state == LOBBY ? availableAvatars() : null, intro, readiness);
             }
             if (state == FINISHED) {
                 return new RoomView.Ended(info, "ROOM_FINISHED");

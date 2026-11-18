@@ -80,7 +80,14 @@ class RoomControllerTest {
             .andExpect(jsonPath("$.name").value("Tú Anh"))
             .andExpect(jsonPath("$.prompt").doesNotExist()).andExpect(jsonPath("$.players").doesNotExist())
             .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.selection").doesNotExist())
-            .andExpect(jsonPath("$.correct").doesNotExist());
+            .andExpect(jsonPath("$.correct").doesNotExist())
+            .andExpect(jsonPath("$.readiness[0].avatar").value("rabbit"))
+            .andExpect(jsonPath("$.readiness[0].submitted").value(false))
+            .andExpect(jsonPath("$.readiness[1].avatar").value("pig"))
+            .andExpect(jsonPath("$.readiness[1].submitted").value(true))
+            .andExpect(jsonPath("$.readiness[1].name").doesNotExist())
+            .andExpect(jsonPath("$.readiness[1].selection").doesNotExist())
+            .andExpect(jsonPath("$.readiness[1].correct").doesNotExist());
         mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.players[1].selectedWord").value("duck"))
             .andExpect(jsonPath("$.players[1].correct").doesNotExist()).andExpect(jsonPath("$.answer").doesNotExist());
         mvc.perform(post(root + "/choices").header("Origin", "http://localhost").session(child)
@@ -100,7 +107,7 @@ class RoomControllerTest {
             .andExpect(status().isOk());
         mvc.perform(get(root).session(child)).andExpect(jsonPath("$.answer").value("duck"))
             .andExpect(jsonPath("$.answerWord").value("duck")).andExpect(jsonPath("$.selection").value("cow"))
-            .andExpect(jsonPath("$.players").doesNotExist());
+            .andExpect(jsonPath("$.players").doesNotExist()).andExpect(jsonPath("$.readiness").doesNotExist());
         mvc.perform(get("/api/rooms/A2345678")).andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("ROOM_NOT_FOUND"));
     }

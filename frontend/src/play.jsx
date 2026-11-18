@@ -87,8 +87,26 @@ const feedback = {
   revealed: ['eye', 'Mình xem đáp án nhé!'],
 }
 
+function ClassAvatars({ readiness, waiting }) {
+  const submitted = readiness.filter(player => player.submitted).length
+  return <div className="class-ready">
+    {waiting && <Animal animal="rabbit" className="waiting-rabbit" />}
+    <p className="class-ready-count" role="status">{submitted}/{readiness.length} bé đã chọn</p>
+    <ul role="list" className="class-avatars" aria-label="Trạng thái chọn của lớp">
+      {readiness.map(({ avatar, submitted }) => <li key={avatar}>
+        <span role="img" aria-label={animalNames[avatar] + (submitted ? ' đã chọn' : ' đang chờ')}
+          className={'animal-disc class-avatar ' + avatar + (submitted ? ' is-ready' : '')}>
+          <Animal animal={avatar} />
+          {submitted && <span className="ready-mark"><Icon name="check" size={14} /></span>}
+        </span>
+      </li>)}
+    </ul>
+  </div>
+}
+
 export function RoundGame({ view, choose, connected = true, pendingChoice }) {
-  const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture, correct } = view
+  const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture,
+    correct, readiness } = view
   const { hear, sound } = useGameAudio()
   const previousStars = useRef(room.stars)
   const heardAttempt = useRef(null)
@@ -96,8 +114,6 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
   const attemptId = round.attemptId
   const game = vocabularyModes[room.mode]
   const total = room.totalRounds ?? 3
-  const playerCount = room.playerCount ?? 0
-  const submitted = room.submittedCount ?? 0
   const imageRoot = room.code ? '/api/rooms/' + room.code + '/images/' : '/api/lessons/images/'
   const answerLabel = revealed && (game && answerWord || choiceLabel(round, answer))
   const status = revealed
@@ -177,9 +193,6 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
       </div>
       <SpeakerButton text={answerWord} label="Nghe từ đúng" />
     </section>}
-    {!revealed && playerCount > 0 && <div className="class-progress">
-      <span><Icon name="users" size={18} /> {submitted}/{playerCount} bé đã chọn</span>
-      <progress aria-label="Số bé đã chọn" value={submitted} max={playerCount} />
-    </div>}
+    {!revealed && readiness?.length > 0 && <ClassAvatars readiness={readiness} waiting={Boolean(selection)} />}
   </section>
 }

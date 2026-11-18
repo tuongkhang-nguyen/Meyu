@@ -186,6 +186,22 @@ class RoomServiceTest {
     }
 
     @Test
+    void finishedReportExpiresWithTheRoom() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "first", "rabbit");
+        var view = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        for (int index = 0; index < 3; index++) {
+            rooms.command(code, "teacher", REVEAL, view.round().roundId(), view.round().attemptId());
+            view = next(code, view);
+        }
+        assertThat(view.report()).isNotNull();
+        clock.advance(Duration.ofHours(2));
+        rooms.expireRooms();
+        assertThat(((RoomView.Ended) rooms.snapshot(code, "teacher")).reason()).isEqualTo("ROOM_EXPIRED");
+        assertError("ROOM_EXPIRED", () -> rooms.reviewLesson(code, "teacher"));
+    }
+
+    @Test
     void runsThreeRoundsAndRewardsEachRoundOnlyWhenEnoughChildrenAnswerCorrectly() {
         String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
         assertError("NO_PLAYERS", () -> rooms.command(code, "teacher", START, null, null));
