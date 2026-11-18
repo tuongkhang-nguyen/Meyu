@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { maxLessonCards, quickWords } from '../src/lesson.js'
+import { lessonRoomDefaults, maxLessonCards, quickWords } from '../src/lesson.js'
+
+test('library rooms suggest an introduction starting at three cards', () => {
+  assert.equal(lessonRoomDefaults(2).introduceWords, false)
+  assert.equal(lessonRoomDefaults(3).introduceWords, true)
+})
 
 test('pasting vocabulary preserves phrases and reports repeated words', () => {
   const result = quickWords(' red\r\n\r\nlight blue\nLIGHT   BLUE\ryellow\n', ['Red'])

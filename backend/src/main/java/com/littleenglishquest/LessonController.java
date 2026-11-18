@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/lessons")
 class LessonController {
-    record PlayRequest(Lesson.Draft draft, GameDeck.Mode mode, int choiceCount, String teacherName) {}
+    record PlayRequest(Lesson.Draft draft, GameDeck.Mode mode, int choiceCount, String teacherName, Boolean introduceWords) {}
     record Preview(GameDeck.Mode mode, int totalRounds, RoomView.Round round, String answer,
                    String answerWord, String prompt, String answerMeaning, String answerPrompt,
                    Lesson.Picture answerPicture) {}
@@ -100,7 +100,7 @@ class LessonController {
         if (body.draft() != null) {
             lessons.update(id, draft);
         }
-        return created(rooms.create(teacher, deck, draft.name(), teacherName));
+        return created(rooms.create(teacher, deck, draft.name(), teacherName, Boolean.TRUE.equals(body.introduceWords())));
     }
 
     @PostMapping("/images")

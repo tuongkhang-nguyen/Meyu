@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { animalArt, animalNames, Icon } from './art.jsx'
 import { Picture, RoundGame, vocabularyModes } from './play.jsx'
 import { fetchJson, maxDisplayName, messageFor } from './room.js'
-import { lessonDefaults, maxLessonCards, quickWords } from './lesson.js'
+import { lessonDefaults, lessonRoomDefaults, maxLessonCards, quickWords } from './lesson.js'
 
 const endpoint = '/api/lessons'
 const imageRoot = endpoint + '/images/'
@@ -24,7 +24,17 @@ function TeacherNameField({ value, setValue, disabled }) {
   </label>
 }
 
-function TeacherNameDialog({ dialogRef, needsCode, onCreate }) {
+function RoomOptionFields({ options, setOption, disabled }) {
+  return <fieldset className="room-play-options" disabled={disabled}>
+    <legend>Trước khi chơi</legend>
+    <label>
+      <input type="checkbox" checked={options.introduceWords} onChange={event => setOption('introduceWords', event.target.checked)} />
+      Giới thiệu từ trước khi chơi
+    </label>
+  </fieldset>
+}
+
+function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption }) {
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
   const [accessCode, setAccessCode] = useState('')
   return <dialog ref={dialogRef} className="close-room-dialog host-name-dialog" aria-labelledby="host-name-title">
@@ -43,6 +53,7 @@ function TeacherNameDialog({ dialogRef, needsCode, onCreate }) {
         <input type="password" required autoComplete="off" value={accessCode}
           onChange={event => setAccessCode(event.target.value)} />
       </label>}
+      <RoomOptionFields options={options} setOption={setOption} />
       <div className="create-actions">
         <button type="button" className="button secondary" onClick={() => dialogRef.current.close()}>Hủy</button>
         <button className="button primary" disabled={!teacherName.trim()}>Tạo phòng <Icon name="arrow" /></button>
@@ -56,6 +67,7 @@ export function FarmRoomForm() {
   const [needsCode, setNeedsCode] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [options, setOptions] = useState({ introduceWords: false })
 
   async function prepareRoom() {
     setPending(true)
@@ -75,7 +87,7 @@ export function FarmRoomForm() {
     setPending(true)
     setError('')
     try {
-      const view = await fetchJson('/api/rooms', { accessCode, teacherName })
+      const view = await fetchJson('/api/rooms', { accessCode, teacherName, ...options })
       location.assign('/teacher/' + view.room.code)
     } catch (failure) {
       setError(failure.message)
@@ -88,7 +100,8 @@ export function FarmRoomForm() {
     <button type="button" className="button secondary hero-button" disabled={pending} onClick={prepareRoom}>
       {pending ? 'Đang mở phòng…' : 'Bài chơi thử'}
     </button>
-    <TeacherNameDialog dialogRef={hostDialog} needsCode={needsCode} onCreate={createRoom} />
+    <TeacherNameDialog dialogRef={hostDialog} needsCode={needsCode} onCreate={createRoom} options={options}
+      setOption={(name, value) => setOptions(current => ({ ...current, [name]: value }))} />
     {error && <p className="error" role="alert">{error}</p>}
   </div>
 }
@@ -186,7 +199,8 @@ function LibraryList() {
       location.assign('/teacher/' + view.room.code)
     } catch (failure) {
       if (failure.issues?.length) {
-        const query = new URLSearchParams({ mode: settings.mode, choices: String(settings.choiceCount), check: '1' })
+        const query = new URLSearchParams({ mode: settings.mode, choices: String(settings.choiceCount), check: '1',
+          intro: settings.introduceWords ? '1' : '0' })
         location.assign('/lessons/' + lesson.id + '?' + query)
         return
       }
@@ -221,21 +235,23 @@ function LibraryList() {
         <button className="button secondary" disabled={working} onClick={() => change('duplicate', lesson)}>Nhân bản</button>
         <button className="button quiet" disabled={working} onClick={() => change('delete', lesson)}>Xóa</button>
       </div>
-      {roomFor === lesson.id && <QuickRoom busy={working} openRoom={settings => createRoom(lesson, settings)} />}
+      {roomFor === lesson.id && <QuickRoom busy={working} openRoom={settings => createRoom(lesson, settings)}
+        cardCount={lesson.cardCount} />}
     </li>)}</ul>
   </>
 }
 
-function QuickRoom({ busy, openRoom }) {
+function QuickRoom({ busy, openRoom, cardCount }) {
   const [mode, setMode] = useState(lessonDefaults.mode)
   const [choiceCount, setChoiceCount] = useState(lessonDefaults.choiceCount)
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
+  const [options, setOptions] = useState(() => lessonRoomDefaults(cardCount))
   return <form className="quick-room" onSubmit={event => {
     event.preventDefault()
     const name = teacherName.trim()
     if (!name || busy) return
     sessionStorage.setItem(teacherNameKey, name)
-    openRoom({ mode, choiceCount, teacherName: name })
+    openRoom({ mode, choiceCount, teacherName: name, ...options })
   }}>
     <TeacherNameField value={teacherName} setValue={setTeacherName} disabled={busy} />
     <label>Kiểu chơi
@@ -248,6 +264,8 @@ function QuickRoom({ busy, openRoom }) {
         <option value={2}>2 phương án</option><option value={3}>3 phương án</option>
       </select>
     </label>
+    <RoomOptionFields options={options} disabled={busy}
+      setOption={(name, value) => setOptions(current => ({ ...current, [name]: value }))} />
     <button className="button primary" disabled={busy || !teacherName.trim()}>
       {busy ? 'Đang mở phòng…' : 'Mở phòng'} <Icon name="arrow" />
     </button>
@@ -429,10 +447,15 @@ function LessonEditor({ lesson }) {
       mode: Object.hasOwn(vocabularyModes, mode) ? mode : lessonDefaults.mode,
       choiceCount: query.get('choices') === '3' ? 3 : lessonDefaults.choiceCount,
       check: query.get('check') === '1',
+      introduceWords: query.has('intro') ? query.get('intro') === '1' : undefined,
     }
   })
   const [mode, setMode] = useState(initialSettings.mode)
   const [choiceCount, setChoiceCount] = useState(initialSettings.choiceCount)
+  const [roomOverrides, setRoomOverrides] = useState({ introduceWords: initialSettings.introduceWords })
+  const roomOptions = {
+    introduceWords: roomOverrides.introduceWords ?? lessonRoomDefaults(cards.length).introduceWords,
+  }
   const [preview, setPreview] = useState(null)
   const [operation, setOperation] = useState(null)
   const [uploads, setUploads] = useState(0)
@@ -520,7 +543,7 @@ function LessonEditor({ lesson }) {
         setPreview(await fetchJson(endpoint + '/preview', play))
         window.scrollTo(0, 0)
       } else {
-        const view = await fetchJson(url + '/rooms', { ...(dirty ? play : { mode, choiceCount }), teacherName })
+        const view = await fetchJson(url + '/rooms', { ...(dirty ? play : { mode, choiceCount }), teacherName, ...roomOptions })
         location.assign('/teacher/' + view.room.code)
       }
     } catch (failure) {
@@ -535,7 +558,8 @@ function LessonEditor({ lesson }) {
   }
 
   const openRoom = () => hostDialog.current.showModal()
-  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} onCreate={teacherName => submit('room', teacherName)} />
+  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} onCreate={teacherName => submit('room', teacherName)}
+    options={roomOptions} setOption={(option, value) => setRoomOverrides(current => ({ ...current, [option]: value }))} />
   if (preview) return <>
     {nameDialog}
     <LessonPreview preview={preview} title={name} busy={Boolean(operation)} dirty={dirty} error={error}

@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -21,6 +22,58 @@ class RoomServiceTest {
     private final TestClock clock = new TestClock();
     private final List<Object> updates = new ArrayList<>();
     private final RoomService rooms = new RoomService(clock, Duration.ofHours(2), updates::add);
+
+    @Test
+    void introductionSharesTheCurrentCardWithLateJoinersAndStartsTheFirstRound() {
+        var id = UUID.randomUUID();
+        var picture = new Lesson.Picture(Lesson.PictureKind.UPLOAD, id.toString());
+        var deck = GameDeck.build(GameDeck.Mode.MEANING_WORD, 2, List.of(
+            new Lesson.Card("sunny", "Có nắng", picture, ""),
+            new Lesson.Card("rainy", "Có mưa", null, ""),
+            new Lesson.Card("cloudy", "Nhiều mây", null, "")), false);
+        String code = ((RoomView.Teacher) rooms.create("teacher", deck, "Weather", "Mai", true)).room().code();
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", INTRO_NEXT, null, null));
+        rooms.join(code, "first", "rabbit");
+        var started = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        assertThat(started.room().state()).isEqualTo(INTRO);
+        assertThat(started.round()).isNull();
+        assertThat(started.intro().word()).isEqualTo("sunny");
+        assertThat(started.intro().meaning()).isEqualTo("Có nắng");
+        assertThat(started.intro().total()).isEqualTo(3);
+        rooms.requireRoundImage(code, "first", id);
+        assertError("IMAGE_NOT_FOUND", () -> rooms.requireRoundImage(code, "guest", id));
+        assertError("INVALID_STATE", () -> rooms.choose(code, "first", null, null, "sunny"));
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", START, null, null));
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", RETRY, null, null));
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", INTRO_PREV, null, started.intro().stepId()));
+        var second = (RoomView.Teacher) rooms.command(code, "teacher", INTRO_NEXT, null, started.intro().stepId());
+        assertThat(second.intro().word()).isEqualTo("rainy");
+        assertError("STALE_ATTEMPT", () -> rooms.command(code, "teacher", INTRO_NEXT, null, started.intro().stepId()));
+        assertError("IMAGE_NOT_FOUND", () -> rooms.requireRoundImage(code, "first", id));
+        var late = (RoomView.Child) rooms.join(code, "late", "cow");
+        assertThat(late.intro()).isEqualTo(second.intro());
+        var previous = (RoomView.Teacher) rooms.command(code, "teacher", INTRO_PREV, null, late.intro().stepId());
+        assertThat(previous.intro().word()).isEqualTo("sunny");
+        var reading = previous;
+        for (int index = 0; index < 3; index++) {
+            reading = (RoomView.Teacher) rooms.command(code, "teacher", INTRO_NEXT, null, reading.intro().stepId());
+        }
+        assertThat(reading.room().state()).isEqualTo(ROUND_OPEN);
+        assertThat(reading.round().number()).isEqualTo(1);
+        assertThat(reading.intro()).isNull();
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", SKIP_INTRO, null, null));
+    }
+
+    @Test
+    void teacherCanSkipIntroduction() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM, null, null, true)).room().code();
+        rooms.join(code, "first", "rabbit");
+        var intro = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        var playing = (RoomView.Teacher) rooms.command(code, "teacher", SKIP_INTRO, null, intro.intro().stepId());
+        assertThat(playing.room().state()).isEqualTo(ROUND_OPEN);
+        assertThat(playing.round().number()).isEqualTo(1);
+        assertThat(playing.room().stars()).isZero();
+    }
 
     @Test
     void runsThreeRoundsAndRewardsEachRoundOnlyWhenEnoughChildrenAnswerCorrectly() {

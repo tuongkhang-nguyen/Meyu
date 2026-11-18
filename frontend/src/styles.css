@@ -52,6 +52,28 @@ svg { vertical-align: middle; }
 .speaker-button:hover:not(:disabled), .audio-toggle:hover { box-shadow: 0 2px 0 #325d4640; }
 .speaker-button:disabled { background: #f3efe7; border-color: #ddd5c8; color: #615f55; cursor: default; }
 .speaker-control { display: grid; gap: 5px; justify-items: center; }
+.room-play-options {
+  display: grid; gap: 7px; min-width: 0; margin: 0; padding: 9px 12px; border: 1px solid #ded8c7; border-radius: 12px;
+}
+.room-play-options legend { padding-inline: 5px; color: var(--muted); font-size: .88rem; font-weight: 800; }
+.room-play-options label { display: flex; align-items: center; gap: 8px; font-weight: 750; }
+.room-play-options input { accent-color: var(--green); }
+.quick-room .room-play-options { grid-column: 1 / -1; }
+.intro-card {
+  display: grid; justify-items: center; gap: 10px; padding: clamp(14px, 3vw, 24px);
+  border-radius: 20px; background: #eef7ec; color: var(--ink); text-align: center;
+}
+.intro-count { font-weight: 800; color: var(--muted); }
+.intro-picture {
+  display: grid; place-items: center; width: min(100%, 280px); height: clamp(140px, 35vw, 230px);
+  border-radius: 18px; background: #fffdf5;
+}
+.intro-picture :is(.choice-image, .vocabulary-animal) { width: 94%; height: 94%; object-fit: contain; }
+.intro-picture .choice-picture { font-size: clamp(4rem, 14vw, 7rem); line-height: 1; }
+.intro-card h2 { font-size: clamp(2rem, 8vw, 3.75rem); overflow-wrap: anywhere; }
+.intro-meaning { font-size: 1.2rem; }
+.intro-hint { color: var(--muted); }
+.intro-actions { margin-top: 14px; }
 .speech-status { max-width: 160px; color: var(--muted); font-size: .85rem; text-align: center; }
 .room-tag, .avatar-tag {
   background: #eaf0dd;

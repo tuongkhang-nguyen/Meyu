@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
+record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Lesson.Card> cards, boolean legacy) {
     enum Mode {
         FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD;
 
@@ -51,7 +51,10 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
     private static final GameDeck FARM = new GameDeck(Mode.FARM, List.of(
         farmQuestion("Touch the duck!", "duck", "duck", "cow", "pig"),
         farmQuestion("Touch the cow!", "cow", "pig", "duck", "cow"),
-        farmQuestion("Touch the pig!", "pig", "cow", "pig", "duck")));
+        farmQuestion("Touch the pig!", "pig", "cow", "pig", "duck")), List.of(
+        farmCard("duck", "Vịt", "a2", "Touch the duck!"),
+        farmCard("cow", "Bò", "a3", "Touch the cow!"),
+        farmCard("pig", "Heo", "a4", "Touch the pig!")), false);
 
     static GameDeck prepare(Mode mode, List<Entry> entries) {
         if (mode == null || mode == Mode.FARM) {
@@ -83,7 +86,12 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
         if (legacy) {
             Collections.shuffle(terms);
         }
-        return new GameDeck(mode, terms.stream().map(term -> question(mode, choiceCount, terms, term, legacy)).toList());
+        return new GameDeck(mode, terms.stream().map(term -> question(mode, choiceCount, terms, term, legacy)).toList(),
+            terms.stream().map(Term::card).toList(), legacy);
+    }
+
+    private static Lesson.Card farmCard(String word, String meaning, String animal, String prompt) {
+        return new Lesson.Card(word, meaning, new Lesson.Picture(Lesson.PictureKind.ANIMAL, animal), prompt);
     }
 
     private static Question farmQuestion(String prompt, String answer, String... options) {

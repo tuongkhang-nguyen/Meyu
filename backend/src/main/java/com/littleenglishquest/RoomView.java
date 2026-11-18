@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 interface RoomView {
-    enum State { LOBBY, ROUND_OPEN, ROUND_REVEALED, FINISHED, CLOSED }
+    enum State { LOBBY, INTRO, ROUND_OPEN, ROUND_REVEALED, FINISHED, CLOSED }
 
     record RoomInfo(String code, State state, long revision, int stars, GameDeck.Mode mode, int totalRounds,
                     String teacherName, int submittedCount, int playerCount, boolean showReadingPrompt) {}
@@ -13,19 +13,20 @@ interface RoomView {
                  Map<String, String> labels, String clue, Map<String, Lesson.Picture> pictures,
                  Lesson.Picture cluePicture) {}
     record Player(String avatar, String name, String selection, String selectedWord, Boolean correct) {}
+    record Intro(int number, int total, UUID stepId, String word, String meaning, Lesson.Picture picture) {}
 
     record Guest(RoomInfo room, List<String> avatars, boolean full, String reason) implements RoomView {
         public String getRole() { return "guest"; }
     }
 
     record Teacher(RoomInfo room, Round round, String prompt, String answer,
-                   List<Player> players, String lessonName) implements RoomView {
+                   List<Player> players, String lessonName, Intro intro) implements RoomView {
         public String getRole() { return "teacher"; }
     }
 
     record Child(RoomInfo room, Round round, String avatar, String name, String selection, String spokenPrompt,
                  String answer, String answerMeaning, String answerPrompt, Lesson.Picture answerPicture,
-                 String answerWord, Boolean correct, List<String> avatars) implements RoomView {
+                 String answerWord, Boolean correct, List<String> avatars, Intro intro) implements RoomView {
         public String getRole() { return "child"; }
     }
 

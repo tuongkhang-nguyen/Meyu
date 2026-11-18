@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Animal, animalNames, Farm, Garden, Icon, participantName, Star, Stars } from './art.jsx'
 import { AudioProvider, AudioToggle, SpeakerButton, useGameAudio } from './audio.jsx'
-import { choiceColors, ChoiceContent, choiceLabel, Picture, RoundClue, RoundGame, vocabularyModes } from './play.jsx'
+import { choiceColors, ChoiceContent, choiceLabel, IntroCard, Picture, RoundClue, RoundGame, vocabularyModes } from './play.jsx'
 import { attemptKey, maxDisplayName, messageFor, roomRoute } from './room.js'
 import { useRoom } from './useRoom.js'
 import { FarmRoomForm, TeacherLibrary } from './vocabulary.jsx'
@@ -166,7 +166,7 @@ function Roster({ players, round, imageRoot, revealed, block, action }) {
 }
 
 function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
-  const { room, round, players } = view
+  const { room, round, players, intro } = view
   const closeDialog = useRef(null)
   const revealDialog = useRef(null)
   const game = vocabularyModes[room.mode]
@@ -182,13 +182,14 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
   const command = (command) => action('commands', {
     command,
     roundId: round?.roundId,
-    attemptId: round?.attemptId,
+    attemptId: round?.attemptId ?? intro?.stepId,
   })
   return <>
     <div className="page-heading">
       <div>
         <p className="kicker"><span /> {game?.title ?? 'LISTEN & TAP'}</p>
-        <h1>{room.state === 'LOBBY' ? 'Phòng chờ' : room.state === 'FINISHED' ? 'Đã hoàn thành bài' : 'Bảng điều khiển'}</h1>
+        <h1>{intro ? 'Giới thiệu từ' : room.state === 'LOBBY' ? 'Phòng chờ' :
+          room.state === 'FINISHED' ? 'Đã hoàn thành bài' : 'Bảng điều khiển'}</h1>
         <p className="room-lesson-name">{view.lessonName || (game ? 'Bài từ vựng' : 'Farm Animals')}</p>
         {room.teacherName && <p className="room-host">Giáo viên · <strong>{room.teacherName}</strong></p>}
       </div>
@@ -226,7 +227,7 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
         </div>
       </form>
     </dialog>
-    {room.state === 'LOBBY' && <Invite code={room.code} />}
+    {(room.state === 'LOBBY' || intro) && <Invite code={room.code} />}
     {room.mode === 'LISTEN_PICTURE' && room.state !== 'FINISHED' &&
       <label className="reading-setting">
         <input type="checkbox" role="switch" checked={pendingReadingPrompt ?? room.showReadingPrompt ?? true} disabled={block}
@@ -244,6 +245,17 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
               <p className="lobby-joined"><Icon name="users" size={18} /> {players.length} bé đã vào phòng</p>
               <button type="button" className="button primary" disabled={block || !players.length}
                 onClick={() => command('START')}>Bắt đầu <Icon name="arrow" /></button>
+            </div>
+          </> : intro ? <>
+            <IntroCard card={intro} imageRoot={imageRoot} teacher />
+            <div className="teacher-actions intro-actions">
+              <button type="button" className="button secondary" disabled={block || intro.number === 1}
+                onClick={() => command('INTRO_PREV')}>Thẻ trước</button>
+              <button type="button" className="button quiet" disabled={block}
+                onClick={() => command('SKIP_INTRO')}>Bỏ qua giới thiệu</button>
+              <button type="button" className="button primary" disabled={block} onClick={() => command('INTRO_NEXT')}>
+                {intro.number === intro.total ? 'Vào chơi' : 'Thẻ tiếp theo'} <Icon name="arrow" />
+              </button>
             </div>
           </> : <>
             <div className="prompt-top"><strong>Vòng {round.number}/{total}</strong><Stars count={room.stars} total={total} /></div>
@@ -348,6 +360,10 @@ function Child({ view, action, connected, pending, pendingChoice }) {
   const { room, round } = view
   if (room.state === 'FINISHED') return <Finished room={room} />
   if (room.state === 'LOBBY') return <ChildLobby view={view} action={action} disabled={!connected || pending} />
+  if (room.state === 'INTRO') return <section className="child-page play-board">
+    <h1>Mình học từ mới nhé!</h1>
+    <IntroCard card={view.intro} imageRoot={'/api/rooms/' + room.code + '/images/'} />
+  </section>
 
   return <RoundGame view={view} connected={connected} pendingChoice={pendingChoice} choose={choice => action('choices', {
     roundId: round.roundId, attemptId: round.attemptId, choice,
@@ -389,7 +405,7 @@ function Room({ route }) {
   const { sound } = useGameAudio()
   const activeAction = useRef(null)
   const [operation, setOperation] = useState(null)
-  const roundKey = attemptKey(view?.round)
+  const roundKey = view?.intro?.stepId ?? attemptKey(view?.round)
   const currentAction = operation?.roundKey === roundKey ? operation : null
 
   useEffect(() => {

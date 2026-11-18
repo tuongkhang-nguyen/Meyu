@@ -1,6 +1,10 @@
 export const lessonDefaults = { mode: 'LISTEN_PICTURE', choiceCount: 2 }
 export const maxLessonCards = 30
 
+export function lessonRoomDefaults(cardCount) {
+  return { introduceWords: cardCount >= 3 }
+}
+
 function wordKey(word) {
   return word.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase()
 }

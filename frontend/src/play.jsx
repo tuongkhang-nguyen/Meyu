@@ -31,6 +31,28 @@ export function Picture({ picture, imageRoot, label = '' }) {
   return <span className="choice-picture">{picture.value}</span>
 }
 
+export function IntroCard({ card, imageRoot, teacher = false }) {
+  const { hear } = useGameAudio()
+  const playedStep = useRef(null)
+  const { stepId, number, total, picture, word, meaning } = card
+  useEffect(() => () => { if (!teacher) cancelSpeech() }, [stepId, teacher])
+  useEffect(() => {
+    if (!teacher && playedStep.current !== stepId) {
+      playedStep.current = stepId
+      hear(word)
+    }
+  }, [stepId, word, teacher, hear])
+
+  return <section className="intro-card" aria-label="Thẻ giới thiệu">
+    <p className="intro-count">Thẻ {number}/{total}</p>
+    {picture && <div className="intro-picture"><Picture picture={picture} imageRoot={imageRoot} /></div>}
+    <h2 lang="en">{word}</h2>
+    {meaning && <p className="intro-meaning">{meaning}</p>}
+    <SpeakerButton text={word} label="Nghe từ tiếng Anh" />
+    {teacher && <p className="intro-hint"><Icon name="users" /> Cho cả lớp đọc theo</p>}
+  </section>
+}
+
 export function choiceLabel(round, choice) {
   if (round.pictures?.[choice]) return 'Hình ' + (round.options.indexOf(choice) + 1)
   return round.labels?.[choice] ?? animalNames[choice]

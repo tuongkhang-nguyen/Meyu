@@ -20,7 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api")
 class RoomController {
-    record CreateRequest(String accessCode, GameDeck.Mode mode, List<GameDeck.Entry> entries, String teacherName) {
+    record CreateRequest(String accessCode, GameDeck.Mode mode, List<GameDeck.Entry> entries, String teacherName,
+                         Boolean introduceWords) {
         @Override
         public String toString() {
             return "CreateRequest[accessCode=redacted]";
@@ -65,7 +66,7 @@ class RoomController {
         OriginPolicy.require(request);
         String sessionId = teachers.unlock(request, body.accessCode());
         var game = GameDeck.prepare(body.mode(), body.entries());
-        return created(rooms.create(sessionId, game, null, body.teacherName()));
+        return created(rooms.create(sessionId, game, null, body.teacherName(), Boolean.TRUE.equals(body.introduceWords())));
     }
 
     @GetMapping("/rooms/{code}")
