@@ -608,7 +608,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   border-radius: 14px;
   background: #eee6fa;
 }
-.quick-room label { display: grid; gap: 5px; font-weight: 700; }
+.quick-room > label { display: grid; gap: 5px; font-weight: 700; }
 .quick-room select { width: 100%; min-width: 0; }
 .lesson-details { display: grid; gap: 16px; grid-template-columns: 1fr 1.4fr; }
 .lesson-details label, .card-text-field label, .field-label { font-weight: 800; display: block; margin-bottom: 5px; }
