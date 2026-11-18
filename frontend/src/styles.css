@@ -361,12 +361,21 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   color: #fff;
 }
 .tile-badge.right { background: #2d6544; }
-.tile-badge.wrong { background: #a44d21; }
+.tile-badge.wrong { background: #f6d6aa; color: #613a1f; }
 .tile-badge.chosen { background: #705694; }
 .round-progress { width: min(100%, 320px); margin: 0 auto 17px; }
 .garden-round .round-progress { background: #f4eafb; border-radius: 100px; padding: 5px 11px; }
 .garden-round .round-progress > span { background: #e4d7f4; color: #533b70; }
-.answer-word { font-size: 1.45rem; font-weight: 800; margin: -10px 0 17px; }
+.answer-card {
+  display: flex; align-items: center; justify-content: center; gap: 13px; flex-wrap: wrap;
+  width: fit-content; max-width: 100%; margin: 14px auto 0; padding: 12px 16px;
+  background: #eef8ee; border: 1px solid #c4e0ca; border-radius: 18px;
+}
+.answer-card-copy { min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.answer-word { font-size: 1.45rem; font-weight: 800; }
+.answer-card .answer-example { margin-top: 3px; color: var(--muted); }
+.answer-card .choice-image, .answer-card .vocabulary-animal, .answer-animal { width: 72px; height: 72px; object-fit: contain; }
+.answer-card .choice-picture { font-size: 2.6rem; }
 .choice-status, .wait-label {
   display: flex;
   align-items: center;

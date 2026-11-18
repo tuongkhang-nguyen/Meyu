@@ -22,6 +22,7 @@ const iconPaths = {
   link: <><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2" /><path d="M14 11a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2" /></>,
   hand: <path d="M8 14V5a2 2 0 0 1 4 0v6-1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2l-4-5a2 2 0 0 1 3-2l1 1Z" />,
   check: <path d="m5 12 4 4L19 6" />,
+  heart: <path d="M12 20 4.7 13a4.7 4.7 0 1 1 7.3-5.8 4.7 4.7 0 1 1 7.3 5.8Z" />,
   picked: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" /></>,
   retry: <><path d="M3 4v6h6" /><path d="M3 10a9 9 0 1 1 2 8" /></>,
   eye: <><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.4" /></>,

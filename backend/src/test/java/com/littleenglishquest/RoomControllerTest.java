@@ -3,6 +3,8 @@ package com.littleenglishquest;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -18,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RoomControllerTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
+    @Autowired RoomService rooms;
 
     @Test
     void protectsCreationRoomCommandsAndRoleSpecificPayloads() throws Exception {
@@ -127,8 +131,34 @@ class RoomControllerTest {
             .andExpect(jsonPath("$.name").doesNotExist()).andExpect(jsonPath("$.reason").doesNotExist());
     }
 
-    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder roomPost(
-            String url, MockHttpSession session, String body) {
+    @Test
+    void childPayloadReleasesAnswerDetailsOnlyAfterReveal() throws Exception {
+        var teacher = new MockHttpSession();
+        var child = new MockHttpSession();
+        var image = new Lesson.Picture(Lesson.PictureKind.UPLOAD, UUID.randomUUID().toString());
+        var deck = GameDeck.build(GameDeck.Mode.MEANING_WORD, 2, List.of(
+            new Lesson.Card("rainy", "Có mưa", image, "It is rainy today."),
+            new Lesson.Card("sunny", "Có nắng", null, null)), false);
+        var view = (RoomView.Teacher) rooms.create(teacher.getId(), deck);
+        String code = view.room().code();
+        String root = "/api/rooms/" + code;
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\"}"))
+            .andExpect(status().isOk());
+        var started = (RoomView.Teacher) rooms.command(code, teacher.getId(), RoomService.Command.START, null, null);
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.room.state").value("ROUND_OPEN"))
+            .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.answerWord").doesNotExist())
+            .andExpect(jsonPath("$.answerMeaning").doesNotExist()).andExpect(jsonPath("$.answerPrompt").doesNotExist())
+            .andExpect(jsonPath("$.answerPicture").doesNotExist()).andExpect(jsonPath("$.correct").doesNotExist());
+        mvc.perform(get(root + "/images/" + image.value()).session(child)).andExpect(status().isNotFound());
+        rooms.command(code, teacher.getId(), RoomService.Command.REVEAL, started.round().roundId(), started.round().attemptId());
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.room.state").value("ROUND_REVEALED"))
+            .andExpect(jsonPath("$.answerWord").value("rainy")).andExpect(jsonPath("$.answerMeaning").value("Có mưa"))
+            .andExpect(jsonPath("$.answerPrompt").value("It is rainy today."))
+            .andExpect(jsonPath("$.answerPicture.value").value(image.value())).andExpect(jsonPath("$.correct").doesNotExist());
+        rooms.requireRoundImage(code, child.getId(), UUID.fromString(image.value()));
+    }
+
+    private static MockHttpServletRequestBuilder roomPost(String url, MockHttpSession session, String body) {
         return post(url).header("Origin", "http://localhost").session(session)
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }

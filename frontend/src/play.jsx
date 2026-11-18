@@ -56,14 +56,14 @@ export const choiceColors = ['garden-tile-0', 'garden-tile-1', 'garden-tile-2']
 
 const feedback = {
   right: ['check', 'Đúng rồi!'],
-  wrong: ['retry', 'Chưa đúng, mình xem đáp án nhé!'],
+  wrong: ['heart', 'Gần đúng rồi! Mình nghe lại nhé.'],
   chosen: ['picked', 'Con đã chọn! Chờ các bạn nhé.'],
   sending: ['wait', 'Đang gửi…'],
   revealed: ['eye', 'Mình xem đáp án nhé!'],
 }
 
 export function RoundGame({ view, choose, connected = true, pendingChoice }) {
-  const { room, round, selection, answer, answerWord, correct } = view
+  const { room, round, selection, answer, answerWord, answerMeaning, answerPrompt, answerPicture, correct } = view
   const revealed = room.state === 'ROUND_REVEALED'
   const game = vocabularyModes[room.mode]
   const total = room.totalRounds ?? 3
@@ -80,8 +80,7 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
     <div className="round-progress"><span>Vòng {round.number}/{total}</span>
       <Stars count={room.stars} total={total} animate /></div>
     <h1>{revealed ? <>Đáp án là <span lang={game ? 'en' : undefined}>{answerLabel}</span>!</> : game?.title ?? 'Nghe và chạm hình'}</h1>
-    {revealed && !game && answerWord && <p className="answer-word" lang="en">{answerWord}</p>}
-    <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
+    {!revealed && <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />}
     <div className={'option-grid' + (game ? ' vocabulary-options' : '') + (round.options.length === 2 ? ' two-options' : '')}>
       {round.options.map((choice, index) => {
         const selected = choice === selection
@@ -112,6 +111,16 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
     <p className="choice-status" role="status">{status && <span className={'choice-feedback ' + status}>
       <Icon name={feedback[status][0]} size={24} /> {feedback[status][1]}
     </span>}</p>
+    {revealed && <section className="answer-card" aria-label="Thẻ đáp án">
+      {answerPicture
+        ? <Picture picture={answerPicture} imageRoot={imageRoot} />
+        : !game && <Animal animal={answer} className="answer-animal" />}
+      <div className="answer-card-copy">
+        <strong className="answer-word" lang="en">{answerWord}</strong>
+        {answerMeaning && <p>{answerMeaning}</p>}
+        {answerPrompt && <p className="answer-example" lang="en">{answerPrompt}</p>}
+      </div>
+    </section>}
     {!revealed && playerCount > 0 && <div className="class-progress">
       <span><Icon name="users" size={18} /> {submitted}/{playerCount} bé đã chọn</span>
       <progress aria-label="Số bé đã chọn" value={submitted} max={playerCount} />

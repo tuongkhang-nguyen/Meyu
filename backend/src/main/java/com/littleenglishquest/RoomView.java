@@ -24,7 +24,8 @@ interface RoomView {
     }
 
     record Child(RoomInfo room, Round round, String avatar, String name, String selection,
-                 String answer, String answerWord, Boolean correct, List<String> avatars) implements RoomView {
+                 String answer, String answerMeaning, String answerPrompt, Lesson.Picture answerPicture,
+                 String answerWord, Boolean correct, List<String> avatars) implements RoomView {
         public String getRole() { return "child"; }
     }
 

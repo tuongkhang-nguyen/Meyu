@@ -22,7 +22,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
 
     record Question(String prompt, String answer, String answerWord, List<String> options,
                     Map<String, String> labels, String clue, Map<String, Lesson.Picture> pictures,
-                    Lesson.Picture cluePicture, Map<String, String> listenWords) {
+                    Lesson.Picture cluePicture, Map<String, String> listenWords,
+                    String answerMeaning, String answerPrompt, Lesson.Picture answerPicture) {
         RoomView.Round view(String roundId, UUID attemptId, int number) {
             return new RoomView.Round(roundId, attemptId, number, options, labels, clue, pictures, cluePicture);
         }
@@ -34,9 +35,10 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
             return labels == null ? choice : labels.get(choice);
         }
 
-        boolean includesImage(String id) {
+        boolean includesImage(String id, boolean revealed) {
             return isImage(cluePicture, id) ||
-                (pictures != null && pictures.values().stream().anyMatch(picture -> isImage(picture, id)));
+                (pictures != null && pictures.values().stream().anyMatch(picture -> isImage(picture, id))) ||
+                (revealed && isImage(answerPicture, id));
         }
 
         private static boolean isImage(Lesson.Picture picture, String id) {
@@ -85,7 +87,7 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
     }
 
     private static Question farmQuestion(String prompt, String answer, String... options) {
-        return new Question(prompt, answer, answer, List.of(options), null, null, null, null, null);
+        return new Question(prompt, answer, answer, List.of(options), null, null, null, null, null, null, prompt, null);
     }
 
     private static Question question(Mode mode, int choiceCount, List<Term> terms, Term target, boolean legacy) {
@@ -112,8 +114,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
         }
 
         Lesson.Card card = target.card();
-        boolean listen = mode == Mode.LISTEN_PICTURE;
-        String prompt = listen && !card.readPrompt().isEmpty() ? card.readPrompt() : card.word();
+        String answerPrompt = optionalText(card.readPrompt());
+        String prompt = mode == Mode.LISTEN_PICTURE && answerPrompt != null ? answerPrompt : card.word();
         String clue = mode == Mode.MEANING_WORD ? card.meaning() : null;
         Lesson.Picture cluePicture = mode == Mode.PICTURE_WORD ? card.picture() : null;
         if (legacy && cluePicture != null) {
@@ -122,6 +124,11 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
         return new Question(prompt, target.id(), card.word(),
             options.stream().map(Term::id).toList(), labels.isEmpty() ? null : Map.copyOf(labels), clue,
             pictures.isEmpty() ? null : Map.copyOf(pictures), cluePicture,
-            listenWords.isEmpty() ? null : Map.copyOf(listenWords));
+            listenWords.isEmpty() ? null : Map.copyOf(listenWords),
+            optionalText(card.meaning()), answerPrompt, card.picture());
+    }
+
+    private static String optionalText(String text) {
+        return text == null || text.isEmpty() ? null : text;
     }
 }

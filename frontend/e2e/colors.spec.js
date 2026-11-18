@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { nameChild, nameTeacher } from './room-entry.js'
 
 const right = 'Đúng rồi!'
-const wrong = 'Chưa đúng, mình xem đáp án nhé!'
+const wrong = 'Gần đúng rồi! Mình nghe lại nhé.'
 const waiting = 'Con đã chọn! Chờ các bạn nhé.'
 const ended = 'Buổi chơi đã kết thúc. Hẹn gặp lại nhé!'
 

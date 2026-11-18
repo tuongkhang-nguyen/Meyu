@@ -26,7 +26,8 @@ import org.springframework.web.multipart.MultipartFile;
 class LessonController {
     record PlayRequest(Lesson.Draft draft, GameDeck.Mode mode, int choiceCount, String teacherName) {}
     record Preview(GameDeck.Mode mode, int totalRounds, RoomView.Round round, String answer,
-                   String answerWord, String prompt) {}
+                   String answerWord, String prompt, String answerMeaning, String answerPrompt,
+                   Lesson.Picture answerPicture) {}
 
     private final TeacherSessions teachers;
     private final LessonStore lessons;
@@ -86,7 +87,8 @@ class LessonController {
         var deck = decks.build(decks.draft(body.draft()), body.mode(), body.choiceCount());
         var question = deck.questions().getFirst();
         return ok(new Preview(deck.mode(), deck.questions().size(), question.view("preview", UUID.randomUUID(), 1),
-            question.answer(), question.answerWord(), question.prompt()));
+            question.answer(), question.answerWord(), question.prompt(), question.answerMeaning(),
+            question.answerPrompt(), question.answerPicture()));
     }
 
     @PostMapping("/{id}/rooms")

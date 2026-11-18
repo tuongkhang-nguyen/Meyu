@@ -107,7 +107,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.getByText('Bò · Chưa đúng', { exact: true })).toBeVisible()
     await expect(teacher.getByText('Vịt · Đúng', { exact: true })).toBeVisible()
     await expect(child.locator('.choice-status')).toHaveText('Đúng rồi!')
-    await expect(friend.locator('.choice-status')).toHaveText('Chưa đúng, mình xem đáp án nhé!')
+    await expect(friend.locator('.choice-status')).toHaveText('Gần đúng rồi! Mình nghe lại nhé.')
     await teacher.screenshot({ path: testInfo.outputPath('teacher-desktop.png') })
     await teacher.getByRole('button', { name: 'Thử lại' }).click()
     for (const page of [child, friend]) {

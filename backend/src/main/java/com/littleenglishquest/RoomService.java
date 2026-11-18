@@ -72,7 +72,7 @@ class RoomService {
             room.requireActive();
             if ((!room.isTeacher(sessionId) && !room.players.containsKey(sessionId)) ||
                 (room.state != ROUND_OPEN && room.state != ROUND_REVEALED) ||
-                !room.question().includesImage(imageId.toString())) {
+                !room.question().includesImage(imageId.toString(), room.state == ROUND_REVEALED)) {
                 throw new RoomError(NOT_FOUND, "IMAGE_NOT_FOUND");
             }
             return null;
@@ -469,6 +469,9 @@ class RoomService {
                 Boolean correct = revealed && selection != null ? question.answer().equals(selection) : null;
                 return new RoomView.Child(info, round, participant.avatar(), participant.name(), selection,
                     revealed ? question.answer() : null,
+                    revealed ? question.answerMeaning() : null,
+                    revealed ? question.answerPrompt() : null,
+                    revealed ? question.answerPicture() : null,
                     revealed ? question.answerWord() : null, correct, state == LOBBY ? availableAvatars() : null);
             }
             if (state == FINISHED) {

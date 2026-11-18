@@ -638,10 +638,11 @@ function QuickVocabulary({ cards, appendCards }) {
 
 function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
   const [selection, setSelection] = useState(null)
+  const [starEarned, setStarEarned] = useState(false)
   const revealed = Boolean(selection)
   const view = {
     ...preview, selection, correct: selection ? selection === preview.answer : null,
-    room: { mode: preview.mode, totalRounds: preview.totalRounds, stars: Number(revealed),
+    room: { mode: preview.mode, totalRounds: preview.totalRounds, stars: Number(starEarned),
       state: revealed ? 'ROUND_REVEALED' : 'ROUND_OPEN' },
   }
   return <>
@@ -652,7 +653,10 @@ function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
       <strong>{title}</strong>
       {preview.mode === 'LISTEN_PICTURE' && <p>Câu cô đọc qua Meet <span lang="en">{preview.prompt}</span></p>}
     </div>
-    <RoundGame view={view} choose={setSelection} />
+    <RoundGame view={view} choose={choice => {
+      setSelection(choice)
+      if (choice === preview.answer) setStarEarned(true)
+    }} />
     {error && <p className="error" role="alert">{error}</p>}
     <div className="create-actions preview-actions">
       {revealed && <button className="button secondary" disabled={busy} onClick={() => setSelection(null)}>Thử lại</button>}
