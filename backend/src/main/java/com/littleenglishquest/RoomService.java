@@ -7,11 +7,13 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -26,6 +28,7 @@ class RoomService {
     record Changed(String code) {}
 
     private static final int CAPACITY = 6;
+    private static final int STAR_THRESHOLD_PERCENT = 50;
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Duration RETAIN_CLOSED = Duration.ofHours(2);
     private static final List<String> AVATARS = List.of(
@@ -141,10 +144,10 @@ class RoomService {
                 case REVEAL -> {
                     room.requireState(ROUND_OPEN, ROUND_REVEALED);
                     room.requireAttempt(roundId, attemptId);
-                    if (room.state != ROUND_REVEALED) {
-                        throw new RoomError(CONFLICT, "WAITING_FOR_CHOICES");
+                    if (room.state == ROUND_REVEALED) {
+                        return room.view(sessionId);
                     }
-                    return room.view(sessionId);
+                    room.reveal();
                 }
                 case NEXT -> {
                     room.requireState(ROUND_REVEALED);
@@ -184,10 +187,7 @@ class RoomService {
                 throw new RoomError(BAD_REQUEST, "INVALID_CHOICE");
             }
             room.choices.put(sessionId, choice);
-            if (room.choices.size() == room.players.size()) {
-                room.state = ROUND_REVEALED;
-                room.stars = Math.max(room.stars, room.questionIndex + 1);
-            }
+            room.revealIfEveryoneChose();
             room.revision++;
             return room.view(sessionId);
         });
@@ -240,6 +240,8 @@ class RoomService {
         final Instant expiresAt;
         final Map<String, Participant> players = new LinkedHashMap<>();
         final Map<String, String> choices = new LinkedHashMap<>();
+        final Set<Integer> starredRounds = new LinkedHashSet<>();
+        final Set<Integer> difficultRounds = new LinkedHashSet<>();
         final GameDeck.Mode mode;
         final int totalRounds;
         GameDeck game;
@@ -248,7 +250,6 @@ class RoomService {
         String lessonName;
         RoomView.State state = LOBBY;
         long revision = 1;
-        int stars;
         int questionIndex = -1;
         UUID attemptId;
         String endReason;
@@ -288,6 +289,23 @@ class RoomService {
             state = ROUND_OPEN;
         }
 
+        void revealIfEveryoneChose() {
+            if (state == ROUND_OPEN && !players.isEmpty() && choices.size() == players.size()) {
+                reveal();
+            }
+        }
+
+        void reveal() {
+            long correct = choices.values().stream().filter(question().answer()::equals).count();
+            int needed = Math.ceilDiv(players.size() * STAR_THRESHOLD_PERCENT, 100);
+            if (needed > 0 && correct >= needed) {
+                starredRounds.add(questionIndex);
+            } else {
+                difficultRounds.add(questionIndex);
+            }
+            state = ROUND_REVEALED;
+        }
+
         boolean expire(Instant now) {
             if (state != CLOSED && !now.isBefore(expiresAt)) {
                 end("ROOM_EXPIRED", now);
@@ -308,7 +326,8 @@ class RoomService {
             choices.clear();
             questionIndex = -1;
             attemptId = null;
-            stars = 0;
+            starredRounds.clear();
+            difficultRounds.clear();
             revision++;
         }
 
@@ -334,7 +353,7 @@ class RoomService {
         }
 
         RoomView view(String sessionId) {
-            RoomView.RoomInfo info = new RoomView.RoomInfo(code, state, revision, stars, mode, totalRounds,
+            RoomView.RoomInfo info = new RoomView.RoomInfo(code, state, revision, starredRounds.size(), mode, totalRounds,
                 teacherName, choices.size(), players.size());
             if (state == CLOSED) {
                 return new RoomView.Ended(info, endReason);

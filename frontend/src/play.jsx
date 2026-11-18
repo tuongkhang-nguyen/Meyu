@@ -59,7 +59,7 @@ const feedback = {
   wrong: ['retry', 'Chưa đúng, mình xem đáp án nhé!'],
   chosen: ['picked', 'Con đã chọn! Chờ các bạn nhé.'],
   sending: ['wait', 'Đang gửi…'],
-  revealed: ['check', 'Cả lớp đã hoàn thành vòng này!'],
+  revealed: ['eye', 'Mình xem đáp án nhé!'],
 }
 
 export function RoundGame({ view, choose, connected = true, pendingChoice }) {

@@ -57,7 +57,8 @@ export function Stars({ count, total = 3, animate = false }) {
   return <div className="stars" role="img" aria-label={count + ' trên ' + total + ' sao'}>
     {total > 3 ? <><Star filled={count > 0} /><span className="stars-count">{count}/{total}</span></> :
       Array.from({ length: total }, (_, index) => <Star key={index} filled={index < count} />)}
-    {award !== null && <span className="star-flight" key={award} aria-hidden="true"><Star /></span>}
+    {award !== null && <span className="star-flight" key={award} aria-hidden="true"
+      onAnimationEnd={() => setAward(null)}><Star /></span>}
   </div>
 }
 

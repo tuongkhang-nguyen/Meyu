@@ -77,9 +77,6 @@ class RoomControllerTest {
             .andExpect(jsonPath("$.prompt").doesNotExist()).andExpect(jsonPath("$.players").doesNotExist())
             .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.selection").doesNotExist())
             .andExpect(jsonPath("$.correct").doesNotExist());
-        mvc.perform(post(root + "/commands").header("Origin", "http://localhost").session(teacher)
-                .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"command\":\"REVEAL\"}"))
-            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("WAITING_FOR_CHOICES"));
         mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.players[1].selectedWord").value("duck"))
             .andExpect(jsonPath("$.players[1].correct").doesNotExist()).andExpect(jsonPath("$.answer").doesNotExist());
         mvc.perform(post(root + "/choices").header("Origin", "http://localhost").session(child)

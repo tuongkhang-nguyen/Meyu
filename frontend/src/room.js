@@ -40,7 +40,7 @@ const messages = {
   DUPLICATE_MEANING: 'Hai từ đang dùng cùng một nghĩa. Cô hãy chọn nghĩa khác.',
   STALE_ATTEMPT: 'Lượt đã đổi. Hãy chọn ở lượt mới nhé!',
   ALREADY_CHOSEN: 'Con đã chọn hình cho lượt này rồi.',
-  WAITING_FOR_CHOICES: 'Đáp án sẽ tự mở khi cả lớp chọn xong.',
+  WAITING_FOR_CHOICES: 'Cô có thể chờ thêm hoặc mở đáp án ngay.',
   INVALID_STATE: 'Phòng vừa chuyển bước. Hãy thử lại ở màn hình hiện tại.',
   NETWORK: 'Chưa nhận được xác nhận. Hãy kiểm tra kết nối rồi thử lại.',
 }

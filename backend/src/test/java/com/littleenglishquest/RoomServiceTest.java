@@ -23,7 +23,7 @@ class RoomServiceTest {
     private final RoomService rooms = new RoomService(clock, Duration.ofHours(2), updates::add);
 
     @Test
-    void runsThreeRoundsAndRewardsEachOnceEvenWithoutCorrectChoices() {
+    void runsThreeRoundsAndRewardsEachRoundOnlyWhenEnoughChildrenAnswerCorrectly() {
         String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
         assertError("NO_PLAYERS", () -> rooms.command(code, "teacher", START, null, null));
         rooms.join(code, "first", "rabbit");
@@ -40,13 +40,12 @@ class RoomServiceTest {
         var repeat = (RoomView.Child) rooms.choose(code, "first", roundId, attemptId, "cow");
         assertThat(repeat.room().revision()).isEqualTo(choice.room().revision());
         assertError("ALREADY_CHOSEN", () -> rooms.choose(code, "first", roundId, attemptId, "duck"));
-        assertError("WAITING_FOR_CHOICES", () -> rooms.command(code, "teacher", REVEAL, roundId, attemptId));
         var last = (RoomView.Child) rooms.choose(code, "second", roundId, attemptId, "pig");
         assertThat(last.room().state()).isEqualTo(ROUND_REVEALED);
         assertThat(last.answer()).isEqualTo("duck");
         assertThat(last.correct()).isFalse();
         var revealed = (RoomView.Teacher) rooms.snapshot(code, "teacher");
-        assertThat(revealed.room().stars()).isEqualTo(1);
+        assertThat(revealed.room().stars()).isZero();
         assertThat(revealed.players().getFirst().correct()).isFalse();
         var retry = (RoomView.Teacher) rooms.command(code, "teacher", RETRY, roundId, attemptId);
         assertThat(retry.room().state()).isEqualTo(ROUND_OPEN);
@@ -63,8 +62,9 @@ class RoomServiceTest {
             view = (RoomView.Teacher) rooms.command(code, "teacher", NEXT,
                 view.round().roundId(), view.round().attemptId());
             assertThat(view.round().number()).isEqualTo(round);
-            rooms.choose(code, "first", view.round().roundId(), view.round().attemptId(), "duck");
-            rooms.choose(code, "second", view.round().roundId(), view.round().attemptId(), "duck");
+            String answer = FARM.questions().get(round - 1).answer();
+            rooms.choose(code, "first", view.round().roundId(), view.round().attemptId(), answer);
+            rooms.choose(code, "second", view.round().roundId(), view.round().attemptId(), answer);
             view = (RoomView.Teacher) rooms.snapshot(code, "teacher");
             assertThat(view.room().stars()).isEqualTo(round);
         }
@@ -93,6 +93,47 @@ class RoomServiceTest {
         assertThat(refresh.room().playerCount()).isEqualTo(2);
         assertThat(refresh.correct()).isNull();
         assertThat(((RoomView.Teacher) rooms.snapshot(code, "teacher")).players()).hasSize(2);
+        rooms.join(code, "third", "pig");
+        rooms.choose(code, "first", round.roundId(), round.attemptId(), "pig");
+        var revealed = (RoomView.Child) rooms.choose(code, "third", round.roundId(), round.attemptId(), "cow");
+        assertThat(revealed.room().state()).isEqualTo(ROUND_REVEALED);
+        assertThat(revealed.room().playerCount()).isEqualTo(3);
+        assertThat(revealed.room().stars()).isZero();
+    }
+
+    @Test
+    void teacherCanRevealWithSkippedPlayersOrBeforeAnyChoice() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "first", "rabbit");
+        rooms.join(code, "second", "cow");
+        var round = ((RoomView.Teacher) rooms.command(code, "teacher", START, null, null)).round();
+        assertError("TEACHER_ONLY", () -> rooms.command(code, "first", REVEAL, round.roundId(), round.attemptId()));
+        var empty = (RoomView.Teacher) rooms.command(code, "teacher", REVEAL, round.roundId(), round.attemptId());
+        assertThat(empty.room().state()).isEqualTo(ROUND_REVEALED);
+        assertThat(empty.room().stars()).isZero();
+        assertThat(empty.room().submittedCount()).isZero();
+        var retry = ((RoomView.Teacher) rooms.command(code, "teacher", RETRY, round.roundId(), round.attemptId())).round();
+        assertError("STALE_ATTEMPT", () -> rooms.command(code, "teacher", REVEAL, round.roundId(), round.attemptId()));
+        rooms.choose(code, "first", retry.roundId(), retry.attemptId(), "duck");
+        var early = (RoomView.Teacher) rooms.command(code, "teacher", REVEAL, retry.roundId(), retry.attemptId());
+        assertThat(early.room().stars()).isEqualTo(1);
+        assertThat(early.room().submittedCount()).isEqualTo(1);
+        var skipped = (RoomView.Child) rooms.snapshot(code, "second");
+        assertThat(skipped.answer()).isEqualTo("duck");
+        assertThat(skipped.correct()).isNull();
+        assertThat(skipped.selection()).isNull();
+        assertError("INVALID_STATE", () -> rooms.choose(code, "second", retry.roundId(), retry.attemptId(), "duck"));
+        var again = (RoomView.Teacher) rooms.command(code, "teacher", REVEAL, retry.roundId(), retry.attemptId());
+        assertThat(again.room().revision()).isEqualTo(early.room().revision());
+
+        var secondRetry = ((RoomView.Teacher) rooms.command(code, "teacher", RETRY, retry.roundId(), retry.attemptId())).round();
+        rooms.choose(code, "first", secondRetry.roundId(), secondRetry.attemptId(), "duck");
+        var allCorrect = (RoomView.Child) rooms.choose(code, "second", secondRetry.roundId(), secondRetry.attemptId(), "duck");
+        assertThat(allCorrect.room().stars()).isEqualTo(1);
+        var thirdRetry = ((RoomView.Teacher) rooms.command(code, "teacher", RETRY,
+            secondRetry.roundId(), secondRetry.attemptId())).round();
+        var noneCorrect = (RoomView.Teacher) rooms.command(code, "teacher", REVEAL, thirdRetry.roundId(), thirdRetry.attemptId());
+        assertThat(noneCorrect.room().stars()).isEqualTo(1);
     }
 
     @Test

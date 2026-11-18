@@ -108,7 +108,7 @@ function Roster({ players, round, imageRoot, revealed }) {
               {player.selectedWord && player.selectedWord !== choiceLabel(round, player.selection) &&
                 <span className="player-word" lang="en">{player.selectedWord}</span>}
             </>
-            : 'Đang chờ' : 'Đã tham gia'}
+            : revealed ? 'Đã bỏ qua' : 'Đang chờ' : 'Đã tham gia'}
         </span>
       </li>)}</ul>}
   </section>
@@ -117,11 +117,17 @@ function Roster({ players, round, imageRoot, revealed }) {
 function Teacher({ view, connected, action, pending }) {
   const { room, round, players } = view
   const closeDialog = useRef(null)
+  const revealDialog = useRef(null)
   const game = vocabularyModes[room.mode]
   const total = room.totalRounds ?? 3
   const imageRoot = '/api/rooms/' + room.code + '/images/'
   const revealed = room.state === 'ROUND_REVEALED'
+  const remaining = room.playerCount - room.submittedCount
   const block = pending || !connected
+  const attempt = round?.attemptId
+  useEffect(() => {
+    revealDialog.current.close()
+  }, [attempt, revealed])
   const command = (command) => action('commands', {
     command,
     roundId: round?.roundId,
@@ -151,6 +157,21 @@ function Teacher({ view, connected, action, pending }) {
             closeDialog.current.close()
             command('CLOSE')
           }}>Đóng phòng</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog ref={revealDialog} className="close-room-dialog" aria-labelledby="reveal-title">
+      <form method="dialog">
+        <h2 id="reveal-title">Mở đáp án ngay?</h2>
+        <p>{remaining > 0
+          ? `Còn ${remaining} bé chưa chọn, các bé sẽ bỏ qua lượt này.`
+          : 'Đáp án sẽ hiện trên màn của cả lớp.'}</p>
+        <div className="create-actions">
+          <button className="button secondary" autoFocus>Chờ thêm</button>
+          <button type="button" className="button primary" disabled={block || revealed} onClick={() => {
+            revealDialog.current.close()
+            command('REVEAL')
+          }}>Mở đáp án ngay</button>
         </div>
       </form>
     </dialog>
@@ -187,6 +208,10 @@ function Teacher({ view, connected, action, pending }) {
               <button type="button" className="button secondary" onClick={() => command('RETRY')} disabled={block}>
                 <Icon name="retry" /> Cho cả lớp thử lại
               </button>
+              {!revealed && <button type="button" className="button secondary" disabled={block}
+                onClick={() => revealDialog.current.showModal()}>
+                <Icon name="eye" /> Mở đáp án ngay <small>(còn {remaining} bé chưa chọn)</small>
+              </button>}
               {revealed &&
                 <button type="button" className="button primary" disabled={block} onClick={() => command('NEXT')}>
                   {round.number === total ? 'Hoàn thành bài' : 'Câu tiếp theo'} <Icon name="arrow" />
@@ -240,10 +265,13 @@ function Child({ view, action, connected, pendingChoice }) {
 
 function Finished({ room }) {
   const garden = Boolean(vocabularyModes[room.mode])
+  const fullGarden = room.stars === room.totalRounds
   return <section className="finished child-page">
     <Stars count={room.stars} total={room.totalRounds} />
-    <h1>{garden ? 'Vườn sao đã bừng sáng!' : 'Cổng nông trại đã mở!'}</h1>
-    <p>{garden ? 'Chúc mừng cả lớp đã gom đủ sao!' : 'Cảm ơn các bé đã giúp bạn Thỏ.'}</p>
+    <h1>{garden
+      ? fullGarden ? 'Vườn sao đã bừng sáng!' : 'Vườn sao đã sáng thêm rồi!'
+      : 'Cổng nông trại đã mở!'}</h1>
+    <p>{garden && fullGarden ? 'Chúc mừng cả lớp đã gom đủ sao!' : 'Cảm ơn cả lớp đã giúp bạn Thỏ!'}</p>
     {garden ? <Garden celebrate /> : <Farm open />}
   </section>
 }

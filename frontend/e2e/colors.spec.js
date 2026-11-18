@@ -184,13 +184,16 @@ test('Colors hides results until the last player chooses and reveals for the who
     for (const word of ['blue', 'yellow']) {
       await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
       await expect(teacher.getByRole('heading', { name: word, exact: true })).toBeVisible()
-      await child.getByRole('button', { name: 'Hình 1', exact: true }).tap()
-      await friend.getByRole('button', { name: 'Hình 1', exact: true }).tap()
+      const { round } = await (await child.request.get(api)).json()
+      const index = round.options.findIndex(option => (pictureWords[round.pictures[option].value] === word) === (word === 'yellow'))
+      const tile = { name: 'Hình ' + (index + 1), exact: true }
+      await child.getByRole('button', tile).tap()
+      await friend.getByRole('button', tile).tap()
       await expect(friend.getByRole('heading', { name: 'Đáp án là ' + word + '!' })).toBeVisible()
     }
     await teacher.getByRole('button', { name: 'Hoàn thành bài' }).click()
-    await expect(child.getByRole('heading', { name: 'Vườn sao đã bừng sáng!' })).toBeVisible()
-    await expect(friend.getByRole('img', { name: '3 trên 3 sao' })).toBeVisible()
+    await expect(child.getByRole('heading', { name: 'Vườn sao đã sáng thêm rồi!' })).toBeVisible()
+    await expect(friend.getByRole('img', { name: '2 trên 3 sao' })).toBeVisible()
     await teacher.getByRole('button', { name: 'Đóng phòng', exact: true }).click()
     await dialog.getByRole('button', { name: 'Đóng phòng', exact: true }).click()
     for (const page of [child, friend]) await expect(page.getByRole('heading', { name: ended })).toBeVisible()
