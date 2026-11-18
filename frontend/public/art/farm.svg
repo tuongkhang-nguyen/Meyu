@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#bbdcea"/><stop offset="1" stop-color="#e1eeb9"/>
+    </linearGradient>
+    <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="2" r=".55" fill="#4f582d" opacity=".24"/>
+      <circle cx="5" cy="5" r=".45" fill="#fff1cb" opacity=".42"/>
+    </pattern>
+    <g id="tuft" fill="none" stroke="#506b39" stroke-width="2.3" stroke-linecap="round">
+      <path d="M3 11 0 5m7 6 2-10m2 11 5-6"/>
+    </g>
+    <g id="daisy">
+      <path d="M0 2q-4 11-2 24m0-9q-7-1-10-7 9 0 10 7m0 3q8-9 12-6-2 7-12 6" fill="#648343" stroke="#648343" stroke-width="1.4"/>
+      <path d="M-2-3c-7-8 2-12 3-4 5-6 12 1 4 4 8 2 3 10-2 5 0 8-9 6-7 0-7 5-11-4-3-5Z" fill="#fff8d8"/>
+      <circle r="2.7" fill="#e7a244"/>
+    </g>
+  </defs>
+  <symbol id="scene" viewBox="0 0 640 480">
+    <path fill="url(#sky)" d="M0 0h640v480H0z"/>
+    <circle cx="503" cy="88" r="49" fill="#f7d574"/>
+    <circle cx="503" cy="88" r="58" fill="none" stroke="#fae7a6" stroke-width="1.3" opacity=".7"/>
+    <g fill="#f9f7dc" opacity=".83">
+      <path d="M45 97c-8-14 8-27 25-23 4-20 41-28 54-6 18-5 34 5 34 19h17c12 0 19 11 8 15H52q-5 0-7-5Z"/>
+      <path d="M387 112c-3-11 8-18 18-15 7-16 27-18 36-3 10-2 25 5 24 16q-2 5-10 5h-63Z"/>
+      <path d="M530 157c5-13 22-10 27-8 7-18 34-16 37 3 14-1 23 2 24 11h-91q-2-4 3-6Z"/>
+    </g>
+    <path d="M0 219q92-71 172-55t176 66q78 25 156-32 63-46 136-15v130H0Z" fill="#b6cb80"/>
+    <path d="M0 254q90-37 156-20t139 14q100-103 224-90 61 5 121 66v104H0Z" fill="#91b96d"/>
+    <path d="M0 273q93-37 197-15 64 13 151 11 144-46 292-19v230H0Z" fill="#86a955"/>
+    <path d="M0 337q87-45 185-30 119 18 198-1t257 9v165H0Z" fill="#a7bc62"/>
+    <path d="M0 418q116-38 204-20t168 6q145-36 268-9v85H0Z" fill="#9bb256"/>
+    <path d="M285 266q69 22 62 49-5 16-42 31-47 20-63 47-22 34-38 87h250q-44-76-107-83-29-3-10-21 17-13 45-31 53-39-48-79Z" fill="#e8c88b"/>
+    <path d="M310 274q73 27 55 52-16 19-55 34m-45 50q-17 22-25 46m119-43q27 5 49 29" fill="none" stroke="#f4daa4" stroke-width="2" stroke-linecap="round" stroke-dasharray="9 12"/>
+    <g transform="translate(132 161)">
+      <path d="M-67 100q-2-19 10-36-13-3-7-15 6-13 16-12-8-16 6-26 10-7 18 4 8-12 21-6 13 6 8 20 13 0 18 12 5 14-7 22 9 24-12 34Z" fill="#577e51"/>
+      <path d="M-29 106q4-26 4-51m0 23-11-15m10 12 17-12" fill="none" stroke="#6d5c3a" stroke-linecap="round" stroke-width="5"/>
+    </g>
+    <g transform="translate(198 164)" stroke-linejoin="round">
+      <path d="M8 99V35L58 3l52 32v64Z" fill="#bf624f" stroke="#754836" stroke-width="2.5"/>
+      <path d="M105 37 135 25v59l-27 15Z" fill="#a24d43" stroke="#754836" stroke-width="2.5"/>
+      <path d="M57 0 84-3l58 28-32 13Z" fill="#796044"/>
+      <path d="m-2 38 19-25L57-4l42 17 19 25-13 5-16-21-31-13-33 14-16 20Z" fill="#714d3b"/>
+      <path d="M18 43v49m12-52v49m57-48v51m12-49v49" stroke="#a94e42" stroke-width="2" opacity=".65"/>
+      <path d="M39 99V63h37v36m-34-34 31 30m0-30L42 95m16-61v17m-9-8h18" fill="none" stroke="#ffe0a8" stroke-width="3.5"/>
+      <rect x="48" y="33" width="20" height="19" rx="2" fill="none" stroke="#ffe0a8" stroke-width="2.5"/>
+    </g>
+    <g fill="#eee0ac" stroke="#a78355" stroke-width="1.5" stroke-linejoin="round">
+      <path d="m0 291 179-18v6L0 299Zm0 18 179-22v6L0 316Zm10 13v-41l4-6 5 5v41Zm38-5v-40l4-6 5 6v39Zm44-6v-38l4-5 5 5v37Zm41-6v-37l4-6 5 5v37Zm38-6v-33l4-5 4 5v32Z"/>
+      <path d="m459 278 181 21v7l-181-22Zm0 13 181 23v7l-181-24Zm4 14v-39l5-5 4 5v40Zm42 5v-42l4-5 4 5v43Zm44 6v-43l4-5 5 5v44Zm45 6v-44l5-5 4 5v45Zm36 5v-46l5-6 5 6v47Z"/>
+    </g>
+    <path d="M0 460q25-29 48-17 16-25 42-4 30-20 49 3 15-17 38 4 17-13 35 13v21H0Zm640 0q-29-21-49-13-16-32-40-7-27-20-49 5-22-16-49 12v23h187Z" fill="#73914a"/>
+    <g opacity=".78">
+      <use href="#tuft" x="53" y="350"/><use href="#tuft" x="114" y="418"/><use href="#tuft" x="183" y="337"/><use href="#tuft" x="223" y="419"/>
+      <use href="#tuft" x="421" y="337"/><use href="#tuft" x="445" y="409"/><use href="#tuft" x="563" y="353"/><use href="#tuft" x="609" y="411"/>
+      <use href="#tuft" x="25" y="429"/><use href="#tuft" x="483" y="387"/><use href="#tuft" x="73" y="386"/>
+    </g>
+    <g>
+      <use href="#daisy" transform="translate(63 404) scale(1.25)"/><use href="#daisy" transform="translate(84 425) scale(.85)"/>
+      <use href="#daisy" transform="translate(119 441) scale(.9)"/><use href="#daisy" transform="translate(34 452) scale(1.4)"/>
+      <use href="#daisy" transform="translate(490 436) scale(.95)"/><use href="#daisy" transform="translate(583 420) scale(1.1)"/>
+      <use href="#daisy" transform="translate(608 448) scale(.85)"/><use href="#daisy" transform="translate(550 445) scale(1.5)"/>
+    </g>
+    <path d="M0 0h640v480H0z" fill="url(#dots)" opacity=".48"/>
+  </symbol>
+</svg>

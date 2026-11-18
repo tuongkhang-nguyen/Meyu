@@ -1,0 +1,328 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Animal, animalNames, Farm, Garden, Icon, Star, Stars } from './art.jsx'
+import { choiceColors, ChoiceContent, choiceLabel, Picture, RoundClue, RoundGame, vocabularyModes } from './play.jsx'
+import { attemptKey, maxDisplayName, messageFor, roomRoute } from './room.js'
+import { useRoom } from './useRoom.js'
+import { FarmRoomForm, TeacherLibrary } from './vocabulary.jsx'
+import './styles.css'
+
+const title = 'Little English Quest'
+
+function Header({ avatar, code, name }) {
+  return <header className="topbar">
+    <a className="brand" href="/">
+      <img src="/art/rabbit.svg" alt="" width="44" height="44" />
+      <span>{title}</span>
+    </a>
+    {avatar && <div className="avatar-tag">
+      <Animal animal={avatar} /><span>{name || animalNames[avatar]}</span>
+    </div>}
+    {code && <div className="room-tag">Phòng <strong>{code}</strong></div>}
+  </header>
+}
+
+function Home() {
+  return <>
+    <Header />
+    <main className="home shell">
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="kicker"><span /> TRÒ CHƠI TIẾNG ANH</p>
+          <h1>Cùng trồng<br /><em>vườn sao!</em></h1>
+          <p className="hero-description">Soạn bộ từ vựng theo chủ đề buổi học, mời các bé chơi và cùng gom sao.</p>
+          <div className="home-actions">
+            <a className="button primary hero-button" href="/lessons"><Icon name="book" /> Thư viện bài học</a>
+            <FarmRoomForm />
+          </div>
+          <p className="hero-meta"><Icon name="users" size={17} /> Dành cho một cô và 1–6 bé</p>
+        </div>
+        <div className="hero-illustration"><Garden /></div>
+      </section>
+      <ul className="steps" aria-label="Cách chơi">
+        <li><span className="step-icon mint"><Icon name="book" size={23} /></span><span>Soạn thẻ từ vựng</span></li>
+        <li><span className="step-icon peach"><Icon name="link" size={23} /></span><span>Gửi link qua Google Meet</span></li>
+        <li><span className="step-icon honey"><Star /></span><span>Cả lớp cùng nhận sao</span></li>
+      </ul>
+    </main>
+  </>
+}
+
+function Invite({ code }) {
+  const url = location.origin + '/join/' + code
+  const [status, setStatus] = useState(null)
+  const [copying, setCopying] = useState(false)
+  const field = useRef(null)
+
+  async function copy() {
+    setCopying(true)
+    try {
+      await navigator.clipboard.writeText(url)
+      setStatus('Đã sao chép link.')
+    } catch {
+      field.current.focus()
+      field.current.select()
+      setStatus('Đã chọn link. Cô có thể sao chép bằng bàn phím.')
+    } finally {
+      setCopying(false)
+    }
+  }
+
+  return <section className="panel invite">
+    <div>
+      <h2>Link mời các bé</h2>
+      <p>Gửi link vào Google Meet để các bé mở phòng.</p>
+    </div>
+    <div className="invite-control">
+      <input ref={field} aria-label="Link mời" readOnly value={url} onFocus={event => event.target.select()} />
+      <button type="button" className="button secondary" disabled={copying} onClick={copy}>
+        <Icon name="link" /> Sao chép link
+      </button>
+      <span className="copy-message" role="status">{status}</span>
+    </div>
+  </section>
+}
+
+function Roster({ players, round, imageRoot, revealed }) {
+  const submitted = players.filter(player => player.selection).length
+  return <section className="panel roster">
+    <div className="panel-heading">
+      <h2>Các bé trong phòng</h2>
+      <span className="roster-count" role="status">{round
+        ? revealed ? `${submitted} bé đã chọn` : `Đã chọn ${submitted}/${players.length}`
+        : `${players.length}/6`}</span>
+    </div>
+    {round && !revealed && <p className="roster-waiting">{players.length - submitted} bé chưa chọn</p>}
+    {players.length === 0 ? <div className="roster-empty"><Icon name="users" size={30} />
+      <p>Đang chờ các bé tham gia…</p></div> :
+      <ul>{players.map(player => <li key={player.avatar}>
+        <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
+        <strong className="player-name">{player.name || animalNames[player.avatar]}</strong>
+        <span className={'player-status ' + (player.correct === true ? 'is-right' : player.correct === false ? 'is-wrong' : '')}>
+          {round ? player.selection
+            ? <><span>
+              {round.pictures?.[player.selection] &&
+                <span className="roster-picture"><Picture picture={round.pictures[player.selection]} imageRoot={imageRoot} /></span>}
+              {choiceLabel(round, player.selection)}{revealed && (player.correct ? ' · Đúng' : ' · Chưa đúng')}
+            </span>
+              {player.selectedWord && player.selectedWord !== choiceLabel(round, player.selection) &&
+                <span className="player-word" lang="en">{player.selectedWord}</span>}
+            </>
+            : 'Đang chờ' : 'Đã tham gia'}
+        </span>
+      </li>)}</ul>}
+  </section>
+}
+
+function Teacher({ view, connected, action, pending }) {
+  const { room, round, players } = view
+  const closeDialog = useRef(null)
+  const game = vocabularyModes[room.mode]
+  const total = room.totalRounds ?? 3
+  const imageRoot = '/api/rooms/' + room.code + '/images/'
+  const revealed = room.state === 'ROUND_REVEALED'
+  const block = pending || !connected
+  const command = (command) => action('commands', {
+    command,
+    roundId: round?.roundId,
+    attemptId: round?.attemptId,
+  })
+  return <>
+    <div className="page-heading">
+      <div>
+        <p className="kicker"><span /> {game?.title ?? 'LISTEN & TAP'}</p>
+        <h1>{room.state === 'LOBBY' ? 'Phòng chờ' : room.state === 'FINISHED' ? 'Đã hoàn thành bài' : 'Bảng điều khiển'}</h1>
+        <p className="room-lesson-name">{view.lessonName || (game ? 'Bài từ vựng' : 'Farm Animals')}</p>
+        {room.teacherName && <p className="room-host">Giáo viên · <strong>{room.teacherName}</strong></p>}
+      </div>
+      <button type="button" className="button quiet" onClick={() => closeDialog.current.showModal()} disabled={block}>
+        <Icon name="close" /> Đóng phòng
+      </button>
+    </div>
+    <dialog ref={closeDialog} className="close-room-dialog" aria-labelledby="close-room-title" aria-describedby="close-room-description">
+      <form method="dialog">
+        <h2 id="close-room-title">Đóng phòng chơi?</h2>
+        <p id="close-room-description">Link mời sẽ hết hiệu lực. {
+          game ? 'Bài học vẫn được lưu trong thư viện.' : 'Cô có thể mở lại bài chơi thử từ trang chủ.'
+        }</p>
+        <div className="create-actions">
+          <button className="button secondary" autoFocus>Ở lại</button>
+          <button type="button" className="button end-room-button" disabled={block} onClick={() => {
+            closeDialog.current.close()
+            command('CLOSE')
+          }}>Đóng phòng</button>
+        </div>
+      </form>
+    </dialog>
+    {room.state === 'LOBBY' && <Invite code={room.code} />}
+    {room.state === 'FINISHED' ? <Finished room={room} /> :
+      <div className="teacher-grid">
+        <section className="panel teacher-main">
+          {room.state === 'LOBBY' ? <>
+            <div className="lobby-picture">{game ? <Garden /> : <Farm />}</div>
+            <div className="teacher-lobby-copy">
+              <h2>{game ? 'Sẵn sàng vào Khu vườn ngôi sao?' : 'Sẵn sàng vào nông trại?'}</h2>
+              <p>{game ? `Bộ từ của cô có ${total} vòng. ` : ''}Cô có thể bắt đầu khi ít nhất một bé đã vào phòng.</p>
+              <p className="lobby-joined"><Icon name="users" size={18} /> {players.length} bé đã vào phòng</p>
+              <button type="button" className="button primary" disabled={block || !players.length}
+                onClick={() => command('START')}>Bắt đầu <Icon name="arrow" /></button>
+            </div>
+          </> : <>
+            <div className="prompt-top"><strong>Vòng {round.number}/{total}</strong><Stars count={room.stars} total={total} /></div>
+            <p className="reading-label"><Icon name="book" /> {
+              !game || room.mode === 'LISTEN_PICTURE' ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
+            }</p>
+            <h2 className="prompt" lang="en">{view.prompt}</h2>
+            <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
+            <div className="preview-options">{round.options.map((choice, index) =>
+              <div key={choice} className={'preview-option ' + (game ? choiceColors[index] : choice)}>
+                <ChoiceContent round={round} choice={choice} mode={room.mode} imageRoot={imageRoot} />
+                {revealed && choice === view.answer && <Icon name="check" size={17} />}
+              </div>)}</div>
+            <p className={'teacher-phase' + (revealed ? ' phase-revealed' : '')} role="status">
+              <Icon name={revealed ? 'check' : 'wait'} />
+              {revealed ? 'Đã mở đáp án' : 'Đáp án sẽ tự mở khi cả lớp chọn xong'}
+            </p>
+            <div className="teacher-actions">
+              <button type="button" className="button secondary" onClick={() => command('RETRY')} disabled={block}>
+                <Icon name="retry" /> Cho cả lớp thử lại
+              </button>
+              {revealed &&
+                <button type="button" className="button primary" disabled={block} onClick={() => command('NEXT')}>
+                  {round.number === total ? 'Hoàn thành bài' : 'Câu tiếp theo'} <Icon name="arrow" />
+                </button>}
+            </div>
+          </>}
+        </section>
+        <Roster players={players} round={round} imageRoot={imageRoot} revealed={revealed} />
+      </div>}
+  </>
+}
+
+function Guest({ view, action, connected, pending }) {
+  const [name, setName] = useState('')
+  const displayName = name.trim()
+  if (view.full) return <Notice code="ROOM_FULL" />
+  return <section className="child-page">
+    <h1>Chọn bạn đồng hành</h1>
+    {view.room.teacherName && <p className="room-host">Giáo viên · <strong>{view.room.teacherName}</strong></p>}
+    <label className="join-name">Tên của con
+      <input type="text" maxLength={maxDisplayName} placeholder="Ví dụ An" autoComplete="nickname"
+        value={name} disabled={pending} onChange={event => setName(event.target.value)} />
+    </label>
+    <div className="avatar-grid">
+      {view.avatars.map(avatar =>
+        <button type="button" className={'animal-button avatar-choice ' + avatar} key={avatar}
+          aria-label={'Chọn ' + animalNames[avatar]} disabled={!displayName || !connected || pending}
+          onClick={() => action('join', { avatar, name: displayName })}>
+          <Animal animal={avatar} />
+          <span>{animalNames[avatar]}</span>
+        </button>)}
+    </div>
+  </section>
+}
+
+function Child({ view, action, connected, pendingChoice }) {
+  const { room, avatar, round } = view
+  const garden = Boolean(vocabularyModes[room.mode])
+  if (room.state === 'FINISHED') return <Finished room={room} />
+  if (room.state === 'LOBBY') return <section className="child-page child-lobby">
+    {garden ? <Garden avatar={avatar} /> : <div className={'lobby-avatar ' + avatar}><Animal animal={avatar} /></div>}
+    <h1>Con đã vào phòng!</h1>
+    {garden && <p>Bạn Thỏ chào con!</p>}
+    <p className="wait-label"><Icon name="wait" /> {room.teacherName ? `Chờ ${room.teacherName} bắt đầu nhé.` : 'Chờ cô bắt đầu nhé.'}</p>
+  </section>
+
+  return <RoundGame view={view} connected={connected} pendingChoice={pendingChoice} choose={choice => action('choices', {
+    roundId: round.roundId, attemptId: round.attemptId, choice,
+  })} />
+}
+
+function Finished({ room }) {
+  const garden = Boolean(vocabularyModes[room.mode])
+  return <section className="finished child-page">
+    <Stars count={room.stars} total={room.totalRounds} />
+    <h1>{garden ? 'Vườn sao đã bừng sáng!' : 'Cổng nông trại đã mở!'}</h1>
+    <p>{garden ? 'Chúc mừng cả lớp đã gom đủ sao!' : 'Cảm ơn các bé đã giúp bạn Thỏ.'}</p>
+    {garden ? <Garden celebrate /> : <Farm open />}
+  </section>
+}
+
+function Notice({ code, teacher }) {
+  const closed = code === 'ROOM_CLOSED'
+  return <section className="notice child-page">
+    <div className="lobby-avatar rabbit"><Animal animal="rabbit" /></div>
+    <h1>{closed && !teacher ? 'Buổi chơi đã kết thúc. Hẹn gặp lại nhé!' : messageFor(code)}</h1>
+    {teacher && <a className="button secondary" href="/lessons">Về thư viện bài học</a>}
+  </section>
+}
+
+function Room({ route }) {
+  const { view, error, connected, waiting, send } = useRoom(route.code)
+  const activeAction = useRef(null)
+  const [operation, setOperation] = useState(null)
+  const roundKey = attemptKey(view?.round)
+  const currentAction = operation?.roundKey === roundKey ? operation : null
+
+  useEffect(() => {
+    const request = activeAction.current
+    if (!connected && request?.endpoint === 'choices') {
+      activeAction.current = null
+      request.controller.abort()
+      setOperation(current => current === request ? null : current)
+    }
+  }, [connected])
+
+  async function action(endpoint, body) {
+    if (!connected || activeAction.current?.roundKey === roundKey) return
+    const controller = new AbortController()
+    const request = { roundKey, endpoint, choice: body.choice, pending: true, controller }
+    activeAction.current = request
+    setOperation(request)
+    try {
+      await send(endpoint, body, controller.signal)
+      if (activeAction.current === request) setOperation(null)
+    } catch (failure) {
+      if (activeAction.current === request) setOperation({ roundKey, endpoint, error: failure.message })
+    } finally {
+      if (activeAction.current === request) activeAction.current = null
+    }
+  }
+
+  const teacherPage = route.page === 'teacher'
+  const actionError = currentAction?.endpoint === 'choices' && view?.selection ? null : currentAction?.error
+  const notice = error ?? (view?.role === 'ended' ? view.reason : null)
+    ?? (teacherPage && view && view.role !== 'teacher' ? 'TEACHER_ONLY' : null)
+    ?? (!teacherPage && view?.role === 'teacher' ? 'TEACHER_SESSION' : null)
+
+  const roomMode = view?.room.mode
+  useEffect(() => {
+    document.title = (teacherPage ? 'Phòng giáo viên' : roomMode === 'FARM' ? 'Nông trại' : 'Khu vườn ngôi sao') + ' · ' + title
+  }, [teacherPage, roomMode])
+
+  return <>
+    <Header code={teacherPage && view?.role === 'teacher' ? route.code : null} avatar={view?.avatar} name={view?.name} />
+    <main className={'shell room-content ' + (teacherPage ? 'teacher-page' : '')}>
+      {notice ? <Notice code={notice} teacher={teacherPage} /> : <>
+        {waiting && <p className="connection" role="status"><Icon name="wait" /> Đang chờ kết nối…</p>}
+        {actionError && <p className="error action-error" role="alert">{actionError}</p>}
+        {!view && !waiting && <p className="loading" role="status">Đang mở phòng…</p>}
+        {view?.role === 'teacher' && <Teacher view={view} connected={connected} action={action} pending={currentAction?.pending} />}
+        {view?.role === 'guest' && <Guest view={view} connected={connected} action={action} pending={currentAction?.pending} />}
+        {view?.role === 'child' && <Child view={view} connected={connected} action={action}
+          pendingChoice={connected && currentAction?.pending ? currentAction.choice : null} />}
+      </>}
+    </main>
+  </>
+}
+
+function App() {
+  const route = roomRoute(location.pathname)
+  if (route) return <Room route={route} />
+  if (location.pathname === '/') return <Home />
+  const lesson = /^\/lessons(?:\/([0-9a-f-]{36}))?\/?$/i.exec(location.pathname)
+  if (lesson || /^\/vocabulary\/?$/.test(location.pathname)) return <><Header /><TeacherLibrary lessonId={lesson?.[1]} /></>
+  return <><Header /><main className="shell"><Notice code="ROOM_NOT_FOUND" /></main></>
+}
+
+createRoot(document.getElementById('root')).render(<App />)

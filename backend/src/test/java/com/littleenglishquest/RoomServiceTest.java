@@ -1,0 +1,227 @@
+package com.littleenglishquest;
+
+import static com.littleenglishquest.RoomService.Command.*;
+import static com.littleenglishquest.RoomView.State.*;
+import static org.assertj.core.api.Assertions.*;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.Test;
+
+class RoomServiceTest {
+    private static final GameDeck FARM = GameDeck.prepare(GameDeck.Mode.FARM, null);
+    private final TestClock clock = new TestClock();
+    private final List<Object> updates = new ArrayList<>();
+    private final RoomService rooms = new RoomService(clock, Duration.ofHours(2), updates::add);
+
+    @Test
+    void runsThreeRoundsAndRewardsEachOnceEvenWithoutCorrectChoices() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        assertError("NO_PLAYERS", () -> rooms.command(code, "teacher", START, null, null));
+        rooms.join(code, "first", "rabbit");
+        rooms.join(code, "second", "duck");
+        var first = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        assertThat(first.room().state()).isEqualTo(ROUND_OPEN);
+        String roundId = first.round().roundId();
+        var attemptId = first.round().attemptId();
+        var choice = (RoomView.Child) rooms.choose(code, "first", roundId, attemptId, "cow");
+        assertThat(choice.room().state()).isEqualTo(ROUND_OPEN);
+        assertThat(choice.room().submittedCount()).isEqualTo(1);
+        assertThat(choice.correct()).isNull();
+        assertThat(choice.answer()).isNull();
+        var repeat = (RoomView.Child) rooms.choose(code, "first", roundId, attemptId, "cow");
+        assertThat(repeat.room().revision()).isEqualTo(choice.room().revision());
+        assertError("ALREADY_CHOSEN", () -> rooms.choose(code, "first", roundId, attemptId, "duck"));
+        assertError("WAITING_FOR_CHOICES", () -> rooms.command(code, "teacher", REVEAL, roundId, attemptId));
+        var last = (RoomView.Child) rooms.choose(code, "second", roundId, attemptId, "pig");
+        assertThat(last.room().state()).isEqualTo(ROUND_REVEALED);
+        assertThat(last.answer()).isEqualTo("duck");
+        assertThat(last.correct()).isFalse();
+        var revealed = (RoomView.Teacher) rooms.snapshot(code, "teacher");
+        assertThat(revealed.room().stars()).isEqualTo(1);
+        assertThat(revealed.players().getFirst().correct()).isFalse();
+        var retry = (RoomView.Teacher) rooms.command(code, "teacher", RETRY, roundId, attemptId);
+        assertThat(retry.room().state()).isEqualTo(ROUND_OPEN);
+        assertThat(retry.round().attemptId()).isNotEqualTo(attemptId);
+        assertThat(retry.players().getFirst().selection()).isNull();
+        assertError("STALE_ATTEMPT", () -> rooms.choose(code, "first", roundId, attemptId, "duck"));
+        rooms.choose(code, "first", roundId, retry.round().attemptId(), "duck");
+        rooms.choose(code, "second", roundId, retry.round().attemptId(), "cow");
+        var secondReveal = (RoomView.Teacher) rooms.snapshot(code, "teacher");
+        assertThat(secondReveal.room().stars()).isEqualTo(1);
+
+        var view = secondReveal;
+        for (int round = 2; round <= 3; round++) {
+            view = (RoomView.Teacher) rooms.command(code, "teacher", NEXT,
+                view.round().roundId(), view.round().attemptId());
+            assertThat(view.round().number()).isEqualTo(round);
+            rooms.choose(code, "first", view.round().roundId(), view.round().attemptId(), "duck");
+            rooms.choose(code, "second", view.round().roundId(), view.round().attemptId(), "duck");
+            view = (RoomView.Teacher) rooms.snapshot(code, "teacher");
+            assertThat(view.room().stars()).isEqualTo(round);
+        }
+        var finished = (RoomView.Teacher) rooms.command(code, "teacher", NEXT,
+            view.round().roundId(), view.round().attemptId());
+        assertThat(finished.room().state()).isEqualTo(FINISHED);
+        assertThat(((RoomView.Child) rooms.snapshot(code, "first")).room().stars()).isEqualTo(3);
+        assertError("ROOM_FINISHED", () -> rooms.join(code, "late", "goat"));
+        assertThat(((RoomView.Ended) rooms.command(code, "teacher", CLOSE, null, null)).reason())
+            .isEqualTo("ROOM_CLOSED");
+        assertError("ROOM_CLOSED", () -> rooms.join(code, "late", "goat"));
+    }
+
+    @Test
+    void lateJoinAndRefreshUseTheCurrentAttemptAndExistingAvatar() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "first", "rabbit");
+        var round = ((RoomView.Teacher) rooms.command(code, "teacher", START, null, null)).round();
+        var late = (RoomView.Child) rooms.join(code, "late", "goat");
+        assertThat(late.round()).isEqualTo(round);
+        rooms.choose(code, "late", round.roundId(), round.attemptId(), "duck");
+        var refresh = (RoomView.Child) rooms.join(code, "late", "pig");
+        assertThat(refresh.avatar()).isEqualTo("goat");
+        assertThat(refresh.selection()).isEqualTo("duck");
+        assertThat(refresh.room().state()).isEqualTo(ROUND_OPEN);
+        assertThat(refresh.room().playerCount()).isEqualTo(2);
+        assertThat(refresh.correct()).isNull();
+        assertThat(((RoomView.Teacher) rooms.snapshot(code, "teacher")).players()).hasSize(2);
+    }
+
+    @Test
+    void onlyOneRequestClaimsAnAvatarOrTheFinalSeat() throws Exception {
+        // The event sink is intentionally a no-op for concurrent activity.
+        var concurrentRooms = new RoomService(clock, Duration.ofHours(2), event -> {});
+        String code = ((RoomView.Teacher) concurrentRooms.create("teacher", FARM)).room().code();
+        assertThat(race(
+            () -> joinResult(concurrentRooms, code, "a", "rabbit"),
+            () -> joinResult(concurrentRooms, code, "b", "rabbit")))
+            .containsExactlyInAnyOrder("JOINED", "AVATAR_TAKEN");
+        concurrentRooms.join(code, "c", "duck");
+        concurrentRooms.join(code, "d", "cow");
+        concurrentRooms.join(code, "e", "pig");
+        concurrentRooms.join(code, "f", "sheep");
+        assertThat(race(
+            () -> joinResult(concurrentRooms, code, "g", "chick"),
+            () -> joinResult(concurrentRooms, code, "h", "horse")))
+            .containsExactlyInAnyOrder("JOINED", "ROOM_FULL");
+        assertThat(((RoomView.Teacher) concurrentRooms.snapshot(code, "teacher")).players()).hasSize(6);
+    }
+
+    @Test
+    void expiresActiveRoomsAndRemovesTheirData() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "first", "rabbit");
+        int events = updates.size();
+        clock.advance(Duration.ofHours(2));
+        rooms.expireRooms();
+        assertThat(updates).hasSize(events + 1);
+        assertThat(((RoomView.Ended) rooms.snapshot(code, "teacher")).reason()).isEqualTo("ROOM_EXPIRED");
+        assertError("ROOM_EXPIRED", () -> rooms.join(code, "late", "goat"));
+        clock.advance(Duration.ofHours(2));
+        rooms.expireRooms();
+        assertError("ROOM_NOT_FOUND", () -> rooms.snapshot(code, "teacher"));
+    }
+
+    @Test
+    void customVocabularyHasOneRoundPerWordAndRevealsOnlyTheCurrentAnswer() {
+        var entries = List.of(
+            new GameDeck.Entry("apple", "🍎", null), new GameDeck.Entry("banana", "🍌", null),
+            new GameDeck.Entry("orange", "🍊", null), new GameDeck.Entry("star", "⭐", null));
+        var deck = GameDeck.prepare(GameDeck.Mode.LISTEN_PICTURE, entries);
+        var created = (RoomView.Teacher) rooms.create("teacher", deck);
+        assertThat(created.room().totalRounds()).isEqualTo(4);
+        String code = created.room().code();
+        rooms.join(code, "first", "rabbit");
+        var teacher = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        var seen = new ArrayList<String>();
+        for (int number = 1; number <= 4; number++) {
+            var child = (RoomView.Child) rooms.snapshot(code, "first");
+            assertThat(child.room().mode()).isEqualTo(GameDeck.Mode.LISTEN_PICTURE);
+            assertThat(child.round().number()).isEqualTo(number);
+            assertThat(child.round().labels()).hasSize(3);
+            assertThat(child.round().clue()).isNull();
+            assertThat(child.answerWord()).isNull();
+            assertThat(child.answer()).isNull();
+            var round = teacher.round();
+            String correct = deck.questions().get(number - 1).answer();
+            var revealed = (RoomView.Child) rooms.choose(code, "first", round.roundId(), round.attemptId(), correct);
+            assertThat(revealed.answerWord()).isEqualTo(teacher.prompt());
+            assertThat(revealed.answer()).isEqualTo(correct);
+            assertThat(revealed.room().stars()).isEqualTo(number);
+            seen.add(revealed.answerWord());
+            teacher = (RoomView.Teacher) rooms.command(code, "teacher", NEXT, round.roundId(), round.attemptId());
+        }
+        assertThat(teacher.room().state()).isEqualTo(FINISHED);
+        assertThat(seen).containsExactlyInAnyOrder("apple", "banana", "orange", "star");
+    }
+
+    @Test
+    void concurrentLastChoicesRevealOnce() throws Exception {
+        var parallelRooms = new RoomService(clock, Duration.ofHours(2), event -> {});
+        String code = ((RoomView.Teacher) parallelRooms.create("teacher", FARM)).room().code();
+        parallelRooms.join(code, "first", "rabbit");
+        parallelRooms.join(code, "second", "duck");
+        var round = ((RoomView.Teacher) parallelRooms.command(code, "teacher", START, null, null)).round();
+        assertThat(race(
+            () -> ((RoomView.Child) parallelRooms.choose(code, "first", round.roundId(), round.attemptId(), "duck")).room().state().name(),
+            () -> ((RoomView.Child) parallelRooms.choose(code, "second", round.roundId(), round.attemptId(), "cow")).room().state().name()))
+            .containsExactlyInAnyOrder("ROUND_OPEN", "ROUND_REVEALED");
+        var revealed = (RoomView.Teacher) parallelRooms.command(code, "teacher", REVEAL, round.roundId(), round.attemptId());
+        assertThat(revealed.room().stars()).isEqualTo(1);
+        assertThat(revealed.room().submittedCount()).isEqualTo(2);
+    }
+
+    @Test
+    void rejectsAmbiguousOrIncompleteVocabulary() {
+        var apple = new GameDeck.Entry("apple", "🍎", "Quả táo");
+        var orange = new GameDeck.Entry("orange", "🍊", "Quả cam");
+        assertError("VOCABULARY_SIZE", () -> GameDeck.prepare(GameDeck.Mode.LISTEN_PICTURE, List.of(apple, orange)));
+        assertError("VOCABULARY_PICTURE", () -> GameDeck.prepare(GameDeck.Mode.PICTURE_WORD,
+            List.of(apple, orange, new GameDeck.Entry("banana", "a picture", "Quả chuối"))));
+        assertError("DUPLICATE_WORD", () -> GameDeck.prepare(GameDeck.Mode.MEANING_WORD,
+            List.of(apple, orange, new GameDeck.Entry(" APPLE ", "🍏", "Táo xanh"))));
+        assertError("DUPLICATE_PICTURE", () -> GameDeck.prepare(GameDeck.Mode.PICTURE_WORD,
+            List.of(apple, orange, new GameDeck.Entry("red apple", "🍎", "Táo đỏ"))));
+        assertError("DUPLICATE_MEANING", () -> GameDeck.prepare(GameDeck.Mode.MEANING_WORD,
+            List.of(apple, orange, new GameDeck.Entry("red apple", "🍏", " quả  táo "))));
+    }
+
+    private static List<String> race(Callable<String> first, Callable<String> second) throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var left = pool.submit(() -> { start.await(); return first.call(); });
+            var right = pool.submit(() -> { start.await(); return second.call(); });
+            start.countDown();
+            return List.of(left.get(), right.get());
+        }
+    }
+
+    private static String joinResult(RoomService rooms, String code, String session, String avatar) {
+        try {
+            rooms.join(code, session, avatar);
+            return "JOINED";
+        } catch (RoomError error) {
+            return error.code;
+        }
+    }
+
+    private static void assertError(String code, org.junit.jupiter.api.function.Executable action) {
+        assertThatThrownBy(action::execute).isInstanceOf(RoomError.class).hasMessage(code);
+    }
+
+    private static final class TestClock extends Clock {
+        private Instant time = Instant.parse("2026-01-01T00:00:00Z");
+        void advance(Duration interval) { time = time.plus(interval); }
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return Clock.fixed(time, zone); }
+        @Override public Instant instant() { return time; }
+    }
+}

@@ -1,0 +1,26 @@
+package com.littleenglishquest;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+record Lesson(UUID id, Draft draft, Instant updatedAt) {
+    record Draft(String name, String note, List<Card> cards) {}
+    record Card(String word, String meaning, Picture picture, String readPrompt) {}
+    record Picture(PictureKind kind, String value) {}
+    enum PictureKind { EMOJI, ANIMAL, UPLOAD }
+    record Summary(UUID id, String name, String note, int cardCount, Instant updatedAt) {}
+    record Issue(Integer cardIndex, String field, String code) {}
+
+    Summary summary() {
+        return new Summary(id, draft.name(), draft.note(), draft.cards().size(), updatedAt);
+    }
+
+    static class Invalid extends RuntimeException {
+        final List<Issue> issues;
+
+        Invalid(List<Issue> issues) {
+            this.issues = List.copyOf(issues);
+        }
+    }
+}

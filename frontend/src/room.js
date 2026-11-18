@@ -1,0 +1,104 @@
+const messages = {
+  ROOM_NOT_FOUND: 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.',
+  ROOM_FULL: 'Phòng đã đủ 6 bé. Hãy báo cô nhé!',
+  ROOM_CLOSED: 'Cô đã đóng phòng chơi.',
+  ROOM_EXPIRED: 'Phòng chơi đã hết hạn.',
+  ROOM_FINISHED: 'Lớp đã chơi xong rồi!',
+  AVATAR_TAKEN: 'Bạn khác vừa chọn con vật này. Con chọn hình khác nhé!',
+  TEACHER_ONLY: 'Phiên này không có quyền điều khiển phòng.',
+  TEACHER_SESSION: 'Đây là phiên giáo viên. Hãy mở link mời trong trình duyệt khác để thử vai bé.',
+  CHILD_ONLY: 'Con cần tham gia phòng trước.',
+  TEACHER_ACCESS_CODE: 'Mã giáo viên chưa đúng. Cô kiểm tra lại nhé.',
+  NO_PLAYERS: 'Cần có ít nhất một bé để bắt đầu.',
+  INVALID_DISPLAY_NAME: 'Tên hiển thị cần có từ 1 đến 32 ký tự trên một dòng.',
+  LIBRARY_TEACHER_ONLY: 'Thư viện bài học dành cho phiên giáo viên.',
+  LESSON_NOT_FOUND: 'Bài học này đã được xóa hoặc link đã thay đổi.',
+  LESSON_INVALID: 'Cô kiểm tra các ô được đánh dấu nhé.',
+  LESSON_SIZE: 'Một bài có thể lưu tối đa 30 thẻ.',
+  LESSON_NAME: 'Tên bài dài tối đa 100 ký tự.',
+  LESSON_NOTE: 'Chủ đề hoặc ghi chú dài tối đa 500 ký tự.',
+  READ_PROMPT: 'Câu đọc cần nằm trên một dòng và dài tối đa 240 ký tự.',
+  REQUIRED_NAME: 'Cô hãy đặt tên bài.',
+  REQUIRED_WORD: 'Nhập một từ hoặc cụm từ tiếng Anh.',
+  REQUIRED_PICTURE: 'Chọn hoặc tải lên một hình cho thẻ này.',
+  REQUIRED_MEANING: 'Nhập nghĩa tiếng Việt cho thẻ này.',
+  NOT_ENOUGH_CARDS: 'Số thẻ phải ít nhất bằng số phương án mỗi vòng.',
+  INVALID_GAME_SETTINGS: 'Cô hãy chọn kiểu chơi và số phương án mỗi vòng.',
+  DUPLICATE_PROMPT: 'Hai thẻ có câu đọc giống nhau. Cô hãy đổi câu đọc.',
+  IMAGE_FORMAT: 'Hãy chọn một ảnh JPG, PNG hoặc WebP hợp lệ.',
+  IMAGE_SIZE: 'Ảnh tải lên cần nhỏ hơn hoặc bằng 5 MB.',
+  IMAGE_DIMENSIONS: 'Ảnh vượt quá 16 triệu điểm ảnh. Cô hãy giảm kích thước ảnh.',
+  IMAGE_NOT_FOUND: 'Ảnh này không còn trong thư viện. Cô hãy chọn ảnh khác.',
+  STORAGE_ERROR: 'Máy chủ gặp lỗi khi mở hoặc lưu dữ liệu. Cô có thể thử lại.',
+  VOCABULARY_UNAVAILABLE: 'Hãy khởi động lại backend để tải tính năng soạn bộ từ vựng.',
+  VOCABULARY_SIZE: 'Cô hãy nhập từ 3 đến 10 từ cho bộ từ vựng.',
+  VOCABULARY_WORD: 'Từ tiếng Anh cần nằm trên một dòng và dài tối đa 100 ký tự.',
+  VOCABULARY_MEANING: 'Nghĩa tiếng Việt cần nằm trên một dòng và dài tối đa 160 ký tự.',
+  VOCABULARY_PICTURE: 'Cô hãy chọn một hình có sẵn hoặc tải lên một ảnh.',
+  DUPLICATE_WORD: 'Hai dòng đang dùng cùng một từ tiếng Anh. Cô hãy đổi một từ.',
+  DUPLICATE_PICTURE: 'Hai từ đang dùng cùng một hình. Cô hãy chọn hình khác.',
+  DUPLICATE_MEANING: 'Hai từ đang dùng cùng một nghĩa. Cô hãy chọn nghĩa khác.',
+  STALE_ATTEMPT: 'Lượt đã đổi. Hãy chọn ở lượt mới nhé!',
+  ALREADY_CHOSEN: 'Con đã chọn hình cho lượt này rồi.',
+  WAITING_FOR_CHOICES: 'Đáp án sẽ tự mở khi cả lớp chọn xong.',
+  INVALID_STATE: 'Phòng vừa chuyển bước. Hãy thử lại ở màn hình hiện tại.',
+  NETWORK: 'Chưa nhận được xác nhận. Hãy kiểm tra kết nối rồi thử lại.',
+}
+
+export const maxDisplayName = 32
+
+export function messageFor(code) {
+  return messages[code] || 'Có lỗi xảy ra. Hãy thử lại nhé.'
+}
+
+export class RequestError extends Error {
+  constructor(code, issues) {
+    super(messageFor(code))
+    this.code = code
+    this.issues = issues
+  }
+}
+
+export async function fetchJson(path, body, signal) {
+  const isUpload = body instanceof FormData
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const timeout = setTimeout(cancel, isUpload ? 60_000 : 8000)
+  if (signal?.aborted) cancel()
+  signal?.addEventListener('abort', cancel, { once: true })
+  const options = { signal: controller.signal }
+  if (body !== undefined) {
+    Object.assign(options, {
+      method: 'POST',
+      ...(isUpload
+        ? { body }
+        : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    })
+  }
+  try {
+    const response = await fetch(path, options)
+    const data = await response.json()
+    if (!response.ok) throw new RequestError(data.code || 'NETWORK', data.issues)
+    return data
+  } catch (error) {
+    if (error instanceof RequestError) throw error
+    throw new RequestError('NETWORK')
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+
+export function acceptSnapshot(current, incoming) {
+  return current && (current.room.code !== incoming.room.code ||
+    current.room.revision >= incoming.room.revision) ? current : incoming
+}
+
+export function attemptKey(round) {
+  return round ? round.attemptId : 'lobby'
+}
+
+export function roomRoute(path) {
+  const match = /^\/(join|teacher)\/([A-HJ-NP-Z2-9]{8})\/?$/i.exec(path)
+  return match ? { page: match[1].toLowerCase(), code: match[2].toUpperCase() } : null
+}

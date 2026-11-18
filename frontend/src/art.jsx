@@ -1,0 +1,114 @@
+import React, { useEffect, useRef, useState } from 'react'
+
+export const animalNames = {
+  rabbit: 'Thỏ', duck: 'Vịt', cow: 'Bò', pig: 'Heo',
+  sheep: 'Cừu', chick: 'Gà con', horse: 'Ngựa', goat: 'Dê',
+}
+
+export const animalArt = { rabbit: 'a1', duck: 'a2', cow: 'a3', pig: 'a4', sheep: 'a5', chick: 'a6', horse: 'a7', goat: 'a8' }
+
+export function Animal({ animal, className = '' }) {
+  return <svg className={className} viewBox="0 0 120 120" aria-hidden="true">
+    <use href={'/art/animals.svg#' + (animalArt[animal] ?? animal)} />
+  </svg>
+}
+
+const iconPaths = {
+  arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
+  link: <><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2" /><path d="M14 11a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2" /></>,
+  hand: <path d="M8 14V5a2 2 0 0 1 4 0v6-1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2l-4-5a2 2 0 0 1 3-2l1 1Z" />,
+  check: <path d="m5 12 4 4L19 6" />,
+  picked: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" /></>,
+  retry: <><path d="M3 4v6h6" /><path d="M3 10a9 9 0 1 1 2 8" /></>,
+  eye: <><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.4" /></>,
+  users: <><circle cx="9" cy="7" r="3" /><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m2-16a3 3 0 0 1 0 6m1 4a5 5 0 0 1 3 4v2" /></>,
+  book: <><path d="M4 5h4a4 4 0 0 1 4 4v11a4 4 0 0 0-4-4H4Zm16 0h-4a4 4 0 0 0-4 4v11a4 4 0 0 1 4-4h4Z" /></>,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  up: <path d="m6 15 6-6 6 6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  image: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="m4 17 5-5 4 4 3-3 4 4" /><circle cx="15.5" cy="9" r="1.3" /></>,
+  wait: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
+}
+
+export function Icon({ name, size = 20 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
+    fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+    {iconPaths[name]}
+  </svg>
+}
+
+const starPath = 'm12 2.2 2.9 6.3 6.9.8-5.1 4.8 1.4 6.9-6.1-3.4-6.1 3.4 1.4-6.9-5.1-4.8 6.9-.8Z'
+
+export function Star({ filled = true }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className={filled ? 'star earned' : 'star'}>
+    <path d={starPath} strokeWidth="1.45" strokeLinejoin="round" />
+  </svg>
+}
+
+export function Stars({ count, total = 3, animate = false }) {
+  const previous = useRef(count)
+  const [award, setAward] = useState(null)
+  useEffect(() => {
+    if (animate && count > previous.current) setAward(count)
+    previous.current = count
+  }, [count, animate])
+
+  return <div className="stars" role="img" aria-label={count + ' trên ' + total + ' sao'}>
+    {total > 3 ? <><Star filled={count > 0} /><span className="stars-count">{count}/{total}</span></> :
+      Array.from({ length: total }, (_, index) => <Star key={index} filled={index < count} />)}
+    {award !== null && <span className="star-flight" key={award} aria-hidden="true"><Star /></span>}
+  </div>
+}
+
+export function Garden({ avatar, celebrate = false }) {
+  return <div aria-hidden="true" className={'garden-art' + (celebrate ? ' garden-celebration' : '')}>
+    <span className="garden-hill distant" />
+    <span className="garden-hill near" />
+    <span className="garden-spark first"><Star /></span>
+    <span className="garden-spark second"><Star /></span>
+    <span className="garden-spark third"><Star /></span>
+    <span className="garden-flower first"><Star /></span>
+    <span className="garden-flower second"><Star /></span>
+    <Animal animal="rabbit" className="garden-mascot" />
+    {avatar && <span className={'garden-avatar ' + avatar}><Animal animal={avatar} /></span>}
+  </div>
+}
+
+export function Farm({ open = false, className = '' }) {
+  return <svg viewBox="0 0 640 480" className={'farm-art ' + className} aria-hidden="true">
+    <use href="/art/farm.svg#scene" />
+    <g fill="#fff2c1">
+      <path d="M401 67q-1 10-10 11 9 2 10 11 2-10 11-11-9-2-11-11Z" />
+      <path d="M169 121q-1 10-11 12 10 2 11 12 2-10 12-12-10-2-12-12Z" />
+      <circle cx="187" cy="104" r="3" /><circle cx="419" cy="94" r="2.7" />
+    </g>
+    <ellipse cx="319" cy="376" rx="135" ry="16" fill="#586139" opacity=".13" />
+    <g stroke="#754e35" strokeWidth="4" strokeLinejoin="round" fill="#b87749">
+      <path d="M197 343V210Q320 142 443 210v133h-19V222q-104-50-208 0v121Z" />
+      <path d="M188 214q131-90 264 0l-8 15q-124-67-248 0Z" fill="#d99d5d" />
+      <path d="M192 337h30v31h-30zm227 0h29v31h-29z" fill="#895a3e" />
+    </g>
+    <g transform="translate(320 184)">
+      <circle r="25" fill="#fff0c4" stroke="#8d613d" strokeWidth="3" />
+      <path d={starPath} transform="translate(-14 -14) scale(1.16)" fill="#f6c657" stroke="#b17c37" strokeWidth="1.1" strokeLinejoin="round" />
+    </g>
+    {open ? <g className="open-gate" fill="#d9a368" stroke="#795337" strokeWidth="3.6" strokeLinejoin="round">
+      <path d="m222 247 66-24v90l-66 32Zm198 0-66-24v90l66 32Z" />
+      <path d="m226 269 57-22m-57 78 57-78m132 22-57-22m57 78-57-78" fill="none" />
+    </g> : <g fill="#e9af70" stroke="#795337" strokeWidth="3.6" strokeLinejoin="round">
+      <path d="M222 251q44-27 97-19v112h-97Zm100-19q57-8 99 19v93h-99Z" />
+      <path d="M223 264q53-19 96-12m4 0q48-9 97 12m-195 57h191M231 317l78-60m23 1 77 59" fill="none" />
+      <path d="M303 274h36v17h-36z" fill="#91613f" />
+      <circle cx="311" cy="282" r="1.8" fill="#ffe3a4" stroke="none" /><circle cx="332" cy="282" r="1.8" fill="#ffe3a4" stroke="none" />
+    </g>}
+    <g transform="translate(70 271)">
+      <ellipse cx="76" cy="145" rx="59" ry="10" fill="#49623e" opacity=".23" />
+      <path d="M45 139q-8-31 14-49 19-17 37 0 25 19 12 48-25 18-63 1Z" fill="#fff0cc" stroke="#584939" strokeWidth="3" />
+      <path d="M49 103q30 15 55-3l2 14-15 3-1 25-14-5 3-19q-19 0-33-6Z" fill="#cc674e" />
+      <path d="M52 133q-34-3-30 11 9 13 36 2m41-13q33-3 31 11-5 13-36 2" fill="#fff0cc" stroke="#584939" strokeWidth="3" strokeLinecap="round" />
+      <use href="/art/animals.svg#a1" x="6" y="-13" width="139" height="139" />
+    </g>
+    <use href="/art/animals.svg#a2" x="477" y="299" width="116" height="116" />
+  </svg>
+}

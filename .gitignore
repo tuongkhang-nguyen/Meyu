@@ -1,0 +1,12 @@
+frontend/node_modules/
+frontend/dist/
+frontend/.npm-cache/
+frontend/.vite-cache/
+frontend/playwright-report/
+frontend/test-results/
+backend/target/
+backend/data/
+/data/
+.env
+.env.*
+*.log

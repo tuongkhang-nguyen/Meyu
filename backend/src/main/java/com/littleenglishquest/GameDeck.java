@@ -1,0 +1,127 @@
+package com.littleenglishquest;
+
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions) {
+    enum Mode {
+        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD;
+
+        boolean usesPictures() {
+            return this == LISTEN_PICTURE || this == PICTURE_WORD;
+        }
+    }
+
+    record Entry(String word, String picture, String meaning) {}
+
+    record Question(String prompt, String answer, String answerWord, List<String> options,
+                    Map<String, String> labels, String clue, Map<String, Lesson.Picture> pictures,
+                    Lesson.Picture cluePicture, Map<String, String> listenWords) {
+        RoomView.Round view(String roundId, UUID attemptId, int number) {
+            return new RoomView.Round(roundId, attemptId, number, options, labels, clue, pictures, cluePicture);
+        }
+
+        String wordForChoice(String choice) {
+            if (listenWords != null) {
+                return listenWords.get(choice);
+            }
+            return labels == null ? choice : labels.get(choice);
+        }
+
+        boolean includesImage(String id) {
+            return isImage(cluePicture, id) ||
+                (pictures != null && pictures.values().stream().anyMatch(picture -> isImage(picture, id)));
+        }
+
+        private static boolean isImage(Lesson.Picture picture, String id) {
+            return picture != null && picture.kind() == Lesson.PictureKind.UPLOAD && picture.value().equals(id);
+        }
+    }
+
+    private record Term(String id, Lesson.Card card) {}
+
+    private static final GameDeck FARM = new GameDeck(Mode.FARM, List.of(
+        farmQuestion("Touch the duck!", "duck", "duck", "cow", "pig"),
+        farmQuestion("Touch the cow!", "cow", "pig", "duck", "cow"),
+        farmQuestion("Touch the pig!", "pig", "cow", "pig", "duck")));
+
+    static GameDeck prepare(Mode mode, List<Entry> entries) {
+        if (mode == null || mode == Mode.FARM) {
+            return FARM;
+        }
+        if (entries == null || entries.size() < 3 || entries.size() > 10) {
+            throw new RoomError(BAD_REQUEST, "VOCABULARY_SIZE");
+        }
+        var cards = new ArrayList<Lesson.Card>();
+        for (Entry entry : entries) {
+            if (entry == null) {
+                throw new RoomError(BAD_REQUEST, "VOCABULARY_WORD");
+            }
+            Lesson.Picture picture = mode.usesPictures()
+                ? new Lesson.Picture(Lesson.PictureKind.EMOJI, entry.picture()) : null;
+            cards.add(new Lesson.Card(entry.word(), mode == Mode.MEANING_WORD ? entry.meaning() : null, picture, ""));
+        }
+        try {
+            var draft = LessonDecks.normalize(new Lesson.Draft("Bộ từ vựng", "", cards));
+            LessonDecks.validate(draft, mode, 3, Lesson.Picture::value);
+            return build(mode, 3, draft.cards(), true);
+        } catch (Lesson.Invalid error) {
+            throw new RoomError(BAD_REQUEST, error.issues.getFirst().code());
+        }
+    }
+
+    static GameDeck build(Mode mode, int choiceCount, List<Lesson.Card> cards, boolean legacy) {
+        var terms = new ArrayList<>(cards.stream().map(card -> new Term(UUID.randomUUID().toString(), card)).toList());
+        if (legacy) {
+            Collections.shuffle(terms);
+        }
+        return new GameDeck(mode, terms.stream().map(term -> question(mode, choiceCount, terms, term, legacy)).toList());
+    }
+
+    private static Question farmQuestion(String prompt, String answer, String... options) {
+        return new Question(prompt, answer, answer, List.of(options), null, null, null, null, null);
+    }
+
+    private static Question question(Mode mode, int choiceCount, List<Term> terms, Term target, boolean legacy) {
+        List<Term> alternatives = new ArrayList<>(terms);
+        alternatives.remove(target);
+        Collections.shuffle(alternatives);
+        List<Term> options = new ArrayList<>(alternatives.subList(0, choiceCount - 1));
+        options.add(target);
+        Collections.shuffle(options);
+
+        var labels = new HashMap<String, String>();
+        var pictures = new HashMap<String, Lesson.Picture>();
+        var listenWords = new HashMap<String, String>();
+        for (Term option : options) {
+            if (mode == Mode.LISTEN_PICTURE) {
+                pictures.put(option.id(), option.card().picture());
+                listenWords.put(option.id(), option.card().word());
+                if (legacy) {
+                    labels.put(option.id(), option.card().picture().value());
+                }
+            } else {
+                labels.put(option.id(), option.card().word());
+            }
+        }
+
+        Lesson.Card card = target.card();
+        boolean listen = mode == Mode.LISTEN_PICTURE;
+        String prompt = listen && !card.readPrompt().isEmpty() ? card.readPrompt() : card.word();
+        String clue = mode == Mode.MEANING_WORD ? card.meaning() : null;
+        Lesson.Picture cluePicture = mode == Mode.PICTURE_WORD ? card.picture() : null;
+        if (legacy && cluePicture != null) {
+            clue = cluePicture.value();
+        }
+        return new Question(prompt, target.id(), card.word(),
+            options.stream().map(Term::id).toList(), labels.isEmpty() ? null : Map.copyOf(labels), clue,
+            pictures.isEmpty() ? null : Map.copyOf(pictures), cluePicture,
+            listenWords.isEmpty() ? null : Map.copyOf(listenWords));
+    }
+}

@@ -1,0 +1,120 @@
+import React from 'react'
+import { Animal, animalNames, Icon, Star, Stars } from './art.jsx'
+
+export const vocabularyModes = {
+  LISTEN_PICTURE: {
+    title: 'Nghe và chạm hình',
+    help: 'Cô đọc qua Meet, bé chạm vào hình tương ứng.',
+    icon: 'hand',
+    color: 'mint',
+  },
+  PICTURE_WORD: {
+    title: 'Nhìn hình, chọn từ',
+    help: 'Bé nhìn hình gợi ý rồi chọn từ tiếng Anh.',
+    icon: 'eye',
+    color: 'honey',
+  },
+  MEANING_WORD: {
+    title: 'Đọc nghĩa, chọn từ',
+    help: 'Bé đọc nghĩa tiếng Việt rồi chọn từ tiếng Anh.',
+    icon: 'book',
+    color: 'peach',
+  },
+}
+
+export function Picture({ picture, imageRoot, label = '' }) {
+  if (picture.kind === 'ANIMAL') return <Animal animal={picture.value} className="vocabulary-animal" />
+  if (picture.kind === 'UPLOAD') return <img className="choice-image" src={imageRoot + picture.value} alt={label} draggable="false" />
+  return <span className="choice-picture">{picture.value}</span>
+}
+
+export function choiceLabel(round, choice) {
+  if (round.pictures?.[choice]) return 'Hình ' + (round.options.indexOf(choice) + 1)
+  return round.labels?.[choice] ?? animalNames[choice]
+}
+
+export function ChoiceContent({ round, choice, mode, imageRoot }) {
+  const picture = round.pictures?.[choice]
+  if (picture) return <Picture picture={picture} imageRoot={imageRoot} />
+  const label = choiceLabel(round, choice)
+  if (!round.labels) return <><Animal animal={choice} /><span>{label}</span></>
+  if (mode === 'LISTEN_PICTURE') return <span className="choice-picture">{label}</span>
+  return <span className="choice-word" lang="en">{label}</span>
+}
+
+export function RoundClue({ round, mode, imageRoot }) {
+  if (round.cluePicture) {
+    return <div className="round-clue picture-clue">
+      <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" />
+    </div>
+  }
+  if (!round.clue) return null
+  return <p className={'round-clue ' + (mode === 'PICTURE_WORD' ? 'picture-clue' : 'word-clue')}>{round.clue}</p>
+}
+
+export const choiceColors = ['garden-tile-0', 'garden-tile-1', 'garden-tile-2']
+
+const feedback = {
+  right: ['check', 'Đúng rồi!'],
+  wrong: ['retry', 'Chưa đúng, mình xem đáp án nhé!'],
+  chosen: ['picked', 'Con đã chọn! Chờ các bạn nhé.'],
+  sending: ['wait', 'Đang gửi…'],
+  revealed: ['check', 'Cả lớp đã hoàn thành vòng này!'],
+}
+
+export function RoundGame({ view, choose, connected = true, pendingChoice }) {
+  const { room, round, selection, answer, answerWord, correct } = view
+  const revealed = room.state === 'ROUND_REVEALED'
+  const game = vocabularyModes[room.mode]
+  const total = room.totalRounds ?? 3
+  const playerCount = room.playerCount ?? 0
+  const submitted = room.submittedCount ?? 0
+  const imageRoot = room.code ? '/api/rooms/' + room.code + '/images/' : '/api/lessons/images/'
+  const answerLabel = revealed && (game && answerWord || choiceLabel(round, answer))
+  const status = revealed
+    ? correct === true ? 'right' : correct === false ? 'wrong' : 'revealed'
+    : selection ? 'chosen' : pendingChoice ? 'sending' : null
+
+  return <section className={'child-page play-board' + (revealed ? ' play-board-revealed' : '') +
+    (game ? ' garden-round' : '')}>
+    <div className="round-progress"><span>Vòng {round.number}/{total}</span>
+      <Stars count={room.stars} total={total} animate /></div>
+    <h1>{revealed ? <>Đáp án là <span lang={game ? 'en' : undefined}>{answerLabel}</span>!</> : game?.title ?? 'Nghe và chạm hình'}</h1>
+    {revealed && !game && answerWord && <p className="answer-word" lang="en">{answerWord}</p>}
+    <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
+    <div className={'option-grid' + (game ? ' vocabulary-options' : '') + (round.options.length === 2 ? ' two-options' : '')}>
+      {round.options.map((choice, index) => {
+        const selected = choice === selection
+        const isAnswer = revealed && choice === answer
+        const tone = isAnswer ? 'right' : selected ? revealed ? 'wrong' : 'chosen' : null
+        const mark = tone && feedback[tone][0]
+        const content = <><ChoiceContent round={round} choice={choice} mode={room.mode} imageRoot={imageRoot} />
+          {mark && <span className={'tile-badge ' + tone}><Icon name={mark} /></span>}
+          {isAnswer && <span className="answer-sparkles" aria-hidden="true">
+            <Star /><Star /><Star />
+          </span>}
+        </>
+        const label = choiceLabel(round, choice) + (selected ? ', con đã chọn' : '') + (isAnswer ? ', đáp án đúng' : '')
+        const cardClass = [
+          'animal-button',
+          game ? choiceColors[index] : choice,
+          tone && 'tile-' + tone,
+          isAnswer && 'answer-revealed',
+          revealed && tone === 'wrong' && 'choice-revealed',
+          !selection && pendingChoice === choice && 'tile-sending',
+        ].filter(Boolean).join(' ')
+        return revealed
+          ? <div className={cardClass + ' revealed-option'} key={choice} role="img" aria-label={label}>{content}</div>
+          : <button className={cardClass} key={choice} type="button" aria-label={label} aria-pressed={selected}
+              disabled={!connected || Boolean(pendingChoice || selection)} onClick={() => choose(choice)}>{content}</button>
+      })}
+    </div>
+    <p className="choice-status" role="status">{status && <span className={'choice-feedback ' + status}>
+      <Icon name={feedback[status][0]} size={24} /> {feedback[status][1]}
+    </span>}</p>
+    {!revealed && playerCount > 0 && <div className="class-progress">
+      <span><Icon name="users" size={18} /> {submitted}/{playerCount} bé đã chọn</span>
+      <progress aria-label="Số bé đã chọn" value={submitted} max={playerCount} />
+    </div>}
+  </section>
+}

@@ -1,0 +1,106 @@
+package com.littleenglishquest;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest(properties = "quest.teacher-access-code=test-access-code")
+@AutoConfigureMockMvc
+class RoomControllerTest {
+    @Autowired MockMvc mvc;
+    @Autowired JsonMapper json;
+
+    @Test
+    void protectsCreationRoomCommandsAndRoleSpecificPayloads() throws Exception {
+        mvc.perform(post("/api/rooms").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ORIGIN_DENIED"));
+        mvc.perform(post("/api/rooms").header("Origin", "http://other.example")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"accessCode\":\"test-access-code\"}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ORIGIN_DENIED"));
+        mvc.perform(post("/api/rooms").header("Origin", "http://localhost")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ACCESS_CODE"));
+
+        var teacher = new MockHttpSession();
+        var child = new MockHttpSession();
+        var friend = new MockHttpSession();
+        var created = mvc.perform(post("/api/rooms").header("Origin", "http://localhost").session(teacher)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accessCode\":\"test-access-code\",\"teacherName\":\"  Mai Phương  \"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("teacher"))
+            .andExpect(jsonPath("$.room.teacherName").value("Mai Phương")).andReturn();
+        String root = "/api/rooms/" + json.readTree(created.getResponse().getContentAsString()).path("room").path("code").asText();
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.role").value("guest"))
+            .andExpect(jsonPath("$.players").doesNotExist());
+        mvc.perform(post(root + "/commands").header("Origin", "http://localhost")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"command\":\"CLOSE\"}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ONLY"));
+        mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(child)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"rabbit\",\"name\":\"   \"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_DISPLAY_NAME"));
+        mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(child)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"rabbit\",\"name\":\"  Tú Anh  \"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Tú Anh"));
+        mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(friend)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"pig\",\"name\":\"Gia Bảo\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Gia Bảo"));
+        mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(child)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"goat\",\"name\":\"Tú\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Tú Anh"))
+            .andExpect(jsonPath("$.avatar").value("rabbit"));
+        mvc.perform(post(root + "/commands").header("Origin", "http://localhost").session(child)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"command\":\"START\"}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ONLY"));
+
+        var started = mvc.perform(post(root + "/commands").header("Origin", "http://localhost").session(teacher)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"command\":\"START\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.prompt").value("Touch the duck!")).andReturn();
+        JsonNode round = json.readTree(started.getResponse().getContentAsString()).path("round");
+        String attempt = "\"roundId\":\"" + round.path("roundId").asText()
+            + "\",\"attemptId\":\"" + round.path("attemptId").asText() + "\"";
+        mvc.perform(post(root + "/choices").header("Origin", "http://localhost").session(friend)
+                .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"choice\":\"duck\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.selection").value("duck"))
+            .andExpect(jsonPath("$.correct").doesNotExist()).andExpect(jsonPath("$.room.stars").value(0))
+            .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.answerWord").doesNotExist());
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.role").value("child"))
+            .andExpect(jsonPath("$.name").value("Tú Anh"))
+            .andExpect(jsonPath("$.prompt").doesNotExist()).andExpect(jsonPath("$.players").doesNotExist())
+            .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.selection").doesNotExist())
+            .andExpect(jsonPath("$.correct").doesNotExist());
+        mvc.perform(post(root + "/commands").header("Origin", "http://localhost").session(teacher)
+                .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"command\":\"REVEAL\"}"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("WAITING_FOR_CHOICES"));
+        mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.players[1].selectedWord").value("duck"))
+            .andExpect(jsonPath("$.players[1].correct").doesNotExist()).andExpect(jsonPath("$.answer").doesNotExist());
+        mvc.perform(post(root + "/choices").header("Origin", "http://localhost").session(child)
+                .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"choice\":\"cow\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.selection").value("cow"))
+            .andExpect(jsonPath("$.correct").value(false)).andExpect(jsonPath("$.players").doesNotExist())
+            .andExpect(jsonPath("$.answer").value("duck")).andExpect(jsonPath("$.answerWord").value("duck"))
+            .andExpect(jsonPath("$.room.state").value("ROUND_REVEALED")).andExpect(jsonPath("$.room.stars").value(1));
+        mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.players[0].name").value("Tú Anh"))
+            .andExpect(jsonPath("$.players[0].selectedWord").value("cow"))
+            .andExpect(jsonPath("$.players[1].name").value("Gia Bảo"))
+            .andExpect(jsonPath("$.players[1].selection").value("duck"))
+            .andExpect(jsonPath("$.players[1].selectedWord").value("duck"))
+            .andExpect(jsonPath("$.players[1].correct").value(true));
+        mvc.perform(post(root + "/commands").header("Origin", "http://localhost").session(teacher)
+                .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"command\":\"REVEAL\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.answer").value("duck"))
+            .andExpect(jsonPath("$.answerWord").value("duck")).andExpect(jsonPath("$.selection").value("cow"))
+            .andExpect(jsonPath("$.players").doesNotExist());
+        mvc.perform(get("/api/rooms/A2345678")).andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("ROOM_NOT_FOUND"));
+    }
+}
