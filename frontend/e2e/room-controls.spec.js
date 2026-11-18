@@ -61,7 +61,31 @@ test('teacher can reveal early, with a neutral result for a child who skipped', 
     await friend.reload()
     await expect(friend.getByRole('button', { name: 'Âm thanh', exact: true })).toHaveAttribute('aria-pressed', 'false')
     await expect(repeat).toBeDisabled()
-    await expect(teacher.getByRole('button', { name: 'Câu tiếp theo' })).toBeEnabled()
+    await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
+
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await friend.route('**/choices', async route => {
+      await held
+      await route.continue()
+    }, { times: 1 })
+    let rejected
+    try {
+      await friend.getByRole('button', { name: 'Bò', exact: true }).click()
+      await expect(friend.locator('.choice-status')).toHaveText('Đang gửi…')
+      await teacher.getByRole('button', { name: /Mở đáp án ngay.*còn 2 bé chưa chọn/ }).click()
+      await expect(dialog.getByText(/Còn 2 bé chưa chọn/)).toBeVisible()
+      await dialog.getByRole('button', { name: 'Mở đáp án ngay', exact: true }).click()
+      await expect(friend.getByRole('heading', { name: 'Đáp án là Bò!' })).toBeVisible()
+      rejected = friend.waitForResponse(response => response.url().endsWith('/choices') && response.status() === 409)
+    } finally {
+      release()
+    }
+    expect(await (await rejected).json()).toEqual({ code: 'INVALID_STATE' })
+    await friend.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await expect(friend.locator('.choice-status')).toHaveText('Mình xem đáp án nhé!')
+    await expect(friend.getByRole('alert')).toHaveCount(0)
+    await expect(friend.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
   } finally {
     await Promise.all(contexts.map(context => context.close()))
   }

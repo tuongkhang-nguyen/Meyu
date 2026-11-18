@@ -419,7 +419,8 @@ function Room({ route }) {
   }
 
   const teacherPage = route.page === 'teacher'
-  const actionError = currentAction?.endpoint === 'choices' && view?.selection ? null : currentAction?.error
+  const choiceResolved = view?.selection || view?.room.state === 'ROUND_REVEALED'
+  const actionError = currentAction?.endpoint === 'choices' && choiceResolved ? null : currentAction?.error
   const notice = error ?? (view?.role === 'ended' ? view.reason : null)
     ?? (teacherPage && view && view.role !== 'teacher' ? 'TEACHER_ONLY' : null)
     ?? (!teacherPage && view?.role === 'teacher' ? 'TEACHER_SESSION' : null)
