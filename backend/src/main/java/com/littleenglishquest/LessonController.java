@@ -24,7 +24,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/lessons")
 class LessonController {
-    record PlayRequest(Lesson.Draft draft, GameDeck.Mode mode, int choiceCount, String teacherName, Boolean introduceWords) {}
+    record PlayRequest(Lesson.Draft draft, GameDeck.Mode mode, int choiceCount, String teacherName,
+                       Boolean introduceWords, Boolean autoReview) {}
     record Preview(GameDeck.Mode mode, int totalRounds, RoomView.Round round, String answer,
                    String answerWord, String prompt, String answerMeaning, String answerPrompt,
                    Lesson.Picture answerPicture) {}
@@ -86,7 +87,7 @@ class LessonController {
         requireTeacherMutation(request);
         var deck = decks.build(decks.draft(body.draft()), body.mode(), body.choiceCount());
         var question = deck.questions().getFirst();
-        return ok(new Preview(deck.mode(), deck.questions().size(), question.view("preview", UUID.randomUUID(), 1),
+        return ok(new Preview(deck.mode(), deck.questions().size(), question.view("preview", UUID.randomUUID(), 1, false),
             question.answer(), question.answerWord(), question.prompt(), question.answerMeaning(),
             question.answerPrompt(), question.answerPicture()));
     }
@@ -100,7 +101,8 @@ class LessonController {
         if (body.draft() != null) {
             lessons.update(id, draft);
         }
-        return created(rooms.create(teacher, deck, draft.name(), teacherName, Boolean.TRUE.equals(body.introduceWords())));
+        return created(rooms.create(teacher, deck, draft.name(), teacherName, Boolean.TRUE.equals(body.introduceWords()),
+            Boolean.TRUE.equals(body.autoReview())));
     }
 
     @PostMapping("/images")

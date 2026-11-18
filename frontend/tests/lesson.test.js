@@ -5,6 +5,7 @@ import { lessonRoomDefaults, maxLessonCards, quickWords } from '../src/lesson.js
 test('library rooms suggest an introduction starting at three cards', () => {
   assert.equal(lessonRoomDefaults(2).introduceWords, false)
   assert.equal(lessonRoomDefaults(3).introduceWords, true)
+  assert.equal(lessonRoomDefaults(2).autoReview, true)
 })
 
 test('pasting vocabulary preserves phrases and reports repeated words', () => {

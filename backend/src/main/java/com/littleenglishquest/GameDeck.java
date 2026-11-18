@@ -9,7 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Lesson.Card> cards, boolean legacy) {
+record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Lesson.Card> cards,
+                List<Lesson.Card> introCards, boolean legacy) {
     enum Mode {
         FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD;
 
@@ -24,8 +25,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
                     Map<String, String> labels, String clue, Map<String, Lesson.Picture> pictures,
                     Lesson.Picture cluePicture, Map<String, String> listenWords,
                     String answerMeaning, String answerPrompt, Lesson.Picture answerPicture) {
-        RoomView.Round view(String roundId, UUID attemptId, int number) {
-            return new RoomView.Round(roundId, attemptId, number, options, labels, clue, pictures, cluePicture);
+        RoomView.Round view(String roundId, UUID attemptId, int number, boolean review) {
+            return new RoomView.Round(roundId, attemptId, number, options, labels, clue, pictures, cluePicture, review);
         }
 
         String wordForChoice(String choice) {
@@ -48,13 +49,14 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
 
     private record Term(String id, Lesson.Card card) {}
 
-    private static final GameDeck FARM = new GameDeck(Mode.FARM, List.of(
-        farmQuestion("Touch the duck!", "duck", "duck", "cow", "pig"),
-        farmQuestion("Touch the cow!", "cow", "pig", "duck", "cow"),
-        farmQuestion("Touch the pig!", "pig", "cow", "pig", "duck")), List.of(
+    private static final List<Lesson.Card> FARM_CARDS = List.of(
         farmCard("duck", "Vịt", "a2", "Touch the duck!"),
         farmCard("cow", "Bò", "a3", "Touch the cow!"),
-        farmCard("pig", "Heo", "a4", "Touch the pig!")), false);
+        farmCard("pig", "Heo", "a4", "Touch the pig!"));
+    private static final GameDeck FARM = new GameDeck(Mode.FARM, List.of(
+        farmQuestion("Touch the duck!", "duck", List.of("duck", "cow", "pig")),
+        farmQuestion("Touch the cow!", "cow", List.of("pig", "duck", "cow")),
+        farmQuestion("Touch the pig!", "pig", List.of("cow", "pig", "duck"))), FARM_CARDS, FARM_CARDS, false);
 
     static GameDeck prepare(Mode mode, List<Entry> entries) {
         if (mode == null || mode == Mode.FARM) {
@@ -82,29 +84,50 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
     }
 
     static GameDeck build(Mode mode, int choiceCount, List<Lesson.Card> cards, boolean legacy) {
-        var terms = new ArrayList<>(cards.stream().map(card -> new Term(UUID.randomUUID().toString(), card)).toList());
+        var terms = termsFor(cards);
         if (legacy) {
             Collections.shuffle(terms);
         }
-        return new GameDeck(mode, terms.stream().map(term -> question(mode, choiceCount, terms, term, legacy)).toList(),
-            terms.stream().map(Term::card).toList(), legacy);
+        return new GameDeck(mode, terms.stream().map(term -> question(mode, choiceCount, terms, term, legacy, List.of())).toList(),
+            terms.stream().map(Term::card).toList(), List.copyOf(cards), legacy);
+    }
+
+    Question review(int cardIndex) {
+        Question original = questions.get(cardIndex);
+        if (mode == Mode.FARM) {
+            var options = new ArrayList<>(original.options());
+            Collections.shuffle(options);
+            if (options.equals(original.options())) Collections.rotate(options, 1);
+            return farmQuestion(original.prompt(), original.answer(), List.copyOf(options));
+        }
+        var terms = termsFor(cards);
+        var previousWords = original.options().stream().map(original::wordForChoice).toList();
+        return question(mode, original.options().size(), terms, terms.get(cardIndex), legacy, previousWords);
+    }
+
+    private static ArrayList<Term> termsFor(List<Lesson.Card> cards) {
+        return new ArrayList<>(cards.stream().map(card -> new Term(UUID.randomUUID().toString(), card)).toList());
     }
 
     private static Lesson.Card farmCard(String word, String meaning, String animal, String prompt) {
         return new Lesson.Card(word, meaning, new Lesson.Picture(Lesson.PictureKind.ANIMAL, animal), prompt);
     }
 
-    private static Question farmQuestion(String prompt, String answer, String... options) {
-        return new Question(prompt, answer, answer, List.of(options), null, null, null, null, null, null, prompt, null);
+    private static Question farmQuestion(String prompt, String answer, List<String> options) {
+        return new Question(prompt, answer, answer, options, null, null, null, null, null, null, prompt, null);
     }
 
-    private static Question question(Mode mode, int choiceCount, List<Term> terms, Term target, boolean legacy) {
+    private static Question question(Mode mode, int choiceCount, List<Term> terms, Term target, boolean legacy,
+                                     List<String> previousWords) {
         List<Term> alternatives = new ArrayList<>(terms);
         alternatives.remove(target);
         Collections.shuffle(alternatives);
         List<Term> options = new ArrayList<>(alternatives.subList(0, choiceCount - 1));
         options.add(target);
         Collections.shuffle(options);
+        if (options.stream().map(option -> option.card().word()).toList().equals(previousWords)) {
+            Collections.rotate(options, 1);
+        }
 
         var labels = new HashMap<String, String>();
         var pictures = new HashMap<String, Lesson.Picture>();

@@ -55,7 +55,7 @@ export function Star({ filled = true }) {
   </svg>
 }
 
-export function Stars({ count, total = 3, animate = false }) {
+export function Stars({ count, total = 3, animate = false, compact = false }) {
   const previous = useRef(count)
   const [award, setAward] = useState(null)
   useEffect(() => {
@@ -64,7 +64,7 @@ export function Stars({ count, total = 3, animate = false }) {
   }, [count, animate])
 
   return <div className="stars" role="img" aria-label={count + ' trên ' + total + ' sao'}>
-    {total > 3 ? <><Star filled={count > 0} /><span className="stars-count">{count}/{total}</span></> :
+    {compact || total > 3 ? <><Star filled={count > 0} /><span className="stars-count">{count}/{total}</span></> :
       Array.from({ length: total }, (_, index) => <Star key={index} filled={index < count} />)}
     {award !== null && <span className="star-flight" key={award} aria-hidden="true"
       onAnimationEnd={() => setAward(null)}><Star /></span>}

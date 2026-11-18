@@ -74,6 +74,11 @@ svg { vertical-align: middle; }
 .intro-meaning { font-size: 1.2rem; }
 .intro-hint { color: var(--muted); }
 .intro-actions { margin-top: 14px; }
+.review-label {
+  display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 5px 10px;
+  border-radius: 20px; background: #e8dcf8; color: #50386f; font-weight: 800;
+}
+.review-tip { margin-bottom: 12px; color: var(--muted); }
 .speech-status { max-width: 160px; color: var(--muted); font-size: .85rem; text-align: center; }
 .room-tag, .avatar-tag {
   background: #eaf0dd;

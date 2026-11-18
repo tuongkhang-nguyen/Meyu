@@ -125,7 +125,8 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
   return <section className={'child-page play-board' + (revealed ? ' play-board-revealed' : '') +
     (game ? ' garden-round' : '')}>
     <div className="round-progress"><span>Vòng {round.number}/{total}</span>
-      <Stars count={room.stars} total={total} animate /></div>
+      <Stars count={room.stars} total={total} compact={room.autoReview} animate /></div>
+    {round.review && <p className="review-label"><Icon name="retry" /> Ôn lại nhé!</p>}
     <h1>{revealed ? <>Đáp án là <span lang={game ? 'en' : undefined}>{answerLabel}</span>!</> : game?.title ?? 'Nghe và chạm hình'}</h1>
     {!revealed && <div className="round-listening">
       <SpeakerButton text={roundAudioText(view)} label={spokenPrompt ? 'Nghe câu đọc' : 'Nghe các từ để chọn'} />

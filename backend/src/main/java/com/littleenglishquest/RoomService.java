@@ -7,6 +7,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +30,7 @@ class RoomService {
 
     private static final int CAPACITY = 6;
     private static final int STAR_THRESHOLD_PERCENT = 50;
+    private static final int ROUNDS_BEFORE_REVIEW = 2;
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Duration RETAIN_CLOSED = Duration.ofHours(2);
     private static final List<String> AVATARS = List.of(
@@ -55,6 +57,11 @@ class RoomService {
     }
 
     RoomView create(String sessionId, GameDeck game, String lessonName, String teacherName, boolean introduceWords) {
+        return create(sessionId, game, lessonName, teacherName, introduceWords, false);
+    }
+
+    RoomView create(String sessionId, GameDeck game, String lessonName, String teacherName,
+                    boolean introduceWords, boolean autoReview) {
         String name = normalizeName(teacherName);
         Room room;
         do {
@@ -62,7 +69,8 @@ class RoomService {
             for (int i = 0; i < 8; i++) {
                 code.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
             }
-            room = new Room(code.toString(), sessionId, clock.instant().plus(lifetime), game, lessonName, name, introduceWords);
+            room = new Room(code.toString(), sessionId, clock.instant().plus(lifetime), game, lessonName, name,
+                introduceWords, autoReview);
         } while (rooms.putIfAbsent(room.code, room) != null);
         return snapshot(room.code, sessionId);
     }
@@ -200,7 +208,7 @@ class RoomService {
                         throw new RoomError(CONFLICT, "STALE_ATTEMPT");
                     }
                     int next = room.introIndex + (command == Command.INTRO_PREV ? -1 : 1);
-                    if (command == Command.SKIP_INTRO || next == room.game.cards().size()) {
+                    if (command == Command.SKIP_INTRO || next == room.game.introCards().size()) {
                         room.open(0);
                     } else if (next < 0) {
                         throw new RoomError(CONFLICT, "INVALID_STATE");
@@ -315,6 +323,7 @@ class RoomService {
     }
 
     private record Participant(String avatar, String name) {}
+    private record ScheduledRound(int cardIndex, GameDeck.Question question, boolean review) {}
 
     private static final class Room {
         final String code;
@@ -323,16 +332,19 @@ class RoomService {
         final Map<String, String> choices = new LinkedHashMap<>();
         final Set<String> removedPlayers = new LinkedHashSet<>();
         final Set<Integer> starredRounds = new LinkedHashSet<>();
-        final Set<Integer> difficultRounds = new LinkedHashSet<>();
+        final Set<Integer> difficultCards = new LinkedHashSet<>();
+        final List<ScheduledRound> rounds = new ArrayList<>();
         final GameDeck.Mode mode;
-        final int totalRounds;
+        int totalRounds;
         final boolean introduceWords;
+        final boolean autoReview;
         GameDeck game;
         String teacher;
         String teacherName;
         String lessonName;
         RoomView.State state = LOBBY;
         boolean showReadingPrompt = true;
+        boolean roundPassed;
         long revision = 1;
         int questionIndex = -1;
         UUID attemptId;
@@ -342,16 +354,20 @@ class RoomService {
         Instant purgeAt;
 
         Room(String code, String teacher, Instant expiresAt, GameDeck game, String lessonName, String teacherName,
-             boolean introduceWords) {
+             boolean introduceWords, boolean autoReview) {
             this.code = code;
             this.teacher = teacher;
             this.expiresAt = expiresAt;
             this.game = game;
             this.mode = game.mode();
-            this.totalRounds = game.questions().size();
+            for (int i = 0; i < game.questions().size(); i++) {
+                rounds.add(new ScheduledRound(i, game.questions().get(i), false));
+            }
+            this.totalRounds = rounds.size();
             this.lessonName = lessonName;
             this.teacherName = teacherName;
             this.introduceWords = introduceWords;
+            this.autoReview = autoReview;
         }
 
         boolean isTeacher(String sessionId) {
@@ -405,7 +421,7 @@ class RoomService {
         }
 
         GameDeck.Question question() {
-            return game.questions().get(questionIndex);
+            return rounds.get(questionIndex).question();
         }
 
         String roundId() {
@@ -420,15 +436,15 @@ class RoomService {
 
         boolean includesImage(String id) {
             if (state == INTRO) {
-                Lesson.Picture picture = game.cards().get(introIndex).picture();
+                Lesson.Picture picture = game.introCards().get(introIndex).picture();
                 return picture != null && picture.kind() == Lesson.PictureKind.UPLOAD && picture.value().equals(id);
             }
             return (state == ROUND_OPEN || state == ROUND_REVEALED) && question().includesImage(id, state == ROUND_REVEALED);
         }
 
         RoomView.Intro introCard() {
-            Lesson.Card card = game.cards().get(introIndex);
-            return new RoomView.Intro(introIndex + 1, game.cards().size(), introStepId, card.word(),
+            Lesson.Card card = game.introCards().get(introIndex);
+            return new RoomView.Intro(introIndex + 1, game.introCards().size(), introStepId, card.word(),
                 card.meaning(), card.picture());
         }
 
@@ -448,10 +464,16 @@ class RoomService {
         void reveal() {
             long correct = choices.values().stream().filter(question().answer()::equals).count();
             int needed = Math.ceilDiv(players.size() * STAR_THRESHOLD_PERCENT, 100);
-            if (needed > 0 && correct >= needed) {
+            roundPassed = needed > 0 && correct >= needed;
+            if (roundPassed) {
                 starredRounds.add(questionIndex);
             } else {
-                difficultRounds.add(questionIndex);
+                int cardIndex = rounds.get(questionIndex).cardIndex();
+                if (difficultCards.add(cardIndex) && autoReview) {
+                    int position = Math.min(questionIndex + 1 + ROUNDS_BEFORE_REVIEW, rounds.size());
+                    rounds.add(position, new ScheduledRound(cardIndex, game.review(cardIndex), true));
+                    totalRounds = rounds.size();
+                }
             }
             state = ROUND_REVEALED;
         }
@@ -472,13 +494,14 @@ class RoomService {
             teacherName = null;
             lessonName = null;
             game = null;
+            rounds.clear();
             players.clear();
             choices.clear();
             removedPlayers.clear();
             questionIndex = -1;
             attemptId = null;
             starredRounds.clear();
-            difficultRounds.clear();
+            difficultCards.clear();
             revision++;
         }
 
@@ -505,7 +528,7 @@ class RoomService {
 
         RoomView view(String sessionId) {
             RoomView.RoomInfo info = new RoomView.RoomInfo(code, state, revision, starredRounds.size(), mode, totalRounds,
-                teacherName, choices.size(), players.size(), showReadingPrompt);
+                teacherName, choices.size(), players.size(), showReadingPrompt, autoReview);
             if (state == CLOSED) {
                 return new RoomView.Ended(info, endReason);
             }
@@ -513,7 +536,7 @@ class RoomService {
             boolean playing = state == ROUND_OPEN || revealed;
             GameDeck.Question question = playing ? question() : null;
             RoomView.Round round = playing
-                ? question.view(roundId(), attemptId, questionIndex + 1) : null;
+                ? question.view(roundId(), attemptId, questionIndex + 1, rounds.get(questionIndex).review()) : null;
             RoomView.Intro intro = state == INTRO ? introCard() : null;
             if (isTeacher(sessionId)) {
                 List<RoomView.Player> roster = players.entrySet().stream().map(entry -> {
@@ -524,7 +547,7 @@ class RoomService {
                     return new RoomView.Player(participant.avatar(), participant.name(), selection, selectedWord, correct);
                 }).toList();
                 return new RoomView.Teacher(info, round, playing ? question.prompt() : null,
-                    revealed ? question.answer() : null, roster, lessonName, intro);
+                    revealed ? question.answer() : null, roster, lessonName, intro, revealed ? roundPassed : null);
             }
             Participant participant = players.get(sessionId);
             if (participant != null) {

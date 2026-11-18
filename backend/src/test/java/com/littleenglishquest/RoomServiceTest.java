@@ -76,6 +76,63 @@ class RoomServiceTest {
     }
 
     @Test
+    void reviewRoundsAreInsertedAfterTwoRoundsOrAtTheEndAndNeverRepeated() {
+        var deck = GameDeck.build(GameDeck.Mode.MEANING_WORD, 2, List.of(
+            new Lesson.Card("sunny", "Có nắng", null, ""),
+            new Lesson.Card("rainy", "Có mưa", null, ""),
+            new Lesson.Card("cloudy", "Nhiều mây", null, ""),
+            new Lesson.Card("windy", "Có gió", null, "")), false);
+        String code = ((RoomView.Teacher) rooms.create("teacher", deck, "Weather", "Mai", false, true)).room().code();
+        rooms.join(code, "first", "rabbit");
+        var round = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        var firstOptions = round.round().options().stream().map(round.round().labels()::get).toList();
+        assertThat(round.room().totalRounds()).isEqualTo(4);
+        var incorrect = submitWord(code, round, false);
+        assertThat(incorrect.room().totalRounds()).isEqualTo(5);
+        assertThat(incorrect.room().stars()).isZero();
+        assertThat(((RoomView.Teacher) rooms.snapshot(code, "teacher")).roundPassed()).isFalse();
+        round = (RoomView.Teacher) rooms.command(code, "teacher", RETRY, round.round().roundId(), round.round().attemptId());
+        assertThat(submitWord(code, round, false).room().totalRounds()).isEqualTo(5);
+
+        for (String word : List.of("rainy", "cloudy")) {
+            round = next(code, round);
+            assertThat(round.prompt()).isEqualTo(word);
+            assertThat(round.round().review()).isFalse();
+            submitWord(code, round, true);
+        }
+        round = next(code, round);
+        assertThat(round.round().review()).isTrue();
+        assertThat(round.round().number()).isEqualTo(4);
+        assertThat(round.prompt()).isEqualTo("sunny");
+        assertThat(round.round().options().stream().map(round.round().labels()::get).toList()).isNotEqualTo(firstOptions);
+        assertThat(submitWord(code, round, false).room().totalRounds()).isEqualTo(5);
+
+        round = next(code, round);
+        assertThat(round.prompt()).isEqualTo("windy");
+        assertThat(round.round().review()).isFalse();
+        assertThat(submitWord(code, round, false).room().totalRounds()).isEqualTo(6);
+        round = next(code, round);
+        assertThat(round.round().review()).isTrue();
+        assertThat(round.round().number()).isEqualTo(6);
+        assertThat(round.prompt()).isEqualTo("windy");
+        assertThat(submitWord(code, round, true).room().stars()).isEqualTo(3);
+        var finished = next(code, round);
+        assertThat(finished.room().state()).isEqualTo(FINISHED);
+        assertThat(finished.room().totalRounds()).isEqualTo(6);
+    }
+
+    private RoomView.Child submitWord(String code, RoomView.Teacher current, boolean correct) {
+        var round = current.round();
+        var choice = round.options().stream()
+            .filter(option -> current.prompt().equals(round.labels().get(option)) == correct).findFirst().orElseThrow();
+        return (RoomView.Child) rooms.choose(code, "first", round.roundId(), round.attemptId(), choice);
+    }
+
+    private RoomView.Teacher next(String code, RoomView.Teacher view) {
+        return (RoomView.Teacher) rooms.command(code, "teacher", NEXT, view.round().roundId(), view.round().attemptId());
+    }
+
+    @Test
     void runsThreeRoundsAndRewardsEachRoundOnlyWhenEnoughChildrenAnswerCorrectly() {
         String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
         assertError("NO_PLAYERS", () -> rooms.command(code, "teacher", START, null, null));

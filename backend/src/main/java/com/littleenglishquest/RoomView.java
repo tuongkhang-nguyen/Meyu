@@ -8,10 +8,10 @@ interface RoomView {
     enum State { LOBBY, INTRO, ROUND_OPEN, ROUND_REVEALED, FINISHED, CLOSED }
 
     record RoomInfo(String code, State state, long revision, int stars, GameDeck.Mode mode, int totalRounds,
-                    String teacherName, int submittedCount, int playerCount, boolean showReadingPrompt) {}
+                    String teacherName, int submittedCount, int playerCount, boolean showReadingPrompt, boolean autoReview) {}
     record Round(String roundId, UUID attemptId, int number, List<String> options,
                  Map<String, String> labels, String clue, Map<String, Lesson.Picture> pictures,
-                 Lesson.Picture cluePicture) {}
+                 Lesson.Picture cluePicture, boolean review) {}
     record Player(String avatar, String name, String selection, String selectedWord, Boolean correct) {}
     record Intro(int number, int total, UUID stepId, String word, String meaning, Lesson.Picture picture) {}
 
@@ -20,7 +20,7 @@ interface RoomView {
     }
 
     record Teacher(RoomInfo room, Round round, String prompt, String answer,
-                   List<Player> players, String lessonName, Intro intro) implements RoomView {
+                   List<Player> players, String lessonName, Intro intro, Boolean roundPassed) implements RoomView {
         public String getRole() { return "teacher"; }
     }
 

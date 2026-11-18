@@ -2,7 +2,7 @@ export const lessonDefaults = { mode: 'LISTEN_PICTURE', choiceCount: 2 }
 export const maxLessonCards = 30
 
 export function lessonRoomDefaults(cardCount) {
-  return { introduceWords: cardCount >= 3 }
+  return { introduceWords: cardCount >= 3, autoReview: true }
 }
 
 function wordKey(word) {

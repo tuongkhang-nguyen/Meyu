@@ -258,7 +258,9 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
               </button>
             </div>
           </> : <>
-            <div className="prompt-top"><strong>Vòng {round.number}/{total}</strong><Stars count={room.stars} total={total} /></div>
+            <div className="prompt-top"><strong>Vòng {round.number}/{total}</strong>
+              <Stars count={room.stars} total={total} compact={room.autoReview} /></div>
+            {round.review && <p className="review-label"><Icon name="retry" /> Ôn lại nhé!</p>}
             <p className="reading-label"><Icon name="book" /> {
               !game || room.mode === 'LISTEN_PICTURE' ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
             }</p>
@@ -276,6 +278,7 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
               <Icon name={revealed ? 'check' : 'wait'} />
               {revealed ? 'Đã mở đáp án' : 'Đáp án sẽ tự mở khi cả lớp chọn xong'}
             </p>
+            {view.roundPassed === false && <p className="review-tip">Nhiều bé chọn chưa đúng, cô muốn thử lại không?</p>}
             <div className="teacher-actions">
               <button type="button" className="button secondary" onClick={() => command('RETRY')} disabled={block}>
                 <Icon name="retry" /> Cho cả lớp thử lại
@@ -381,7 +384,7 @@ function Finished({ room }) {
   const garden = Boolean(vocabularyModes[room.mode])
   const fullGarden = room.stars === room.totalRounds
   return <section className="finished child-page">
-    <Stars count={room.stars} total={room.totalRounds} />
+    <Stars count={room.stars} total={room.totalRounds} compact={room.autoReview} />
     <h1>{garden
       ? fullGarden ? 'Vườn sao đã bừng sáng!' : 'Vườn sao đã sáng thêm rồi!'
       : 'Cổng nông trại đã mở!'}</h1>

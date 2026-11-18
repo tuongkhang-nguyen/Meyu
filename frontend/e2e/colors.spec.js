@@ -212,6 +212,7 @@ test('Colors hides results until the last player chooses and reveals for the who
     await expect(colors.getByRole('textbox', { name: 'Tên giáo viên' })).toHaveValue('Mai Phương')
     await colors.getByRole('combobox', { name: 'Phương án mỗi vòng' }).selectOption('3')
     await colors.getByRole('checkbox', { name: 'Giới thiệu từ trước khi chơi' }).uncheck()
+    await colors.getByRole('checkbox', { name: 'Tự chèn vòng ôn' }).uncheck()
     await colors.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const nextInvite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
     expect(nextInvite).not.toBe(invite)

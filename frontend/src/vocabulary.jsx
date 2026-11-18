@@ -31,6 +31,10 @@ function RoomOptionFields({ options, setOption, disabled }) {
       <input type="checkbox" checked={options.introduceWords} onChange={event => setOption('introduceWords', event.target.checked)} />
       Giới thiệu từ trước khi chơi
     </label>
+    <label>
+      <input type="checkbox" checked={options.autoReview} onChange={event => setOption('autoReview', event.target.checked)} />
+      Tự chèn vòng ôn
+    </label>
   </fieldset>
 }
 
@@ -67,7 +71,7 @@ export function FarmRoomForm() {
   const [needsCode, setNeedsCode] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [options, setOptions] = useState({ introduceWords: false })
+  const [options, setOptions] = useState({ introduceWords: false, autoReview: false })
 
   async function prepareRoom() {
     setPending(true)
@@ -200,7 +204,7 @@ function LibraryList() {
     } catch (failure) {
       if (failure.issues?.length) {
         const query = new URLSearchParams({ mode: settings.mode, choices: String(settings.choiceCount), check: '1',
-          intro: settings.introduceWords ? '1' : '0' })
+          intro: settings.introduceWords ? '1' : '0', review: settings.autoReview ? '1' : '0' })
         location.assign('/lessons/' + lesson.id + '?' + query)
         return
       }
@@ -448,13 +452,18 @@ function LessonEditor({ lesson }) {
       choiceCount: query.get('choices') === '3' ? 3 : lessonDefaults.choiceCount,
       check: query.get('check') === '1',
       introduceWords: query.has('intro') ? query.get('intro') === '1' : undefined,
+      autoReview: query.has('review') ? query.get('review') === '1' : undefined,
     }
   })
   const [mode, setMode] = useState(initialSettings.mode)
   const [choiceCount, setChoiceCount] = useState(initialSettings.choiceCount)
-  const [roomOverrides, setRoomOverrides] = useState({ introduceWords: initialSettings.introduceWords })
+  const [roomOverrides, setRoomOverrides] = useState({
+    introduceWords: initialSettings.introduceWords, autoReview: initialSettings.autoReview,
+  })
+  const suggestedOptions = lessonRoomDefaults(cards.length)
   const roomOptions = {
-    introduceWords: roomOverrides.introduceWords ?? lessonRoomDefaults(cards.length).introduceWords,
+    introduceWords: roomOverrides.introduceWords ?? suggestedOptions.introduceWords,
+    autoReview: roomOverrides.autoReview ?? suggestedOptions.autoReview,
   }
   const [preview, setPreview] = useState(null)
   const [operation, setOperation] = useState(null)
