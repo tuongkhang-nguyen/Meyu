@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Icon } from './art.jsx'
-import { audioPreference, saveAudioPreference } from './room.js'
+import { audioPreference, messageFor, saveAudioPreference } from './room.js'
 import { isSfxSupported, playSfx, setSfxEnabled, unlockSfx } from './sfx.js'
 import { cancelSpeech, isSpeechSupported, prepareSpeech, speak } from './speech.js'
 
@@ -29,8 +29,8 @@ export function AudioProvider({ children }) {
     }
   }, [activate, enabled])
 
-  const hear = useCallback(text => {
-    if (enabled && activated.current) speak(text)
+  const hear = useCallback((text, onFinish) => {
+    if (enabled && activated.current) speak(text, { onFinish })
   }, [enabled])
 
   const sound = useCallback((effect, delay) => {
@@ -64,9 +64,18 @@ export function AudioToggle() {
 
 export function SpeakerButton({ text, label }) {
   const { enabled, hear } = useGameAudio()
+  const [failedText, setFailedText] = useState(null)
   if (!text || !isSpeechSupported()) return null
-  return <button type="button" className="speaker-button" disabled={!enabled}
-    aria-label={label} title={label} onClick={() => hear(text)}>
-    <Icon name="speaker" size={28} />
-  </button>
+  return <div className="speaker-control">
+    <button type="button" className="speaker-button" disabled={!enabled}
+      aria-label={label} title={label} onClick={() => {
+        setFailedText(null)
+        hear(text, result => {
+          if (result === 'unavailable') setFailedText(text)
+        })
+      }}>
+      <Icon name="speaker" size={28} />
+    </button>
+    {enabled && failedText === text && <span className="speech-status" role="status">{messageFor('SPEECH_UNAVAILABLE')}</span>}
+  </div>
 }

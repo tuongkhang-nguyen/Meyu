@@ -27,6 +27,41 @@ test('one teacher and two children finish the three rounds against the real serv
     const teacher = await desktop.newPage()
     const child = await mobile.newPage()
     const friend = await other.newPage()
+    await friend.addInitScript(() => {
+      const audio = { words: [], notes: [] }
+      window.roundAudio = audio
+      Object.defineProperty(window, 'speechSynthesis', {
+        value: {
+          getVoices: () => [{ lang: 'en-US', localService: true }],
+          cancel() {},
+          speak(utterance) {
+            audio.words.push(utterance.text)
+            audio.finishWord = utterance.onend
+          },
+        },
+      })
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) { this.text = text }
+      }
+      const connect = node => node
+      window.AudioContext = class {
+        state = 'running'
+        currentTime = 0
+        createGain() {
+          return {
+            connect, disconnect() {},
+            gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} },
+          }
+        }
+        createOscillator() {
+          return {
+            connect, disconnect() {}, stop() {},
+            frequency: {},
+            start() { audio.notes.push(this.frequency.value) },
+          }
+        }
+      }
+    })
     const childNetwork = collectSnapshots(child)
     const friendNetwork = collectSnapshots(friend)
 
@@ -99,6 +134,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(child.getByRole('button', { name: 'Vịt, con đã chọn' })).toBeDisabled()
     await expect(teacher.locator('.roster-count')).toHaveText('Đã chọn 1/2')
 
+    const previousNotes = await friend.evaluate(() => window.roundAudio.notes.length)
     await friend.getByRole('button', { name: 'Bò', exact: true }).tap()
     for (const page of [child, friend]) {
       await expect(page.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
@@ -108,6 +144,10 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.getByText('Vịt · Đúng', { exact: true })).toBeVisible()
     await expect(child.locator('.choice-status')).toHaveText('Đúng rồi!')
     await expect(friend.locator('.choice-status')).toHaveText('Gần đúng rồi! Mình nghe lại nhé.')
+    await expect.poll(() => friend.evaluate(() => window.roundAudio.words)).toEqual(['duck'])
+    expect(await friend.evaluate(from => window.roundAudio.notes.slice(from), previousNotes)).toEqual([392])
+    await friend.evaluate(() => window.roundAudio.finishWord())
+    expect(await friend.evaluate(from => window.roundAudio.notes.slice(from), previousNotes)).toEqual([392, 494, 392])
     await teacher.screenshot({ path: testInfo.outputPath('teacher-desktop.png') })
     await teacher.getByRole('button', { name: 'Thử lại' }).click()
     for (const page of [child, friend]) {

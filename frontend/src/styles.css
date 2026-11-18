@@ -51,6 +51,8 @@ svg { vertical-align: middle; }
 .audio-toggle[aria-pressed="false"] { border-color: #d4c8bb; background: #f6eee5; color: #614e3d; }
 .speaker-button:hover:not(:disabled), .audio-toggle:hover { box-shadow: 0 2px 0 #325d4640; }
 .speaker-button:disabled { background: #f3efe7; border-color: #ddd5c8; color: #615f55; cursor: default; }
+.speaker-control { display: grid; gap: 5px; justify-items: center; }
+.speech-status { max-width: 160px; color: var(--muted); font-size: .85rem; text-align: center; }
 .room-tag, .avatar-tag {
   background: #eaf0dd;
   border-radius: 100px;

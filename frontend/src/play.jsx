@@ -93,9 +93,11 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
     }
     if (heardAttempt.current === attemptId) return
     heardAttempt.current = attemptId
-    if (correct !== null && correct !== undefined) sound(correct ? 'ding' : 'soft')
-    if (earned) sound('star', 0.20)
-    hear(answerWord)
+    hear(answerWord, () => {
+      if (correct === true) sound('ding')
+      if (correct === false) sound('soft')
+      if (earned && correct !== false) sound('star', correct === true ? 0.36 : 0)
+    })
   }, [revealed, attemptId, room.stars, correct, answerWord, hear, sound])
 
   return <section className={'child-page play-board' + (revealed ? ' play-board-revealed' : '') +

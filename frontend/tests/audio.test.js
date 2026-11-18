@@ -39,15 +39,12 @@ test('audio uses the listening cue or reads all visible words before reveal', ()
   assert.equal(roundAudioText({ ...view, room: { ...view.room, state: 'ROUND_REVEALED' } }), 'sunny')
 })
 
-test('speech falls back to the requested locale until English voices arrive', t => {
-  assert.equal(isSpeechSupported(), false)
-  assert.doesNotThrow(() => speak('sunny'))
+function mockSpeech(t, initialVoices = []) {
   const synth = new EventTarget()
   const utterances = []
-  let voices = []
-  let cancellations = 0
+  let voices = initialVoices
   synth.getVoices = () => voices
-  synth.cancel = () => { cancellations += 1 }
+  synth.cancel = () => {}
   synth.speak = utterance => utterances.push(utterance)
   globalThis.speechSynthesis = synth
   globalThis.SpeechSynthesisUtterance = class {
@@ -57,23 +54,63 @@ test('speech falls back to the requested locale until English voices arrive', t 
     delete globalThis.speechSynthesis
     delete globalThis.SpeechSynthesisUtterance
   })
-  speak('sunny')
-  assert.equal(utterances[0].lang, 'en-US')
-  assert.equal(utterances[0].rate, 0.85)
-  assert.equal(utterances[0].voice, undefined)
+  return {
+    utterances,
+    loadVoices(next) {
+      voices = next
+      synth.dispatchEvent(new Event('voiceschanged'))
+    },
+  }
+}
+
+test('speech waits for a voice in the requested language and prefers the exact locale', t => {
+  assert.equal(isSpeechSupported(), false)
+  assert.doesNotThrow(() => speak('sunny'))
+  const { utterances, loadVoices } = mockSpeech(t)
+  const result = []
+  speak('sunny', { onFinish: outcome => result.push(outcome) })
+  assert.equal(utterances.length, 0)
+  const vietnamese = { lang: 'vi-VN', default: true, localService: true }
+  loadVoices([vietnamese])
+  assert.equal(utterances.length, 0)
   const local = { lang: 'en-GB', localService: true }
-  voices = [{ lang: 'vi-VN', localService: true }, local]
-  synth.dispatchEvent(new Event('voiceschanged'))
-  speak('rainy')
-  assert.equal(utterances[1].voice, local)
+  loadVoices([vietnamese, local])
+  assert.equal(utterances[0].text, 'sunny')
+  assert.equal(utterances[0].voice, local)
+  assert.equal(utterances[0].lang, 'en-GB')
+  assert.equal(utterances[0].rate, 0.85)
+  assert.deepEqual(result, [])
+  utterances[0].onend()
+  assert.deepEqual(result, ['ended'])
   const exact = { lang: 'en-US', localService: true }
-  voices = [...voices, exact]
-  synth.dispatchEvent(new Event('voiceschanged'))
+  loadVoices([vietnamese, local, exact])
   speak('cloudy', { lang: 'en-US', rate: 0.7 })
-  assert.equal(utterances[2].voice, exact)
-  assert.equal(utterances[2].rate, 0.7)
+  assert.equal(utterances[1].voice, exact)
+  assert.equal(utterances[1].rate, 0.7)
   cancelSpeech()
-  assert.equal(cancellations, 4)
+})
+
+test('late voice events and interrupted speech cannot play old rounds', t => {
+  const { utterances, loadVoices } = mockSpeech(t)
+  const result = []
+  const onFinish = outcome => result.push(outcome)
+  speak('duck', { onFinish })
+  cancelSpeech()
+  loadVoices([{ lang: 'en-US', localService: true }])
+  assert.equal(utterances.length, 0)
+  speak('cow', { onFinish })
+  speak('pig', { onFinish })
+  utterances[0].onerror()
+  assert.deepEqual(result, [])
+  utterances[1].onend()
+  assert.deepEqual(result, ['ended'])
+})
+
+test('speech reports unavailable when the only voice is in another language', async t => {
+  const { utterances } = mockSpeech(t, [{ lang: 'vi-VN', default: true }])
+  const result = await new Promise(onFinish => speak('duck', { onFinish }))
+  assert.equal(result, 'unavailable')
+  assert.equal(utterances.length, 0)
 })
 
 test('sound effects use a quiet shared gain and respect mute', t => {

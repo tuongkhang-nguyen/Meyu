@@ -7,14 +7,23 @@ test('teacher can reveal early, with a neutral result for a child who skipped', 
     const [teacher, child, friend] = await Promise.all(contexts.map(context => context.newPage()))
     await friend.addInitScript(() => {
       const spoken = []
+      const synthesis = new EventTarget()
+      const voices = [{ lang: 'vi-VN', default: true }]
       window.spoken = spoken
-      Object.defineProperty(window, 'speechSynthesis', {
-        value: {
-          getVoices: () => [],
-          cancel() {},
-          speak: utterance => spoken.push(utterance.text),
-        },
-      })
+      window.loadEnglishVoice = () => {
+        voices.push({ lang: 'en-US', localService: true })
+        synthesis.dispatchEvent(new Event('voiceschanged'))
+      }
+      synthesis.getVoices = () => voices
+      synthesis.cancel = () => {}
+      synthesis.speak = utterance => {
+        spoken.push({ text: utterance.text, lang: utterance.voice.lang })
+        queueMicrotask(() => utterance.onend())
+      }
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) { this.text = text }
+      }
+      Object.defineProperty(window, 'speechSynthesis', { value: synthesis })
     })
     await friend.emulateMedia({ reducedMotion: 'reduce' })
     await teacher.goto(baseURL)
@@ -35,7 +44,11 @@ test('teacher can reveal early, with a neutral result for a child who skipped', 
     expect(target.height).toBeGreaterThanOrEqual(64)
     await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual([])
     await speaker.click()
-    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual(['Touch the duck!'])
+    expect(await friend.evaluate(() => window.spoken)).toEqual([])
+    await friend.evaluate(() => window.loadEnglishVoice())
+    const prompt = { text: 'Touch the duck!', lang: 'en-US' }
+    const word = { text: 'duck', lang: 'en-US' }
+    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual([prompt])
     await child.getByRole('button', { name: 'Vịt', exact: true }).click()
     await expect(teacher.locator('.roster-count')).toHaveText('Đã chọn 1/2')
     await teacher.getByRole('button', { name: /Mở đáp án ngay.*còn 1 bé chưa chọn/ }).click()
@@ -51,13 +64,13 @@ test('teacher can reveal early, with a neutral result for a child who skipped', 
     await expect(friend.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
     await expect(friend.locator('.answer-revealed')).toHaveCSS('animation-name', 'none')
     await expect(friend.locator('.tile-badge.right')).toBeVisible()
-    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual(['Touch the duck!', 'duck'])
+    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual([prompt, word])
     const repeat = friend.getByRole('button', { name: 'Nghe từ đúng' })
     await repeat.click()
-    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual(['Touch the duck!', 'duck', 'duck'])
+    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual([prompt, word, word])
     await friend.getByRole('button', { name: 'Âm thanh', exact: true }).click()
     await expect(repeat).toBeDisabled()
-    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual(['Touch the duck!', 'duck', 'duck'])
+    await expect.poll(() => friend.evaluate(() => window.spoken)).toEqual([prompt, word, word])
     await friend.reload()
     await expect(friend.getByRole('button', { name: 'Âm thanh', exact: true })).toHaveAttribute('aria-pressed', 'false')
     await expect(repeat).toBeDisabled()

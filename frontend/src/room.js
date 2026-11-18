@@ -47,6 +47,7 @@ const messages = {
   INVALID_STATE: 'Phòng vừa chuyển bước. Hãy thử lại ở màn hình hiện tại.',
   INVALID_REQUEST: 'Cô hãy thử lại thao tác này.',
   NETWORK: 'Chưa nhận được xác nhận. Hãy kiểm tra kết nối rồi thử lại.',
+  SPEECH_UNAVAILABLE: 'Thiết bị chưa phát được giọng tiếng Anh.',
 }
 
 export const maxDisplayName = 32
