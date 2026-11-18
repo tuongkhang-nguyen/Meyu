@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 class RoomService {
-    enum Command { START, RETRY, REVEAL, NEXT, CLOSE }
+    enum Command { START, RETRY, REVEAL, NEXT, KICK, CLOSE }
     record Changed(String code) {}
 
     private static final int CAPACITY = 6;
@@ -96,16 +96,53 @@ class RoomService {
             if (room.players.size() >= CAPACITY) {
                 throw new RoomError(CONFLICT, "ROOM_FULL");
             }
-            if (!AVATARS.contains(Objects.toString(avatar, ""))) {
-                throw new RoomError(BAD_REQUEST, "INVALID_AVATAR");
-            }
-            if (room.hasAvatar(avatar)) {
-                throw new RoomError(CONFLICT, "AVATAR_TAKEN");
-            }
-            room.players.put(sessionId, new Participant(avatar, normalizeName(name)));
+            room.requireFreeAvatar(avatar);
+            room.players.put(sessionId, new Participant(avatar, optionalName(name)));
+            room.removedPlayers.remove(sessionId);
             room.revision++;
             return room.view(sessionId);
         });
+    }
+
+    RoomView changeAvatar(String code, String sessionId, String avatar) {
+        return access(code, room -> {
+            room.requireActive();
+            Participant player = room.requireChild(sessionId);
+            room.requireState(LOBBY);
+            if (!player.avatar().equals(avatar)) {
+                room.requireFreeAvatar(avatar);
+                room.players.put(sessionId, new Participant(avatar, player.name()));
+                room.revision++;
+            }
+            return room.view(sessionId);
+        });
+    }
+
+    RoomView rename(String code, String sessionId, String avatar, String name) {
+        return access(code, room -> {
+            room.requireActive();
+            room.requireTeacher(sessionId);
+            room.requireState(LOBBY, ROUND_OPEN, ROUND_REVEALED);
+            room.renamePlayer(room.sessionForAvatar(avatar), name);
+            return room.view(sessionId);
+        });
+    }
+
+    RoomView setOwnName(String code, String sessionId, String name) {
+        return access(code, room -> {
+            room.requireActive();
+            room.requireChild(sessionId);
+            room.requireState(LOBBY);
+            room.renamePlayer(sessionId, name);
+            return room.view(sessionId);
+        });
+    }
+
+    private static String optionalName(String name) {
+        if (name == null || name.codePoints().allMatch(cp -> Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
+            return null;
+        }
+        return normalizeName(name);
     }
 
     static String normalizeName(String name) {
@@ -123,11 +160,13 @@ class RoomService {
     }
 
     RoomView command(String code, String sessionId, Command command, String roundId, UUID attemptId) {
+        return command(code, sessionId, command, roundId, attemptId, null);
+    }
+
+    RoomView command(String code, String sessionId, Command command, String roundId, UUID attemptId, String avatar) {
         return access(code, room -> {
             room.requireActive();
-            if (!room.isTeacher(sessionId)) {
-                throw new RoomError(FORBIDDEN, "TEACHER_ONLY");
-            }
+            room.requireTeacher(sessionId);
             switch (command) {
                 case START -> {
                     room.requireState(LOBBY);
@@ -159,6 +198,14 @@ class RoomService {
                         room.open(next);
                     }
                 }
+                case KICK -> {
+                    room.requireState(LOBBY, ROUND_OPEN, ROUND_REVEALED);
+                    String target = room.sessionForAvatar(avatar);
+                    room.players.remove(target);
+                    room.choices.remove(target);
+                    room.removedPlayers.add(target);
+                    room.revealIfEveryoneChose();
+                }
                 case CLOSE -> room.end("ROOM_CLOSED", clock.instant());
             }
             if (command != Command.CLOSE) {
@@ -171,9 +218,7 @@ class RoomService {
     RoomView choose(String code, String sessionId, String roundId, UUID attemptId, String choice) {
         return access(code, room -> {
             room.requireActive();
-            if (sessionId == null || !room.players.containsKey(sessionId)) {
-                throw new RoomError(FORBIDDEN, "CHILD_ONLY");
-            }
+            room.requireChild(sessionId);
             room.requireAttempt(roundId, attemptId);
             String existing = room.choices.get(sessionId);
             if (existing != null) {
@@ -240,6 +285,7 @@ class RoomService {
         final Instant expiresAt;
         final Map<String, Participant> players = new LinkedHashMap<>();
         final Map<String, String> choices = new LinkedHashMap<>();
+        final Set<String> removedPlayers = new LinkedHashSet<>();
         final Set<Integer> starredRounds = new LinkedHashSet<>();
         final Set<Integer> difficultRounds = new LinkedHashSet<>();
         final GameDeck.Mode mode;
@@ -270,8 +316,50 @@ class RoomService {
             return teacher != null && teacher.equals(sessionId);
         }
 
+        void requireTeacher(String sessionId) {
+            if (!isTeacher(sessionId)) {
+                throw new RoomError(FORBIDDEN, "TEACHER_ONLY");
+            }
+        }
+
+        Participant requireChild(String sessionId) {
+            Participant player = players.get(sessionId);
+            if (player == null) {
+                throw new RoomError(FORBIDDEN, "CHILD_ONLY");
+            }
+            return player;
+        }
+
+        void renamePlayer(String target, String name) {
+            Participant player = players.get(target);
+            String displayName = optionalName(name);
+            if (!Objects.equals(player.name(), displayName)) {
+                players.put(target, new Participant(player.avatar(), displayName));
+                revision++;
+            }
+        }
+
+        String sessionForAvatar(String avatar) {
+            return players.entrySet().stream().filter(entry -> entry.getValue().avatar().equals(avatar))
+                .map(Map.Entry::getKey).findFirst()
+                .orElseThrow(() -> new RoomError(NOT_FOUND, "PLAYER_NOT_FOUND"));
+        }
+
         boolean hasAvatar(String avatar) {
             return players.values().stream().anyMatch(participant -> participant.avatar().equals(avatar));
+        }
+
+        void requireFreeAvatar(String avatar) {
+            if (!AVATARS.contains(Objects.toString(avatar, ""))) {
+                throw new RoomError(BAD_REQUEST, "INVALID_AVATAR");
+            }
+            if (hasAvatar(avatar)) {
+                throw new RoomError(CONFLICT, "AVATAR_TAKEN");
+            }
+        }
+
+        List<String> availableAvatars() {
+            return AVATARS.stream().filter(avatar -> !hasAvatar(avatar)).toList();
         }
 
         GameDeck.Question question() {
@@ -324,6 +412,7 @@ class RoomService {
             game = null;
             players.clear();
             choices.clear();
+            removedPlayers.clear();
             questionIndex = -1;
             attemptId = null;
             starredRounds.clear();
@@ -380,13 +469,13 @@ class RoomService {
                 Boolean correct = revealed && selection != null ? question.answer().equals(selection) : null;
                 return new RoomView.Child(info, round, participant.avatar(), participant.name(), selection,
                     revealed ? question.answer() : null,
-                    revealed ? question.answerWord() : null, correct);
+                    revealed ? question.answerWord() : null, correct, state == LOBBY ? availableAvatars() : null);
             }
             if (state == FINISHED) {
                 return new RoomView.Ended(info, "ROOM_FINISHED");
             }
-            return new RoomView.Guest(info, AVATARS.stream().filter(avatarId -> !hasAvatar(avatarId))
-                .toList(), players.size() >= CAPACITY);
+            return new RoomView.Guest(info, availableAvatars(), players.size() >= CAPACITY,
+                removedPlayers.contains(sessionId) ? "PLAYER_REMOVED" : null);
         }
     }
 }

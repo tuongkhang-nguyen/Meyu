@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Animal, animalNames, Farm, Garden, Icon, Star, Stars } from './art.jsx'
+import { Animal, animalNames, Farm, Garden, Icon, participantName, Star, Stars } from './art.jsx'
 import { choiceColors, ChoiceContent, choiceLabel, Picture, RoundClue, RoundGame, vocabularyModes } from './play.jsx'
 import { attemptKey, maxDisplayName, messageFor, roomRoute } from './room.js'
 import { useRoom } from './useRoom.js'
@@ -16,7 +16,7 @@ function Header({ avatar, code, name }) {
       <span>{title}</span>
     </a>
     {avatar && <div className="avatar-tag">
-      <Animal animal={avatar} /><span>{name || animalNames[avatar]}</span>
+      <Animal animal={avatar} /><span>{participantName({ name, avatar })}</span>
     </div>}
     {code && <div className="room-tag">Phòng <strong>{code}</strong></div>}
   </header>
@@ -83,8 +83,13 @@ function Invite({ code }) {
   </section>
 }
 
-function Roster({ players, round, imageRoot, revealed }) {
+function Roster({ players, round, imageRoot, revealed, block, action }) {
   const submitted = players.filter(player => player.selection).length
+  const editDialog = useRef(null)
+  const kickDialog = useRef(null)
+  const [target, setTarget] = useState(null)
+  const [name, setName] = useState('')
+  const targetPresent = players.some(player => player.avatar === target?.avatar)
   return <section className="panel roster">
     <div className="panel-heading">
       <h2>Các bé trong phòng</h2>
@@ -97,7 +102,14 @@ function Roster({ players, round, imageRoot, revealed }) {
       <p>Đang chờ các bé tham gia…</p></div> :
       <ul>{players.map(player => <li key={player.avatar}>
         <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
-        <strong className="player-name">{player.name || animalNames[player.avatar]}</strong>
+        <button type="button" className="player-name" disabled={block}
+          aria-label={'Sửa tên ' + participantName(player)} onClick={() => {
+            setTarget(player)
+            setName(player.name ?? '')
+            editDialog.current.showModal()
+          }}>
+          <span>{participantName(player)}</span><Icon name="edit" size={16} />
+        </button>
         <span className={'player-status ' + (player.correct === true ? 'is-right' : player.correct === false ? 'is-wrong' : '')}>
           {round ? player.selection
             ? <><span>
@@ -110,7 +122,44 @@ function Roster({ players, round, imageRoot, revealed }) {
             </>
             : revealed ? 'Đã bỏ qua' : 'Đang chờ' : 'Đã tham gia'}
         </span>
+        <button type="button" className="roster-remove" disabled={block}
+          aria-label={'Mời bạn ra · ' + participantName(player)} title="Mời bạn ra" onClick={() => {
+            setTarget(player)
+            kickDialog.current.showModal()
+          }}>
+          <Icon name="leave" size={18} /><span>Mời bạn ra</span>
+        </button>
       </li>)}</ul>}
+    <dialog ref={editDialog} className="close-room-dialog" aria-labelledby="edit-player-title">
+      <form onSubmit={event => {
+        event.preventDefault()
+        editDialog.current.close()
+        action('players/' + target.avatar + '/name', { name: name.trim() })
+      }}>
+        <h2 id="edit-player-title">Đổi tên hiển thị</h2>
+        <label className="teacher-name-field roster-name-field">Tên hiển thị
+          <input value={name} maxLength={maxDisplayName} placeholder={target && participantName({ avatar: target.avatar })}
+            onChange={event => setName(event.target.value)} autoFocus />
+        </label>
+        <div className="create-actions">
+          <button type="button" className="button secondary" onClick={() => editDialog.current.close()}>Hủy</button>
+          <button className="button primary" disabled={block || !targetPresent}>Lưu tên</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog ref={kickDialog} className="close-room-dialog" aria-labelledby="kick-player-title">
+      <form method="dialog">
+        <h2 id="kick-player-title">Mời bạn ra khỏi phòng?</h2>
+        <p>{target && participantName(target)} có thể dùng link mời để vào lại.</p>
+        <div className="create-actions">
+          <button className="button secondary" autoFocus>Giữ bạn lại</button>
+          <button type="button" className="button end-room-button" disabled={block || !targetPresent} onClick={() => {
+            kickDialog.current.close()
+            action('commands', { command: 'KICK', avatar: target.avatar })
+          }}>Mời bạn ra</button>
+        </div>
+      </form>
+    </dialog>
   </section>
 }
 
@@ -219,44 +268,75 @@ function Teacher({ view, connected, action, pending }) {
             </div>
           </>}
         </section>
-        <Roster players={players} round={round} imageRoot={imageRoot} revealed={revealed} />
+        <Roster players={players} round={round} imageRoot={imageRoot} revealed={revealed} block={block} action={action} />
       </div>}
   </>
 }
 
-function Guest({ view, action, connected, pending }) {
-  const [name, setName] = useState('')
-  const displayName = name.trim()
-  if (view.full) return <Notice code="ROOM_FULL" />
-  return <section className="child-page">
-    <h1>Chọn bạn đồng hành</h1>
-    {view.room.teacherName && <p className="room-host">Giáo viên · <strong>{view.room.teacherName}</strong></p>}
-    <label className="join-name">Tên của con
-      <input type="text" maxLength={maxDisplayName} placeholder="Ví dụ An" autoComplete="nickname"
-        value={name} disabled={pending} onChange={event => setName(event.target.value)} />
-    </label>
-    <div className="avatar-grid">
-      {view.avatars.map(avatar =>
+function AvatarChoices({ avatars, disabled, select }) {
+  return <div className="avatar-grid">
+      {avatars.map(avatar =>
         <button type="button" className={'animal-button avatar-choice ' + avatar} key={avatar}
-          aria-label={'Chọn ' + animalNames[avatar]} disabled={!displayName || !connected || pending}
-          onClick={() => action('join', { avatar, name: displayName })}>
+          aria-label={'Chọn ' + animalNames[avatar]} disabled={disabled} onClick={() => select(avatar)}>
           <Animal animal={avatar} />
           <span>{animalNames[avatar]}</span>
         </button>)}
-    </div>
+  </div>
+}
+
+function Guest({ view, action, connected, pending }) {
+  const [name, setName] = useState('')
+  if (view.full) return <Notice code="ROOM_FULL" detail={view.reason} />
+  return <section className="child-page">
+    <h1>Chọn bạn đồng hành</h1>
+    {view.room.teacherName && <p className="room-host">Giáo viên · <strong>{view.room.teacherName}</strong></p>}
+    {view.reason && <p className="guest-note" role="status">{messageFor(view.reason)}</p>}
+    <AvatarChoices avatars={view.avatars} disabled={!connected || pending}
+      select={avatar => action('join', { avatar, name: name.trim() || undefined })} />
+    <label className="join-name"><span>Tên của con <small>(không bắt buộc)</small></span>
+      <input type="text" maxLength={maxDisplayName} placeholder="Ví dụ An" autoComplete="nickname"
+        value={name} disabled={pending} onChange={event => setName(event.target.value)} />
+    </label>
   </section>
 }
 
-function Child({ view, action, connected, pendingChoice }) {
-  const { room, avatar, round } = view
+function ChildLobby({ view, action, disabled }) {
+  const { room, avatar } = view
+  const [name, setName] = useState(view.name ?? '')
+  const nameForm = useRef(null)
   const garden = Boolean(vocabularyModes[room.mode])
-  if (room.state === 'FINISHED') return <Finished room={room} />
-  if (room.state === 'LOBBY') return <section className="child-page child-lobby">
+  return <section className="child-page child-lobby">
     {garden ? <Garden avatar={avatar} /> : <div className={'lobby-avatar ' + avatar}><Animal animal={avatar} /></div>}
     <h1>Con đã vào phòng!</h1>
     {garden && <p>Bạn Thỏ chào con!</p>}
     <p className="wait-label"><Icon name="wait" /> {room.teacherName ? `Chờ ${room.teacherName} bắt đầu nhé.` : 'Chờ cô bắt đầu nhé.'}</p>
+    <details className="child-lobby-options" key={avatar}>
+      <summary aria-label="Đổi con vật"><Icon name="retry" /> Đổi con vật</summary>
+      <AvatarChoices avatars={view.avatars ?? []} disabled={disabled} select={avatar => action('avatar', { avatar })} />
+    </details>
+    <details className="child-lobby-options" ref={nameForm}>
+      <summary aria-label="Đặt tên của con" onClick={() => {
+        if (!nameForm.current.open) setName(view.name ?? '')
+      }}><Icon name="edit" /> {view.name ? 'Đổi tên' : 'Thêm tên'}</summary>
+      <form onSubmit={event => {
+        event.preventDefault()
+        nameForm.current.open = false
+        action('name', { name: name.trim() })
+      }}>
+        <label className="join-name">Tên của con
+          <input value={name} maxLength={maxDisplayName} autoComplete="nickname" disabled={disabled}
+            onChange={event => setName(event.target.value)} />
+        </label>
+        <button className="button secondary" disabled={disabled} aria-label="Lưu tên">Lưu tên <Icon name="check" /></button>
+      </form>
+    </details>
   </section>
+}
+
+function Child({ view, action, connected, pending, pendingChoice }) {
+  const { room, round } = view
+  if (room.state === 'FINISHED') return <Finished room={room} />
+  if (room.state === 'LOBBY') return <ChildLobby view={view} action={action} disabled={!connected || pending} />
 
   return <RoundGame view={view} connected={connected} pendingChoice={pendingChoice} choose={choice => action('choices', {
     roundId: round.roundId, attemptId: round.attemptId, choice,
@@ -276,11 +356,12 @@ function Finished({ room }) {
   </section>
 }
 
-function Notice({ code, teacher }) {
+function Notice({ code, teacher, detail }) {
   const closed = code === 'ROOM_CLOSED'
   return <section className="notice child-page">
     <div className="lobby-avatar rabbit"><Animal animal="rabbit" /></div>
     <h1>{closed && !teacher ? 'Buổi chơi đã kết thúc. Hẹn gặp lại nhé!' : messageFor(code)}</h1>
+    {detail && <p>{messageFor(detail)}</p>}
     {teacher && <a className="button secondary" href="/lessons">Về thư viện bài học</a>}
   </section>
 }
@@ -337,7 +418,7 @@ function Room({ route }) {
         {!view && !waiting && <p className="loading" role="status">Đang mở phòng…</p>}
         {view?.role === 'teacher' && <Teacher view={view} connected={connected} action={action} pending={currentAction?.pending} />}
         {view?.role === 'guest' && <Guest view={view} connected={connected} action={action} pending={currentAction?.pending} />}
-        {view?.role === 'child' && <Child view={view} connected={connected} action={action}
+        {view?.role === 'child' && <Child view={view} connected={connected} action={action} pending={currentAction?.pending}
           pendingChoice={connected && currentAction?.pending ? currentAction.choice : null} />}
       </>}
     </main>

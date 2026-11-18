@@ -137,6 +137,63 @@ class RoomServiceTest {
     }
 
     @Test
+    void kickingLastChildWhoHasNotChosenRevealsForRemainingPlayers() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "first", "rabbit");
+        rooms.join(code, "second", "duck");
+        rooms.join(code, "third", "pig");
+        var round = ((RoomView.Teacher) rooms.command(code, "teacher", START, null, null)).round();
+        rooms.choose(code, "first", round.roundId(), round.attemptId(), "duck");
+        rooms.choose(code, "third", round.roundId(), round.attemptId(), "cow");
+        assertError("TEACHER_ONLY", () -> rooms.command(code, "first", KICK, null, null, "duck"));
+        assertError("PLAYER_NOT_FOUND", () -> rooms.command(code, "teacher", KICK, null, null, "horse"));
+        var withoutChoice = (RoomView.Teacher) rooms.command(code, "teacher", KICK, null, null, "pig");
+        assertThat(withoutChoice.room().submittedCount()).isEqualTo(1);
+        assertThat(withoutChoice.room().state()).isEqualTo(ROUND_OPEN);
+
+        int eventCount = updates.size();
+        var revealed = (RoomView.Teacher) rooms.command(code, "teacher", KICK, null, null, "duck");
+        assertThat(updates).hasSize(eventCount + 1);
+        assertThat(revealed.room().revision()).isEqualTo(withoutChoice.room().revision() + 1);
+        assertThat(revealed.room().state()).isEqualTo(ROUND_REVEALED);
+        assertThat(revealed.room().stars()).isEqualTo(1);
+        var removed = (RoomView.Guest) rooms.snapshot(code, "second");
+        assertThat(removed.reason()).isEqualTo("PLAYER_REMOVED");
+        assertThat(removed.avatars()).contains("duck");
+        assertError("CHILD_ONLY", () -> rooms.choose(code, "second", round.roundId(), round.attemptId(), "duck"));
+        var rejoined = (RoomView.Child) rooms.join(code, "second", "goat");
+        assertThat(rejoined.avatar()).isEqualTo("goat");
+        assertThat(rejoined.selection()).isNull();
+    }
+
+    @Test
+    void childrenCanChangeToFreeAvatarsAndSetTheirNameInLobby() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        var joined = (RoomView.Child) rooms.join(code, "first", "rabbit", " \u00a0 ");
+        assertThat(joined.name()).isNull();
+        assertThat(joined.avatars()).contains("goat").doesNotContain("rabbit");
+        rooms.join(code, "second", "duck");
+        assertError("AVATAR_TAKEN", () -> rooms.changeAvatar(code, "first", "duck"));
+        assertError("CHILD_ONLY", () -> rooms.changeAvatar(code, "teacher", "horse"));
+        assertError("TEACHER_ONLY", () -> rooms.rename(code, "second", "rabbit", "An"));
+        assertError("INVALID_DISPLAY_NAME", () -> rooms.rename(code, "teacher", "rabbit", "a".repeat(33)));
+        var named = (RoomView.Child) rooms.setOwnName(code, "first", " Minh ");
+        var switched = (RoomView.Child) rooms.changeAvatar(code, "first", "goat");
+        assertThat(switched.name()).isEqualTo(named.name()).isEqualTo("Minh");
+        assertThat(switched.avatar()).isEqualTo("goat");
+        assertThat(switched.avatars()).contains("rabbit").doesNotContain("goat", "duck");
+        assertThat(switched.room().revision()).isEqualTo(named.room().revision() + 1);
+        var renamed = (RoomView.Teacher) rooms.rename(code, "teacher", "goat", "  Tú Anh  ");
+        assertThat(renamed.players().getFirst().name()).isEqualTo("Tú Anh");
+        assertThat(renamed.room().revision()).isEqualTo(switched.room().revision() + 1);
+        assertThat(((RoomView.Child) rooms.snapshot(code, "first")).name()).isEqualTo("Tú Anh");
+        rooms.command(code, "teacher", START, null, null);
+        assertError("INVALID_STATE", () -> rooms.changeAvatar(code, "first", "rabbit"));
+        assertError("INVALID_STATE", () -> rooms.setOwnName(code, "first", "Minh"));
+        assertThat(((RoomView.Teacher) rooms.rename(code, "teacher", "goat", " ")).players().getFirst().name()).isNull();
+    }
+
+    @Test
     void onlyOneRequestClaimsAnAvatarOrTheFinalSeat() throws Exception {
         // The event sink is intentionally a no-op for concurrent activity.
         var concurrentRooms = new RoomService(clock, Duration.ofHours(2), event -> {});

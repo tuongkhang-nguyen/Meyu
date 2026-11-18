@@ -45,7 +45,7 @@ class RoomControllerTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"command\":\"CLOSE\"}"))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ONLY"));
         mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(child)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"rabbit\",\"name\":\"   \"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"rabbit\",\"name\":\"\\u200b\"}"))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_DISPLAY_NAME"));
         mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(child)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"rabbit\",\"name\":\"  Tú Anh  \"}"))
@@ -99,5 +99,37 @@ class RoomControllerTest {
             .andExpect(jsonPath("$.players").doesNotExist());
         mvc.perform(get("/api/rooms/A2345678")).andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("ROOM_NOT_FOUND"));
+    }
+
+    @Test
+    void acceptsJoinWithoutNameAndAppliesPlayerMutationsToTheRightSessions() throws Exception {
+        var teacher = new MockHttpSession();
+        var child = new MockHttpSession();
+        var created = mvc.perform(roomPost("/api/rooms", teacher, "{\"accessCode\":\"test-access-code\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        String root = "/api/rooms/" + json.readTree(created.getResponse().getContentAsString()).path("room").path("code").asText();
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.name").doesNotExist());
+        mvc.perform(roomPost(root + "/avatar", child, "{\"avatar\":\"goat\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.avatar").value("goat"));
+        mvc.perform(roomPost(root + "/name", child, "{\"name\":\"Linh\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Linh"));
+        mvc.perform(roomPost(root + "/players/goat/name", child, "{\"name\":\"An\"}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ONLY"));
+        mvc.perform(roomPost(root + "/players/goat/name", teacher, "{\"name\":\"An\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.players[0].name").value("An"));
+        mvc.perform(roomPost(root + "/commands", teacher, "{\"command\":\"KICK\",\"avatar\":\"goat\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.players").isEmpty());
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.role").value("guest"))
+            .andExpect(jsonPath("$.reason").value("PLAYER_REMOVED"));
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"pig\",\"name\":\"   \"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.avatar").value("pig"))
+            .andExpect(jsonPath("$.name").doesNotExist()).andExpect(jsonPath("$.reason").doesNotExist());
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder roomPost(
+            String url, MockHttpSession session, String body) {
+        return post(url).header("Origin", "http://localhost").session(session)
+            .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 }

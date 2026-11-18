@@ -5,6 +5,10 @@ export const animalNames = {
   sheep: 'Cừu', chick: 'Gà con', horse: 'Ngựa', goat: 'Dê',
 }
 
+export function participantName({ name, avatar }) {
+  return name || 'Bạn ' + animalNames[avatar]
+}
+
 export const animalArt = { rabbit: 'a1', duck: 'a2', cow: 'a3', pig: 'a4', sheep: 'a5', chick: 'a6', horse: 'a7', goat: 'a8' }
 
 export function Animal({ animal, className = '' }) {
@@ -28,6 +32,8 @@ const iconPaths = {
   up: <path d="m6 15 6-6 6 6" />,
   down: <path d="m6 9 6 6 6-6" />,
   image: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="m4 17 5-5 4 4 3-3 4 4" /><circle cx="15.5" cy="9" r="1.3" /></>,
+  edit: <path d="m14 5 5 5M4 20l4-1 12-12-4-4L4 15Z" />,
+  leave: <path d="M11 4H4v16h7m2-12 4 4-4 4m-4-4h12" />,
   wait: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
 }
 

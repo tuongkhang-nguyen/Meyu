@@ -14,7 +14,7 @@ interface RoomView {
                  Lesson.Picture cluePicture) {}
     record Player(String avatar, String name, String selection, String selectedWord, Boolean correct) {}
 
-    record Guest(RoomInfo room, List<String> avatars, boolean full) implements RoomView {
+    record Guest(RoomInfo room, List<String> avatars, boolean full, String reason) implements RoomView {
         public String getRole() { return "guest"; }
     }
 
@@ -24,7 +24,7 @@ interface RoomView {
     }
 
     record Child(RoomInfo room, Round round, String avatar, String name, String selection,
-                 String answer, String answerWord, Boolean correct) implements RoomView {
+                 String answer, String answerWord, Boolean correct, List<String> avatars) implements RoomView {
         public String getRole() { return "child"; }
     }
 

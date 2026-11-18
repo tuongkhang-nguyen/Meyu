@@ -69,7 +69,7 @@ test('Colors hides results until the last player chooses and reveals for the who
     await expect(teacher.getByRole('button', { name: 'Bắt đầu' })).toBeDisabled()
     await Promise.all([child.goto(invite), friend.goto(invite)])
     await expect(child.getByText('Mai Phương', { exact: true })).toBeVisible()
-    await expect(child.getByRole('button', { name: 'Chọn Thỏ' })).toBeDisabled()
+    await expect(child.getByRole('button', { name: 'Chọn Thỏ' })).toBeEnabled()
     await nameChild(child, 'Tú Anh')
     await nameChild(friend, 'Gia Bảo')
     await child.getByRole('button', { name: 'Chọn Thỏ' }).tap()

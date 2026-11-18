@@ -31,8 +31,10 @@ class RoomController {
         public String toString() { return "UnlockRequest[accessCode=redacted]"; }
     }
     record JoinRequest(String avatar, String name) {}
-    record CommandRequest(RoomService.Command command, String roundId, UUID attemptId) {}
+    record CommandRequest(RoomService.Command command, String roundId, UUID attemptId, String avatar) {}
     record ChoiceRequest(String roundId, UUID attemptId, String choice) {}
+    record AvatarRequest(String avatar) {}
+    record NameRequest(String name) {}
 
     private final RoomService rooms;
     private final TeacherSessions teachers;
@@ -89,7 +91,28 @@ class RoomController {
         if (body.command() == null) {
             throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
         }
-        return ok(rooms.command(code, TeacherSessions.sessionId(request), body.command(), body.roundId(), body.attemptId()));
+        return ok(rooms.command(code, TeacherSessions.sessionId(request), body.command(), body.roundId(), body.attemptId(), body.avatar()));
+    }
+
+    @PostMapping("/rooms/{code}/avatar")
+    ResponseEntity<RoomView> changeAvatar(HttpServletRequest request, @PathVariable String code,
+                                         @RequestBody AvatarRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.changeAvatar(code, TeacherSessions.sessionId(request), body.avatar()));
+    }
+
+    @PostMapping("/rooms/{code}/name")
+    ResponseEntity<RoomView> setOwnName(HttpServletRequest request, @PathVariable String code,
+                                       @RequestBody NameRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.setOwnName(code, TeacherSessions.sessionId(request), body.name()));
+    }
+
+    @PostMapping("/rooms/{code}/players/{avatar}/name")
+    ResponseEntity<RoomView> rename(HttpServletRequest request, @PathVariable String code, @PathVariable String avatar,
+                                   @RequestBody NameRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.rename(code, TeacherSessions.sessionId(request), avatar, body.name()));
     }
 
     @PostMapping("/rooms/{code}/choices")
