@@ -133,6 +133,59 @@ class RoomServiceTest {
     }
 
     @Test
+    void reportKeepsTheFirstSubmittedAnswerAndRanksDifficultWordsByDistinctChildren() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM, "Nông trại", "Mai")).room().code();
+        Instant firstJoined = clock.instant();
+        rooms.join(code, "first", "rabbit", "An");
+        rooms.join(code, "second", "duck", "Bảo");
+        var round = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        assertThat(round.report()).isNull();
+        assertError("INVALID_STATE", () -> rooms.reviewLesson(code, "teacher"));
+        rooms.choose(code, "first", round.round().roundId(), round.round().attemptId(), "cow");
+        rooms.choose(code, "first", round.round().roundId(), round.round().attemptId(), "cow");
+        rooms.choose(code, "second", round.round().roundId(), round.round().attemptId(), "pig");
+        round = (RoomView.Teacher) rooms.command(code, "teacher", RETRY, round.round().roundId(), round.round().attemptId());
+        rooms.choose(code, "first", round.round().roundId(), round.round().attemptId(), "duck");
+        rooms.choose(code, "second", round.round().roundId(), round.round().attemptId(), "duck");
+
+        clock.advance(Duration.ofMinutes(10));
+        round = next(code, round);
+        rooms.join(code, "late", "pig", "Linh");
+        rooms.choose(code, "first", round.round().roundId(), round.round().attemptId(), "cow");
+        rooms.choose(code, "second", round.round().roundId(), round.round().attemptId(), "pig");
+        rooms.choose(code, "late", round.round().roundId(), round.round().attemptId(), "cow");
+        rooms.command(code, "teacher", KICK, null, null, "duck");
+        rooms.join(code, "second", "goat", "Gia Bảo");
+
+        round = next(code, round);
+        rooms.choose(code, "first", round.round().roundId(), round.round().attemptId(), "pig");
+        rooms.choose(code, "late", round.round().roundId(), round.round().attemptId(), "cow");
+        rooms.command(code, "teacher", REVEAL, round.round().roundId(), round.round().attemptId());
+        var finished = next(code, round);
+        assertThat(finished.room().state()).isEqualTo(FINISHED);
+        var report = finished.report();
+        assertThat(report.totalWords()).isEqualTo(3);
+        assertThat(report.players()).extracting(RoomView.PlayerResult::firstCorrect).containsExactly(2, 0, 1);
+        assertThat(report.players()).extracting(RoomView.PlayerResult::joinedAt)
+            .containsExactly(firstJoined, firstJoined, clock.instant());
+        var rejoined = report.players().get(1);
+        assertThat(rejoined.avatar()).isEqualTo("goat");
+        assertThat(rejoined.name()).isEqualTo("Gia Bảo");
+        assertThat(rejoined.mistakes()).extracting(RoomView.Word::word).containsExactly("duck", "cow");
+        assertThat(report.hardWords()).containsExactly(
+            new RoomView.HardWord(new RoomView.Word("duck", "Vịt"), 2),
+            new RoomView.HardWord(new RoomView.Word("pig", "Heo"), 1));
+        assertThat(((RoomView.Teacher) rooms.snapshot(code, "teacher")).report()).isEqualTo(report);
+        assertError("TEACHER_ONLY", () -> rooms.reviewLesson(code, "first"));
+        var review = rooms.reviewLesson(code, "teacher");
+        assertThat(review.cards()).containsExactly(FARM.cards().getFirst(), FARM.cards().getLast());
+        assertThat(rooms.reviewLesson(code, "teacher").id()).isEqualTo(review.id());
+        rooms.command(code, "teacher", CLOSE, null, null);
+        assertThat(rooms.snapshot(code, "teacher")).isInstanceOf(RoomView.Ended.class);
+        assertError("ROOM_CLOSED", () -> rooms.reviewLesson(code, "teacher"));
+    }
+
+    @Test
     void runsThreeRoundsAndRewardsEachRoundOnlyWhenEnoughChildrenAnswerCorrectly() {
         String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
         assertError("NO_PLAYERS", () -> rooms.command(code, "teacher", START, null, null));

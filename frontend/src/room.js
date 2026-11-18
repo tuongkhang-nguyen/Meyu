@@ -48,6 +48,7 @@ const messages = {
   INVALID_REQUEST: 'Cô hãy thử lại thao tác này.',
   NETWORK: 'Chưa nhận được xác nhận. Hãy kiểm tra kết nối rồi thử lại.',
   SPEECH_UNAVAILABLE: 'Thiết bị chưa phát được giọng tiếng Anh.',
+  NO_HARD_WORDS: 'Bài này chưa có từ cần tạo bài ôn.',
 }
 
 export const maxDisplayName = 32
@@ -131,4 +132,18 @@ export function attemptKey(round) {
 export function roomRoute(path) {
   const match = /^\/(join|teacher)\/([A-HJ-NP-Z2-9]{8})\/?$/i.exec(path)
   return match ? { page: match[1].toLowerCase(), code: match[2].toUpperCase() } : null
+}
+
+export function roomReportText({ report, lessonName, nameFor }) {
+  const termText = ({ word, meaning }) => meaning ? word + ' (' + meaning + ')' : word
+  const lines = ['Tổng kết · ' + lessonName]
+  for (const player of report.players) {
+    const score = player.firstCorrect + '/' + report.totalWords + ' từ đúng ngay lần đầu'
+    const mistakes = player.mistakes.length ? ' · Từ nhầm: ' + player.mistakes.map(termText).join(', ') : ''
+    lines.push(nameFor(player) + ' · ' + score + mistakes)
+  }
+  if (report.hardWords.length) {
+    lines.push('Từ khó của cả lớp: ' + report.hardWords.map(item => termText(item.term)).join(', '))
+  }
+  return lines.join('\n')
 }

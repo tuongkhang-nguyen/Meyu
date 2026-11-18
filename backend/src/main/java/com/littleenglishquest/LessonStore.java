@@ -7,6 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -16,6 +19,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 class LessonStore {
+    private static final DateTimeFormatter REVIEW_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+    private static final ZoneId REVIEW_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final Path directory;
     private final JsonMapper json;
     private final Clock clock;
@@ -52,6 +57,17 @@ class LessonStore {
         return write(new Lesson(UUID.randomUUID(), draft, clock.instant()));
     }
 
+    synchronized Lesson createReview(UUID id, String lessonName, List<Lesson.Card> cards) {
+        Path path = lessonPath(id);
+        if (Files.isRegularFile(path)) {
+            return read(path);
+        }
+        String prefix = "Ôn: ";
+        String suffix = " · " + LocalDate.now(clock.withZone(REVIEW_ZONE)).format(REVIEW_DATE);
+        String name = fitName(lessonName, 100 - prefix.length() - suffix.length());
+        return write(new Lesson(id, new Lesson.Draft(prefix + name + suffix, "", List.copyOf(cards)), clock.instant()));
+    }
+
     synchronized Lesson update(UUID id, Lesson.Draft draft) {
         if (!Files.isRegularFile(lessonPath(id))) {
             throw new RoomError(NOT_FOUND, "LESSON_NOT_FOUND");
@@ -66,11 +82,7 @@ class LessonStore {
         if (name.isEmpty()) {
             name = "Bài học";
         }
-        int limit = 100 - suffix.length();
-        if (name.length() > limit) {
-            name = name.substring(0, Character.isHighSurrogate(name.charAt(limit - 1)) ? limit - 1 : limit);
-        }
-        return create(new Lesson.Draft(name + suffix, original.note(), original.cards()));
+        return create(new Lesson.Draft(fitName(name, 100 - suffix.length()) + suffix, original.note(), original.cards()));
     }
 
     synchronized void delete(UUID id) {
@@ -85,6 +97,11 @@ class LessonStore {
 
     private Path lessonPath(UUID id) {
         return directory.resolve(id + ".json");
+    }
+
+    private static String fitName(String name, int limit) {
+        return name.length() <= limit ? name :
+            name.substring(0, Character.isHighSurrogate(name.charAt(limit - 1)) ? limit - 1 : limit);
     }
 
     private Lesson read(Path path) {

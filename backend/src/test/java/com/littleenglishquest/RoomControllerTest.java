@@ -187,6 +187,39 @@ class RoomControllerTest {
             .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.answerPrompt").doesNotExist());
     }
 
+    @Test
+    void onlyTheTeacherReceivesTheFinishedReportAndCanCopyVocabulary() throws Exception {
+        var teacher = new MockHttpSession();
+        var child = new MockHttpSession();
+        var friend = new MockHttpSession();
+        var deck = GameDeck.prepare(GameDeck.Mode.FARM, null);
+        var created = (RoomView.Teacher) rooms.create(teacher.getId(), deck);
+        String code = created.room().code();
+        String root = "/api/rooms/" + code;
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\",\"name\":\"An\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(roomPost(root + "/join", friend, "{\"avatar\":\"cow\",\"name\":\"Bảo\"}"))
+            .andExpect(status().isOk());
+        var view = (RoomView.Teacher) rooms.command(code, teacher.getId(), RoomService.Command.START, null, null);
+        mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.report").doesNotExist());
+        for (int index = 0; index < 3; index++) {
+            var round = view.round();
+            rooms.command(code, teacher.getId(), RoomService.Command.REVEAL, round.roundId(), round.attemptId());
+            view = (RoomView.Teacher) rooms.command(code, teacher.getId(), RoomService.Command.NEXT, round.roundId(), round.attemptId());
+        }
+        mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.report.totalWords").value(3))
+            .andExpect(jsonPath("$.report.players[1].name").value("Bảo"))
+            .andExpect(jsonPath("$.report.players[1].joinedAt").isString());
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.room.state").value("FINISHED"))
+            .andExpect(jsonPath("$.report").doesNotExist())
+            .andExpect(jsonPath("$.players").doesNotExist());
+        mvc.perform(get(root)).andExpect(jsonPath("$.report").doesNotExist());
+        mvc.perform(roomPost(root + "/review-lesson", child, "{}"))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ONLY"));
+        rooms.command(code, teacher.getId(), RoomService.Command.CLOSE, null, null);
+        mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.report").doesNotExist());
+    }
+
     private static MockHttpServletRequestBuilder roomPost(String url, MockHttpSession session, String body) {
         return post(url).header("Origin", "http://localhost").session(session)
             .contentType(MediaType.APPLICATION_JSON).content(body);

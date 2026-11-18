@@ -41,11 +41,13 @@ class RoomController {
     private final RoomService rooms;
     private final TeacherSessions teachers;
     private final LessonImages images;
+    private final LessonStore lessons;
 
-    RoomController(RoomService rooms, TeacherSessions teachers, LessonImages images) {
+    RoomController(RoomService rooms, TeacherSessions teachers, LessonImages images, LessonStore lessons) {
         this.rooms = rooms;
         this.teachers = teachers;
         this.images = images;
+        this.lessons = lessons;
     }
 
     @GetMapping("/teacher-settings")
@@ -133,6 +135,13 @@ class RoomController {
             throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
         }
         return ok(rooms.setReadingPrompt(code, TeacherSessions.sessionId(request), body.showReadingPrompt()));
+    }
+
+    @PostMapping("/rooms/{code}/review-lesson")
+    ResponseEntity<Lesson> reviewLesson(HttpServletRequest request, @PathVariable String code) {
+        OriginPolicy.require(request);
+        var review = rooms.reviewLesson(code, TeacherSessions.sessionId(request));
+        return created(lessons.createReview(review.id(), review.lessonName(), review.cards()));
     }
 
     static <T> ResponseEntity<T> ok(T body) {

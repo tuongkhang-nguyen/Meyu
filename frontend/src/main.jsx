@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Animal, animalNames, Farm, Garden, Icon, participantName, Star, Stars } from './art.jsx'
 import { AudioProvider, AudioToggle, SpeakerButton, useGameAudio } from './audio.jsx'
 import { choiceColors, ChoiceContent, choiceLabel, IntroCard, Picture, RoundClue, RoundGame, vocabularyModes } from './play.jsx'
+import { ClassReport } from './report.jsx'
 import { attemptKey, maxDisplayName, messageFor, roomRoute } from './room.js'
 import { useRoom } from './useRoom.js'
 import { FarmRoomForm, TeacherLibrary } from './vocabulary.jsx'
@@ -234,7 +235,8 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
           onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
         <span>Hiện câu đọc trên màn bé</span>
       </label>}
-    {room.state === 'FINISHED' ? <Finished room={room} /> :
+    {room.state === 'FINISHED' ? <Finished room={room} report={view.report} connected={connected}
+      lessonName={view.lessonName || (game ? 'Bài từ vựng' : 'Farm Animals')} /> :
       <div className="teacher-grid">
         <section className="panel teacher-main">
           {room.state === 'LOBBY' ? <>
@@ -373,7 +375,7 @@ function Child({ view, action, connected, pending, pendingChoice }) {
   })} />
 }
 
-function Finished({ room }) {
+function Finished({ room, report, connected, lessonName }) {
   const { sound } = useGameAudio()
   const celebrated = useRef(false)
   useEffect(() => {
@@ -383,14 +385,17 @@ function Finished({ room }) {
   }, [sound])
   const garden = Boolean(vocabularyModes[room.mode])
   const fullGarden = room.stars === room.totalRounds
-  return <section className="finished child-page">
-    <Stars count={room.stars} total={room.totalRounds} compact={room.autoReview} />
-    <h1>{garden
-      ? fullGarden ? 'Vườn sao đã bừng sáng!' : 'Vườn sao đã sáng thêm rồi!'
-      : 'Cổng nông trại đã mở!'}</h1>
-    <p>{garden && fullGarden ? 'Chúc mừng cả lớp đã gom đủ sao!' : 'Cảm ơn cả lớp đã giúp bạn Thỏ!'}</p>
-    {garden ? <Garden celebrate /> : <Farm open />}
-  </section>
+  return <>
+    <section className="finished child-page">
+      <Stars count={room.stars} total={room.totalRounds} compact={room.autoReview} />
+      <h1>{garden
+        ? fullGarden ? 'Vườn sao đã bừng sáng!' : 'Vườn sao đã sáng thêm rồi!'
+        : 'Cổng nông trại đã mở!'}</h1>
+      <p>{garden && fullGarden ? 'Chúc mừng cả lớp đã gom đủ sao!' : 'Cảm ơn cả lớp đã giúp bạn Thỏ!'}</p>
+      {garden ? <Garden celebrate /> : <Farm open />}
+    </section>
+    {report && <ClassReport report={report} code={room.code} lessonName={lessonName} connected={connected} />}
+  </>
 }
 
 function Notice({ code, teacher, detail }) {

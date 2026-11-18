@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { acceptSnapshot, attemptKey, roomRoute } from '../src/room.js'
+import { acceptSnapshot, attemptKey, roomReportText, roomRoute } from '../src/room.js'
 
 const snap = (revision, state, code = 'ABCD2345') => ({ room: { code, revision, state } })
 
@@ -23,4 +23,15 @@ test('room routes normalize invite codes and reject unrelated paths', () => {
 test('in-flight choices are scoped to their attempt', () => {
   assert.equal(attemptKey(null), 'lobby')
   assert.notEqual(attemptKey({ attemptId: 'first' }), attemptKey({ attemptId: 'second' }))
+})
+test('the plain-text report includes first answers and meanings of difficult words', () => {
+  const red = { word: 'red', meaning: 'Màu đỏ' }
+  const report = {
+    totalWords: 3,
+    players: [{ name: 'An', firstCorrect: 2, mistakes: [red] }, { avatar: 'duck', firstCorrect: 3, mistakes: [] }],
+    hardWords: [{ term: red, mistakenPlayers: 1 }],
+  }
+  const text = roomReportText({ report, lessonName: 'Colors', nameFor: player => player.name || 'Bạn Vịt' })
+  assert.equal(text, 'Tổng kết · Colors\nAn · 2/3 từ đúng ngay lần đầu · Từ nhầm: red (Màu đỏ)\n' +
+    'Bạn Vịt · 3/3 từ đúng ngay lần đầu\nTừ khó của cả lớp: red (Màu đỏ)')
 })
