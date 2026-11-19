@@ -21,6 +21,7 @@ const messages = {
   LESSON_NAME: 'Tên bài dài tối đa 100 ký tự.',
   LESSON_NOTE: 'Chủ đề hoặc ghi chú dài tối đa 500 ký tự.',
   READ_PROMPT: 'Câu đọc cần nằm trên một dòng và dài tối đa 240 ký tự.',
+  SENTENCE_FRAME_BLANK: 'Câu cần đúng một chỗ trống gồm ba dấu gạch dưới (___).',
   REQUIRED_NAME: 'Cô hãy đặt tên bài.',
   REQUIRED_WORD: 'Nhập một từ hoặc cụm từ tiếng Anh.',
   REQUIRED_PICTURE: 'Chọn hoặc tải lên một hình cho thẻ này.',

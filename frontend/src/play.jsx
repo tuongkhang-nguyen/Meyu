@@ -10,6 +10,7 @@ export const vocabularyModes = {
     help: 'Cô đọc qua Meet, bé chạm vào hình tương ứng.',
     icon: 'hand',
     color: 'mint',
+    teacherPromptLabel: 'Câu cô đọc qua Meet',
   },
   PICTURE_WORD: {
     title: 'Nhìn hình, chọn từ',
@@ -28,6 +29,7 @@ export const vocabularyModes = {
     help: 'Bé xem hình và chọn từ có khớp với hình không.',
     icon: 'check',
     color: 'mint',
+    teacherPromptLabel: 'Câu cô đọc qua Meet',
     fixedChoiceCount: 2,
   },
   SAY_IT: {
@@ -35,7 +37,15 @@ export const vocabularyModes = {
     help: 'Bé nghe mẫu và nói qua Meet. Cô đánh giá từng bé.',
     icon: 'speaker',
     color: 'honey',
+    teacherPromptLabel: 'Từ mẫu',
     fixedChoiceCount: 0,
+  },
+  SENTENCE_FRAME: {
+    title: 'Điền câu',
+    help: 'Bé chọn từ tiếng Anh để điền vào chỗ trống.',
+    icon: 'edit',
+    color: 'peach',
+    teacherPromptLabel: 'Câu hoàn chỉnh',
   },
 }
 
@@ -85,6 +95,12 @@ export function ChoiceContent({ round, choice, mode, imageRoot }) {
 }
 
 export function RoundClue({ round, mode, imageRoot }) {
+  if (mode === 'SENTENCE_FRAME') {
+    const [before, after] = round.clue.split('___')
+    return <p className="round-clue word-clue" lang="en">
+      {before}<span className="sentence-blank" aria-label="chỗ trống" lang="vi">___</span>{after}
+    </p>
+  }
   if (mode === 'TRUE_FALSE' || mode === 'SAY_IT') return <div className={'round-clue picture-clue ' +
     (mode === 'TRUE_FALSE' ? 'true-false-clue' : 'speaking-clue')}>
     <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" />

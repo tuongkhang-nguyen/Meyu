@@ -709,6 +709,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 .speaking-marks .button { padding: 5px 8px; font-size: .88rem; }
 .speaking-marks .button[aria-pressed="true"] { background: var(--green); color: white; }
 .word-clue { font-size: clamp(1.3rem, 4vw, 2.15rem); }
+.sentence-blank { display: inline-block; color: #533b70; background: #ebe2ff; border-radius: 6px; padding-inline: .4em; }
 .teacher-main .round-clue { margin: 12px 0 0; font-size: 1.4rem; padding: 5px 12px; }
 .teacher-main .prompt, .player-status, .child-page h1 { overflow-wrap: anywhere; }
 .preview-option .choice-picture { font-size: 1.45rem; padding-left: 6px; }

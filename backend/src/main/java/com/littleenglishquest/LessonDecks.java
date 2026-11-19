@@ -104,15 +104,23 @@ class LessonDecks {
                     duplicate(cues, imageKey.replace("\uFE0E", "").replace("\uFE0F", ""),
                         i, "picture", "DUPLICATE_PICTURE", issues);
                 }
-            } else if (card.meaning().isEmpty()) {
-                issues.add(new Lesson.Issue(i, "meaning", "REQUIRED_MEANING"));
-            } else {
-                duplicate(cues, key(card.meaning()), i, "meaning", "DUPLICATE_MEANING", issues);
+            } else if (mode == GameDeck.Mode.MEANING_WORD) {
+                if (card.meaning().isEmpty()) {
+                    issues.add(new Lesson.Issue(i, "meaning", "REQUIRED_MEANING"));
+                } else {
+                    duplicate(cues, key(card.meaning()), i, "meaning", "DUPLICATE_MEANING", issues);
+                }
             }
             if (mode == GameDeck.Mode.LISTEN_PICTURE) {
                 String prompt = card.readPrompt().isEmpty() ? card.word() : card.readPrompt();
                 if (!prompt.isEmpty()) {
                     duplicate(prompts, key(prompt), i, "readPrompt", "DUPLICATE_PROMPT", issues);
+                }
+            }
+            if (mode == GameDeck.Mode.SENTENCE_FRAME) {
+                int blank = card.readPrompt().indexOf("___");
+                if (blank < 0 || blank != card.readPrompt().lastIndexOf("___")) {
+                    issues.add(new Lesson.Issue(i, "readPrompt", "SENTENCE_FRAME_BLANK"));
                 }
             }
         }

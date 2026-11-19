@@ -73,6 +73,41 @@ class LessonDeckTest {
     }
 
     @Test
+    void sentenceFrameKeepsTheBlankAndBuildsTheCompletedAnswerForReview() {
+        var decks = new LessonDecks(new LessonImages(storage.toString()));
+        var cards = List.of(
+            new Lesson.Card("red apple", "", null, "I see a ___."),
+            new Lesson.Card("banana", "", null, "The ___ is yellow."),
+            new Lesson.Card("pear", "", null, "I eat a ___ every day."));
+        var draft = decks.draft(new Lesson.Draft("Fruit", "", cards));
+        for (int count : List.of(2, 3)) {
+            var deck = decks.build(draft, SENTENCE_FRAME, count);
+            for (var question : List.of(deck.questions().getFirst(), deck.review(0))) {
+                assertThat(question.clue()).isEqualTo("I see a ___.");
+                assertThat(question.prompt()).isEqualTo("I see a red apple.");
+                assertThat(question.answerPrompt()).isEqualTo(question.prompt());
+                assertThat(question.options()).hasSize(count);
+                assertThat(question.labels()).containsEntry(question.answer(), "red apple");
+            }
+        }
+    }
+
+    @Test
+    void sentenceFrameRejectsMissingRepeatedAndOverlongBlanks() {
+        var decks = new LessonDecks(new LessonImages(storage.toString()));
+        var draft = decks.draft(new Lesson.Draft("Fruit", "", List.of(
+            new Lesson.Card("apple", "", null, "An apple."),
+            new Lesson.Card("banana", "", null, "A ___ and a ___."),
+            new Lesson.Card("pear", "", null, "A ____.")
+        )));
+        assertThatThrownBy(() -> decks.build(draft, SENTENCE_FRAME, 3))
+            .isInstanceOfSatisfying(Lesson.Invalid.class, error -> assertThat(error.issues).containsExactly(
+                new Lesson.Issue(0, "readPrompt", "SENTENCE_FRAME_BLANK"),
+                new Lesson.Issue(1, "readPrompt", "SENTENCE_FRAME_BLANK"),
+                new Lesson.Issue(2, "readPrompt", "SENTENCE_FRAME_BLANK")));
+    }
+
+    @Test
     void incompleteDraftIsAcceptedAndPreviewReportsTheRelevantCards() {
         var decks = new LessonDecks(new LessonImages(storage.toString()));
         var draft = decks.draft(new Lesson.Draft("Weather", "", List.of(

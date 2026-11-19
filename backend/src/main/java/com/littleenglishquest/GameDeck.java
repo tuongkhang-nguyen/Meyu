@@ -13,7 +13,7 @@ import java.util.concurrent.ThreadLocalRandom;
 record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Lesson.Card> cards,
                 List<Lesson.Card> introCards, boolean legacy) {
     enum Mode {
-        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE, SAY_IT;
+        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE, SAY_IT, SENTENCE_FRAME;
 
         boolean usesPictures() {
             return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE || this == SAY_IT;
@@ -207,8 +207,16 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
 
         Lesson.Card card = target.card();
         String answerPrompt = optionalText(card.readPrompt());
-        String prompt = mode == Mode.LISTEN_PICTURE && answerPrompt != null ? answerPrompt : card.word();
-        String clue = mode == Mode.MEANING_WORD ? card.meaning() : null;
+        String clue = switch (mode) {
+            case MEANING_WORD -> card.meaning();
+            case SENTENCE_FRAME -> card.readPrompt();
+            default -> null;
+        };
+        if (mode == Mode.SENTENCE_FRAME) {
+            answerPrompt = card.readPrompt().replace("___", card.word());
+        }
+        String prompt = (mode == Mode.LISTEN_PICTURE || mode == Mode.SENTENCE_FRAME) && answerPrompt != null
+            ? answerPrompt : card.word();
         Lesson.Picture cluePicture = mode == Mode.PICTURE_WORD ? card.picture() : null;
         if (legacy && cluePicture != null) {
             clue = cluePicture.value();

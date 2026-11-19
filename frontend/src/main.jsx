@@ -281,8 +281,7 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
               <Stars count={room.stars} total={total} compact={room.autoReview} /></div>
             {round.review && <p className="review-label"><Icon name="retry" /> Ôn lại nhé!</p>}
             <p className="reading-label"><Icon name="book" /> {
-              speaking ? 'Từ mẫu' : !game || room.mode === 'LISTEN_PICTURE' || room.mode === 'TRUE_FALSE'
-                ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
+              game?.teacherPromptLabel ?? (game ? 'Từ tiếng Anh cần tìm' : 'Câu cô đọc qua Meet')
             }</p>
             <div className="teacher-prompt">
               <h2 className="prompt" lang="en">{view.prompt}</h2>

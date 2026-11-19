@@ -367,23 +367,28 @@ function CardEditor({ card, index, total, mode, change, move, remove, transfer, 
   const meaningIssue = issue(index, 'meaning')
   const promptIssue = issue(index, 'readPrompt')
   const needsDetail = Boolean(meaningIssue || promptIssue)
+  const sentenceFrame = mode === 'SENTENCE_FRAME'
   useEffect(() => {
     if (needsDetail) detail.current.open = true
   }, [needsDetail])
   const missing = [
     !card.word.trim() && 'Thiếu từ tiếng Anh',
-    mode === 'MEANING_WORD' ? !card.meaning.trim() && 'Thiếu nghĩa tiếng Việt' : !card.picture && 'Thiếu hình',
+    mode === 'MEANING_WORD' && !card.meaning.trim() && 'Thiếu nghĩa tiếng Việt',
+    sentenceFrame && !(card.readPrompt ?? '').includes('___') && 'Thiếu câu có chỗ trống',
+    !sentenceFrame && mode !== 'MEANING_WORD' && !card.picture && 'Thiếu hình',
   ].filter(Boolean)
   const fields = [
     ['word', 'Từ hoặc cụm từ tiếng Anh', 100, 'rainy'],
     ['meaning', 'Nghĩa tiếng Việt', 160, 'Có mưa'],
-    ['readPrompt', 'Câu đọc qua Meet', 240, 'It is rainy today.'],
+    ['readPrompt', sentenceFrame ? 'Câu có chỗ trống ___' : 'Câu đọc qua Meet', 240,
+      sentenceFrame ? 'I see a ___.' : 'It is rainy today.'],
   ]
   function textField([field, label, maxLength, placeholder]) {
     const problem = issue(index, field)
     const inputId = 'card-' + card.key + '-' + field
+    const optional = field !== 'word' && !(sentenceFrame && field === 'readPrompt')
     return <div className={'card-text-field ' + field} key={field}>
-      <label htmlFor={inputId}>{label}{field !== 'word' && <span className="optional"> (tùy chọn)</span>}</label>
+      <label htmlFor={inputId}>{label}{optional && <span className="optional"> (tùy chọn)</span>}</label>
       <input id={inputId} lang={field === 'meaning' ? 'vi' : 'en'} maxLength={maxLength}
         placeholder={placeholder} value={card[field]} aria-invalid={Boolean(problem)}
         aria-describedby={problem ? inputId + '-error' : undefined}
