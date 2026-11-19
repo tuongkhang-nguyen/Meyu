@@ -699,6 +699,15 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 .picture-clue { font-size: clamp(2.6rem, 7vw, 5rem); line-height: 1.15; }
 .true-false-clue { gap: 8px; }
 .true-false-clue strong { font-size: clamp(1.25rem, 4vw, 1.8rem); }
+.speaking-clue { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.speaking-clue strong { font-size: clamp(1.5rem, 5vw, 2.6rem); }
+.picture-clue.speaking-clue :is(.choice-image, .vocabulary-animal) {
+  width: clamp(140px, 50vw, 240px); height: clamp(140px, 50vw, 240px);
+}
+.speaking-actions { display: grid; justify-items: center; gap: 10px; }
+.speaking-marks { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.speaking-marks .button { padding: 5px 8px; font-size: .88rem; }
+.speaking-marks .button[aria-pressed="true"] { background: var(--green); color: white; }
 .word-clue { font-size: clamp(1.3rem, 4vw, 2.15rem); }
 .teacher-main .round-clue { margin: 12px 0 0; font-size: 1.4rem; padding: 5px 12px; }
 .teacher-main .prompt, .player-status, .child-page h1 { overflow-wrap: anywhere; }

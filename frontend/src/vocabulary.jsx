@@ -267,7 +267,9 @@ function QuickRoom({ busy, openRoom, cardCount }) {
     <label>Phương án mỗi vòng
       <select value={fixedCount ?? choiceCount} disabled={busy || fixedCount != null}
         onChange={event => setChoiceCount(Number(event.target.value))}>
-        <option value={2}>2 phương án</option><option value={3}>3 phương án</option>
+        {fixedCount === 0 ? <option value={0}>Cô đánh giá từng bé</option> : <>
+          <option value={2}>2 phương án</option><option value={3}>3 phương án</option>
+        </>}
       </select>
     </label>
     <RoomOptionFields options={options} disabled={busy}
@@ -436,7 +438,7 @@ function GameSettings({ mode, setMode, choiceCount, setChoiceCount }) {
       <legend>Phương án mỗi vòng</legend>
       {(fixedCount == null ? [2, 3] : [fixedCount]).map(count => <label key={count}>
         <input type="radio" name="choice-count" checked={(fixedCount ?? choiceCount) === count} onChange={() => setChoiceCount(count)} />
-        {count} phương án
+        {count === 0 ? 'Cô đánh giá từng bé' : `${count} phương án`}
       </label>)}
     </fieldset>
   </section>
@@ -691,7 +693,10 @@ function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
       <strong>{title}</strong>
       {preview.mode === 'LISTEN_PICTURE' && <p>Câu cô đọc qua Meet <span lang="en">{preview.prompt}</span></p>}
     </div>
-    <RoundGame view={view} choose={choice => {
+    <RoundGame view={view} onSpoken={() => {
+      setSelection(preview.answer)
+      setStarEarned(true)
+    }} choose={choice => {
       setSelection(choice)
       if (choice === preview.answer) setStarEarned(true)
     }} />

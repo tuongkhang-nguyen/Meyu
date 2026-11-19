@@ -32,8 +32,9 @@ class RoomController {
         public String toString() { return "UnlockRequest[accessCode=redacted]"; }
     }
     record JoinRequest(String avatar, String name) {}
-    record CommandRequest(RoomService.Command command, String roundId, UUID attemptId, String avatar) {}
+    record CommandRequest(RoomService.Command command, String roundId, UUID attemptId, String avatar, Boolean ok) {}
     record ChoiceRequest(String roundId, UUID attemptId, String choice) {}
+    record SpokenRequest(String roundId, UUID attemptId) {}
     record AvatarRequest(String avatar) {}
     record NameRequest(String name) {}
     record SettingsRequest(Boolean showReadingPrompt) {}
@@ -96,7 +97,8 @@ class RoomController {
         if (body.command() == null) {
             throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
         }
-        return ok(rooms.command(code, TeacherSessions.sessionId(request), body.command(), body.roundId(), body.attemptId(), body.avatar()));
+        return ok(rooms.command(code, TeacherSessions.sessionId(request), body.command(), body.roundId(), body.attemptId(),
+            body.avatar(), body.ok()));
     }
 
     @PostMapping("/rooms/{code}/avatar")
@@ -125,6 +127,12 @@ class RoomController {
                                    @RequestBody ChoiceRequest body) {
         OriginPolicy.require(request);
         return ok(rooms.choose(code, TeacherSessions.sessionId(request), body.roundId(), body.attemptId(), body.choice()));
+    }
+
+    @PostMapping("/rooms/{code}/spoken")
+    ResponseEntity<RoomView> spoken(HttpServletRequest request, @PathVariable String code, @RequestBody SpokenRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.spoken(code, TeacherSessions.sessionId(request), body.roundId(), body.attemptId()));
     }
 
     @PostMapping("/rooms/{code}/settings")

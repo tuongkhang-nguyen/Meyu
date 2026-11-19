@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test'
+import { nameChild, nameTeacher } from './room-entry.js'
+
+test('children report speaking and the teacher finalizes their marks', async ({ page: teacher, browser, baseURL }) => {
+  await teacher.goto(baseURL + '/lessons')
+  await teacher.getByRole('button', { name: 'Mở thư viện', exact: true }).click()
+  await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
+  const saved = await teacher.request.post(baseURL + '/api/lessons', {
+    headers: { Origin: baseURL },
+    data: { name: 'Speaking practice', cards: [{ word: 'duck', meaning: 'Vịt', picture: { kind: 'EMOJI', value: '🦆' } }] },
+  })
+  expect(saved.status()).toBe(201)
+  await teacher.goto(baseURL + '/lessons/' + (await saved.json()).id)
+  await teacher.getByRole('radio', { name: 'Nói theo' }).check()
+  await teacher.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
+  await nameTeacher(teacher)
+  const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+  const api = invite.replace('/join/', '/api/rooms/')
+  const first = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true })
+  const second = await browser.newPage()
+  try {
+    await Promise.all([first.goto(invite), second.goto(invite)])
+    await nameChild(first, 'An')
+    await first.getByRole('button', { name: 'Chọn Thỏ' }).tap()
+    await nameChild(second, 'Bảo')
+    await second.getByRole('button', { name: 'Chọn Bò' }).click()
+    await expect(teacher.locator('.roster-count')).toHaveText('2/6')
+    await teacher.getByRole('button', { name: 'Bắt đầu' }).click()
+    await expect(first.locator('.round-clue')).toContainText('duck')
+    await expect(first.locator('.round-clue')).toContainText('🦆')
+    await expect(first.getByRole('button', { name: 'Nghe mẫu' })).toBeEnabled()
+    await expect(first.locator('.option-grid')).toHaveCount(0)
+    await first.getByRole('button', { name: 'Con nói xong rồi!' }).tap()
+    await second.getByRole('button', { name: 'Con nói xong rồi!' }).click()
+    await expect(teacher.locator('.roster-count')).toHaveText('Đã báo nói xong 2/2')
+    const an = teacher.getByRole('listitem').filter({ hasText: 'An' })
+    const bao = teacher.getByRole('listitem').filter({ hasText: 'Bảo' })
+    await an.getByRole('button', { name: 'Đã nói được' }).click()
+    await bao.getByRole('button', { name: 'Thử thêm' }).click()
+    await expect(an.getByRole('button', { name: 'Đã nói được' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(bao.getByRole('button', { name: 'Thử thêm' })).toHaveAttribute('aria-pressed', 'true')
+    const pending = await (await first.request.get(api)).json()
+    expect(pending.room.state).toBe('ROUND_OPEN')
+    expect(pending.round.options).toEqual([])
+    for (const field of ['correct', 'speakingMark', 'players', 'answer', 'report']) expect(pending).not.toHaveProperty(field)
+
+    await teacher.getByRole('button', { name: 'Xong vòng này' }).click()
+    await expect(first.getByRole('heading', { name: 'Mình luyện nói xong rồi!' })).toBeVisible()
+    await expect(first.locator('.choice-status')).toContainText('Đúng rồi!')
+    await expect(second.locator('.choice-status')).toContainText('Mình nghe lại nhé.')
+    await teacher.getByRole('button', { name: 'Hoàn thành bài', exact: true }).click()
+    const report = teacher.getByRole('region', { name: 'Tổng kết của lớp' })
+    await expect(report.getByRole('row', { name: /An/ })).toContainText('1/1 từ')
+    await expect(report.getByRole('row', { name: /Bảo/ })).toContainText('0/1 từ')
+    await expect(report.getByRole('row', { name: /Bảo/ })).toContainText('duck')
+    expect(await (await first.request.get(api)).json()).not.toHaveProperty('report')
+  } finally {
+    await Promise.all([first.close(), second.close()])
+  }
+})

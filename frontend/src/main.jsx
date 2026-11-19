@@ -86,8 +86,9 @@ function Invite({ code }) {
   </section>
 }
 
-function Roster({ players, round, mode, imageRoot, revealed, block, action }) {
-  const submitted = players.filter(player => player.selection).length
+function Roster({ players, round, mode, imageRoot, revealed, block, action, mark }) {
+  const speaking = mode === 'SAY_IT'
+  const submitted = players.filter(player => speaking ? player.spokenReady : player.selection).length
   const editDialog = useRef(null)
   const kickDialog = useRef(null)
   const [target, setTarget] = useState(null)
@@ -97,10 +98,12 @@ function Roster({ players, round, mode, imageRoot, revealed, block, action }) {
     <div className="panel-heading">
       <h2>Các bé trong phòng</h2>
       <span className="roster-count" role="status">{round
-        ? revealed ? `${submitted} bé đã chọn` : `Đã chọn ${submitted}/${players.length}`
+        ? speaking ? `Đã báo nói xong ${submitted}/${players.length}`
+          : revealed ? `${submitted} bé đã chọn` : `Đã chọn ${submitted}/${players.length}`
         : `${players.length}/6`}</span>
     </div>
-    {round && !revealed && <p className="roster-waiting">{players.length - submitted} bé chưa chọn</p>}
+    {round && !revealed && <p className="roster-waiting">
+      {players.length - submitted} bé {speaking ? 'chưa báo nói xong' : 'chưa chọn'}</p>}
     {players.length === 0 ? <div className="roster-empty"><Icon name="users" size={30} />
       <p>Đang chờ các bé tham gia…</p></div> :
       <ul>{players.map(player => <li key={player.avatar}>
@@ -114,7 +117,7 @@ function Roster({ players, round, mode, imageRoot, revealed, block, action }) {
           <span>{participantName(player)}</span><Icon name="edit" size={16} />
         </button>
         <span className={'player-status ' + (player.correct === true ? 'is-right' : player.correct === false ? 'is-wrong' : '')}>
-          {round ? player.selection
+          {round && speaking ? speakingStatus(player, revealed) : round ? player.selection
             ? <><span>
               {round.pictures?.[player.selection] &&
                 <span className="roster-picture"><Picture picture={round.pictures[player.selection]} imageRoot={imageRoot} /></span>}
@@ -132,6 +135,12 @@ function Roster({ players, round, mode, imageRoot, revealed, block, action }) {
           }}>
           <Icon name="leave" size={18} /><span>Mời bạn ra</span>
         </button>
+        {speaking && round && !revealed && <div className="speaking-marks">
+          <button type="button" className="button secondary" disabled={block} aria-pressed={player.speakingMark === true}
+            onClick={() => mark(player.avatar, true)}>Đã nói được</button>
+          <button type="button" className="button secondary" disabled={block} aria-pressed={player.speakingMark === false}
+            onClick={() => mark(player.avatar, false)}>Thử thêm</button>
+        </div>}
       </li>)}</ul>}
     <dialog ref={editDialog} className="close-room-dialog" aria-labelledby="edit-player-title">
       <form onSubmit={event => {
@@ -166,11 +175,18 @@ function Roster({ players, round, mode, imageRoot, revealed, block, action }) {
   </section>
 }
 
+function speakingStatus(player, revealed) {
+  if (!revealed) return player.spokenReady ? 'Đã báo nói xong' : 'Đang luyện nói'
+  if (player.speakingMark == null) return 'Chưa đánh giá'
+  return player.speakingMark ? 'Đã nói được' : 'Thử thêm'
+}
+
 function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
   const { room, round, players, intro } = view
   const closeDialog = useRef(null)
   const revealDialog = useRef(null)
   const game = vocabularyModes[room.mode]
+  const speaking = room.mode === 'SAY_IT'
   const total = room.totalRounds ?? 3
   const imageRoot = '/api/rooms/' + room.code + '/images/'
   const revealed = room.state === 'ROUND_REVEALED'
@@ -180,10 +196,11 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
   useEffect(() => {
     revealDialog.current.close()
   }, [attempt, revealed])
-  const command = (command) => action('commands', {
+  const command = (command, fields = {}) => action('commands', {
     command,
     roundId: round?.roundId,
     attemptId: round?.attemptId ?? intro?.stepId,
+    ...fields,
   })
   return <>
     <div className="page-heading">
@@ -264,28 +281,32 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
               <Stars count={room.stars} total={total} compact={room.autoReview} /></div>
             {round.review && <p className="review-label"><Icon name="retry" /> Ôn lại nhé!</p>}
             <p className="reading-label"><Icon name="book" /> {
-              !game || room.mode === 'LISTEN_PICTURE' || room.mode === 'TRUE_FALSE' ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
+              speaking ? 'Từ mẫu' : !game || room.mode === 'LISTEN_PICTURE' || room.mode === 'TRUE_FALSE'
+                ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
             }</p>
             <div className="teacher-prompt">
               <h2 className="prompt" lang="en">{view.prompt}</h2>
               <SpeakerButton text={view.prompt} label="Nghe thử câu đọc" />
             </div>
-            <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
-            <div className="preview-options">{round.options.map((choice, index) =>
+            <RoundClue round={round} mode={speaking ? undefined : room.mode} imageRoot={imageRoot} />
+            {!speaking && <div className="preview-options">{round.options.map((choice, index) =>
               <div key={choice} className={'preview-option ' + (game ? choiceColors[index] : choice)}>
                 <ChoiceContent round={round} choice={choice} mode={room.mode} imageRoot={imageRoot} />
                 {revealed && choice === view.answer && <Icon name="check" size={17} />}
-              </div>)}</div>
+              </div>)}</div>}
             <p className={'teacher-phase' + (revealed ? ' phase-revealed' : '')} role="status">
               <Icon name={revealed ? 'check' : 'wait'} />
-              {revealed ? 'Đã mở đáp án' : 'Đáp án sẽ tự mở khi cả lớp chọn xong'}
+              {speaking ? revealed ? 'Đã chốt đánh giá luyện nói' : 'Cô đánh giá từng bé rồi bấm Xong vòng này.'
+                : revealed ? 'Đã mở đáp án' : 'Đáp án sẽ tự mở khi cả lớp chọn xong'}
             </p>
             {view.roundPassed === false && <p className="review-tip">Nhiều bé chọn chưa đúng, cô muốn thử lại không?</p>}
             <div className="teacher-actions">
               <button type="button" className="button secondary" onClick={() => command('RETRY')} disabled={block}>
                 <Icon name="retry" /> Cho cả lớp thử lại
               </button>
-              {!revealed && <button type="button" className="button secondary" disabled={block}
+              {!revealed && speaking && <button type="button" className="button primary" disabled={block}
+                onClick={() => command('REVEAL')}>Xong vòng này <Icon name="check" /></button>}
+              {!revealed && !speaking && <button type="button" className="button secondary" disabled={block}
                 onClick={() => revealDialog.current.showModal()}>
                 <Icon name="eye" /> Mở đáp án ngay <small>(còn {remaining} bé chưa chọn)</small>
               </button>}
@@ -296,7 +317,8 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
             </div>
           </>}
         </section>
-        <Roster players={players} round={round} mode={room.mode} imageRoot={imageRoot} revealed={revealed} block={block} action={action} />
+        <Roster players={players} round={round} mode={room.mode} imageRoot={imageRoot} revealed={revealed} block={block}
+          action={action} mark={(avatar, ok) => command('MARK', { avatar, ok })} />
       </div>}
   </>
 }
@@ -372,7 +394,7 @@ function Child({ view, action, connected, pending, pendingChoice }) {
 
   return <RoundGame view={view} connected={connected} pendingChoice={pendingChoice} choose={choice => action('choices', {
     roundId: round.roundId, attemptId: round.attemptId, choice,
-  })} />
+  })} pendingSpoken={pending} onSpoken={() => action('spoken', { roundId: round.roundId, attemptId: round.attemptId })} />
 }
 
 function Finished({ room, report, connected, lessonName }) {
@@ -418,7 +440,7 @@ function Room({ route }) {
 
   useEffect(() => {
     const request = activeAction.current
-    if (!connected && request?.endpoint === 'choices') {
+    if (!connected && (request?.endpoint === 'choices' || request?.endpoint === 'spoken')) {
       activeAction.current = null
       request.controller.abort()
       setOperation(current => current === request ? null : current)
@@ -446,7 +468,9 @@ function Room({ route }) {
   const pendingReadingPrompt = currentAction?.pending && currentAction.endpoint === 'settings'
     ? currentAction.body.showReadingPrompt : undefined
   const choiceResolved = view?.selection || view?.room.state === 'ROUND_REVEALED'
-  const actionError = currentAction?.endpoint === 'choices' && choiceResolved ? null : currentAction?.error
+  const spokenResolved = view?.spokenReady || view?.room.state === 'ROUND_REVEALED'
+  const actionError = (currentAction?.endpoint === 'choices' && choiceResolved) ||
+    (currentAction?.endpoint === 'spoken' && spokenResolved) ? null : currentAction?.error
   const notice = error ?? (view?.role === 'ended' ? view.reason : null)
     ?? (teacherPage && view && view.role !== 'teacher' ? 'TEACHER_ONLY' : null)
     ?? (!teacherPage && view?.role === 'teacher' ? 'TEACHER_SESSION' : null)

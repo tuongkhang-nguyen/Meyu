@@ -13,10 +13,18 @@ import java.util.concurrent.ThreadLocalRandom;
 record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Lesson.Card> cards,
                 List<Lesson.Card> introCards, boolean legacy) {
     enum Mode {
-        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE;
+        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE, SAY_IT;
 
         boolean usesPictures() {
-            return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE;
+            return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE || this == SAY_IT;
+        }
+
+        int minimumCards(int choiceCount) {
+            return switch (this) {
+                case SAY_IT -> 1;
+                case TRUE_FALSE -> 2;
+                default -> choiceCount;
+            };
         }
     }
 
@@ -51,6 +59,7 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
     private record Term(String id, Lesson.Card card) {}
 
     private static final List<String> TRUE_FALSE_OPTIONS = List.of("true", "false");
+    static final String SPEAKING_SUCCESS = "spoken-ok";
 
     private static final List<Lesson.Card> FARM_CARDS = List.of(
         farmCard("duck", "Vịt", "a2", "Touch the duck!"),
@@ -65,11 +74,11 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         if (mode == null || mode == Mode.FARM) {
             return FARM;
         }
-        int choiceCount = mode == Mode.TRUE_FALSE ? 2 : 3;
-        if (mode == Mode.TRUE_FALSE && (entries == null || entries.size() < choiceCount)) {
+        int minimumCards = mode.minimumCards(3);
+        if (minimumCards < 3 && (entries == null || entries.size() < minimumCards)) {
             throw new RoomError(BAD_REQUEST, "NOT_ENOUGH_CARDS");
         }
-        if (entries == null || entries.size() < choiceCount || entries.size() > 10) {
+        if (entries == null || entries.size() < minimumCards || entries.size() > 10) {
             throw new RoomError(BAD_REQUEST, "VOCABULARY_SIZE");
         }
         var cards = new ArrayList<Lesson.Card>();
@@ -83,8 +92,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         }
         try {
             var draft = LessonDecks.normalize(new Lesson.Draft("Bộ từ vựng", "", cards));
-            LessonDecks.validate(draft, mode, choiceCount, Lesson.Picture::value);
-            return build(mode, choiceCount, draft.cards(), true);
+            LessonDecks.validate(draft, mode, 3, Lesson.Picture::value);
+            return build(mode, 3, draft.cards(), true);
         } catch (Lesson.Invalid error) {
             throw new RoomError(BAD_REQUEST, error.issues.getFirst().code());
         }
@@ -93,6 +102,10 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
     static GameDeck build(Mode mode, int choiceCount, List<Lesson.Card> cards, boolean legacy) {
         if (mode == Mode.TRUE_FALSE) {
             return new GameDeck(mode, trueFalseQuestions(cards), List.copyOf(cards), List.copyOf(cards), legacy);
+        }
+        if (mode == Mode.SAY_IT) {
+            return new GameDeck(mode, cards.stream().map(GameDeck::sayItQuestion).toList(),
+                List.copyOf(cards), List.copyOf(cards), legacy);
         }
         var terms = termsFor(cards);
         if (legacy) {
@@ -104,6 +117,9 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
 
     Question review(int cardIndex) {
         Question original = questions.get(cardIndex);
+        if (mode == Mode.SAY_IT) {
+            return original;
+        }
         if (mode == Mode.TRUE_FALSE) {
             return trueFalseQuestion(cards, cardIndex, original.answer().equals("false"));
         }
@@ -153,6 +169,12 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         String prompt = "Does this picture match “" + displayedWord + "”?";
         return new Question(prompt, Boolean.toString(matches), card.word(), TRUE_FALSE_OPTIONS, null,
             displayedWord, null, card.picture(), null, optionalText(card.meaning()),
+            optionalText(card.readPrompt()), card.picture());
+    }
+
+    private static Question sayItQuestion(Lesson.Card card) {
+        return new Question(card.word(), SPEAKING_SUCCESS, card.word(), List.of(), null,
+            card.word(), null, card.picture(), null, optionalText(card.meaning()),
             optionalText(card.readPrompt()), card.picture());
     }
 

@@ -13,7 +13,8 @@ interface RoomView {
     record Round(String roundId, UUID attemptId, int number, List<String> options,
                  Map<String, String> labels, String clue, Map<String, Lesson.Picture> pictures,
                  Lesson.Picture cluePicture, boolean review) {}
-    record Player(String avatar, String name, String selection, String selectedWord, Boolean correct) {}
+    record Player(String avatar, String name, String selection, String selectedWord, Boolean correct,
+                  Boolean spokenReady, Boolean speakingMark) {}
     record AvatarStatus(String avatar, boolean submitted) {}
     record Intro(int number, int total, UUID stepId, String word, String meaning, Lesson.Picture picture) {}
     record Word(String word, String meaning) {}
@@ -34,7 +35,7 @@ interface RoomView {
     record Child(RoomInfo room, Round round, String avatar, String name, String selection, String spokenPrompt,
                  String answer, String answerMeaning, String answerPrompt, Lesson.Picture answerPicture,
                  String answerWord, Boolean correct, List<String> avatars, Intro intro,
-                 List<AvatarStatus> readiness) implements RoomView {
+                 List<AvatarStatus> readiness, Boolean spokenReady) implements RoomView {
         public String getRole() { return "child"; }
     }
 

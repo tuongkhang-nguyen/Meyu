@@ -75,15 +75,15 @@ class LessonDecks {
 
     static void validate(Lesson.Draft draft, GameDeck.Mode mode, int choiceCount,
                          Function<Lesson.Picture, String> fingerprint) {
-        if (mode == null || mode == GameDeck.Mode.FARM || (choiceCount != 2 && choiceCount != 3)) {
+        if (mode == null || mode == GameDeck.Mode.FARM ||
+            (mode != GameDeck.Mode.SAY_IT && choiceCount != 2 && choiceCount != 3)) {
             throw new RoomError(BAD_REQUEST, "INVALID_GAME_SETTINGS");
         }
         List<Lesson.Issue> issues = new ArrayList<>();
         if (draft.name().isEmpty()) {
             issues.add(new Lesson.Issue(null, "name", "REQUIRED_NAME"));
         }
-        int minimumCards = mode == GameDeck.Mode.TRUE_FALSE ? 2 : choiceCount;
-        if (draft.cards().size() < minimumCards) {
+        if (draft.cards().size() < mode.minimumCards(choiceCount)) {
             issues.add(new Lesson.Issue(null, "cards", "NOT_ENOUGH_CARDS"));
         }
         Map<String, Integer> words = new HashMap<>();

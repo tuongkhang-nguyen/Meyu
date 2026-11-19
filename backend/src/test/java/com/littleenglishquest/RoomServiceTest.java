@@ -76,6 +76,57 @@ class RoomServiceTest {
     }
 
     @Test
+    void speakingRoundFinalizesOnlyTeacherMarksWhenRevealed() {
+        var card = new Lesson.Card("duck", "Vịt", new Lesson.Picture(Lesson.PictureKind.EMOJI, "🦆"), "");
+        var deck = GameDeck.build(GameDeck.Mode.SAY_IT, 0, List.of(card), false);
+        String code = ((RoomView.Teacher) rooms.create("teacher", deck)).room().code();
+        rooms.join(code, "first", "rabbit");
+        rooms.join(code, "second", "cow");
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", MARK, null, null, "rabbit", true));
+
+        var initial = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        var round = initial.round();
+        assertThat(round.options()).isEmpty();
+        assertThat(round.clue()).isEqualTo("duck");
+        assertError("INVALID_STATE", () -> rooms.choose(code, "first", round.roundId(), round.attemptId(), "spoken-ok"));
+        assertError("CHILD_ONLY", () -> rooms.spoken(code, "teacher", round.roundId(), round.attemptId()));
+        assertError("TEACHER_ONLY", () -> rooms.command(code, "first", MARK, round.roundId(), round.attemptId(), "rabbit", true));
+        assertError("INVALID_REQUEST", () -> rooms.command(code, "teacher", MARK, round.roundId(), round.attemptId(), "rabbit", null));
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", NEXT, round.roundId(), round.attemptId()));
+        var ready = (RoomView.Child) rooms.spoken(code, "first", round.roundId(), round.attemptId());
+        assertThat(ready.spokenReady()).isTrue();
+        assertThat(rooms.spoken(code, "first", round.roundId(), round.attemptId())).isEqualTo(ready);
+        rooms.command(code, "teacher", MARK, round.roundId(), round.attemptId(), "rabbit", false);
+
+        var retry = (RoomView.Teacher) rooms.command(code, "teacher", RETRY, round.roundId(), round.attemptId());
+        assertThat(retry.players().getFirst().spokenReady()).isFalse();
+        assertThat(retry.players().getFirst().speakingMark()).isNull();
+        assertError("STALE_ATTEMPT", () -> rooms.spoken(code, "first", round.roundId(), round.attemptId()));
+        assertError("STALE_ATTEMPT", () -> rooms.command(code, "teacher", MARK, round.roundId(), round.attemptId(), "rabbit", true));
+        var attemptId = retry.round().attemptId();
+        rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "rabbit", false);
+        rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "rabbit", true);
+        var marked = (RoomView.Teacher) rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "cow", false);
+        assertThat(marked.room().state()).isEqualTo(ROUND_OPEN);
+        assertThat(marked.players()).extracting(RoomView.Player::speakingMark).containsExactly(true, false);
+        var privateView = (RoomView.Child) rooms.snapshot(code, "first");
+        assertThat(privateView.correct()).isNull();
+        assertThat(privateView.selection()).isNull();
+        assertThat(privateView.answer()).isNull();
+
+        var revealed = (RoomView.Teacher) rooms.command(code, "teacher", REVEAL, round.roundId(), attemptId);
+        assertThat(revealed.room().state()).isEqualTo(ROUND_REVEALED);
+        assertThat(revealed.room().stars()).isEqualTo(1);
+        assertThat(((RoomView.Child) rooms.snapshot(code, "first")).correct()).isTrue();
+        assertThat(((RoomView.Child) rooms.snapshot(code, "second")).correct()).isFalse();
+        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "cow", true));
+        var report = next(code, revealed).report();
+        assertThat(report.players()).extracting(RoomView.PlayerResult::firstCorrect).containsExactly(1, 0);
+        assertThat(report.players().getFirst().mistakes()).isEmpty();
+        assertThat(report.players().getLast().mistakes()).containsExactly(new RoomView.Word("duck", "Vịt"));
+    }
+
+    @Test
     void reviewRoundsAreInsertedAfterTwoRoundsOrAtTheEndAndNeverRepeated() {
         var deck = GameDeck.build(GameDeck.Mode.MEANING_WORD, 2, List.of(
             new Lesson.Card("sunny", "Có nắng", null, ""),
