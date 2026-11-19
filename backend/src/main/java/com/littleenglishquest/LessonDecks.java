@@ -82,7 +82,8 @@ class LessonDecks {
         if (draft.name().isEmpty()) {
             issues.add(new Lesson.Issue(null, "name", "REQUIRED_NAME"));
         }
-        if (draft.cards().size() < choiceCount) {
+        int minimumCards = mode == GameDeck.Mode.TRUE_FALSE ? 2 : choiceCount;
+        if (draft.cards().size() < minimumCards) {
             issues.add(new Lesson.Issue(null, "cards", "NOT_ENOUGH_CARDS"));
         }
         Map<String, Integer> words = new HashMap<>();

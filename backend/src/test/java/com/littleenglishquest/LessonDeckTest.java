@@ -33,6 +33,46 @@ class LessonDeckTest {
     }
 
     @Test
+    void trueFalseBalancesMatchesAndReusesEachPictureOnReview() {
+        var decks = new LessonDecks(new LessonImages(storage.toString()));
+        var cards = List.of(card("red apple", "", "🍎", ""), card("banana", "", "🍌", ""));
+        var deck = decks.build(decks.draft(new Lesson.Draft("Fruit", "", cards)), TRUE_FALSE, 3);
+        assertThat(deck.questions()).extracting(GameDeck.Question::answer).containsExactlyInAnyOrder("true", "false");
+        for (int index = 0; index < cards.size(); index++) {
+            var question = deck.questions().get(index);
+            var target = cards.get(index);
+            assertThat(question.cluePicture()).isEqualTo(target.picture());
+            assertThat(question.options()).containsExactly("true", "false");
+            assertThat(question.answerWord()).isEqualTo(target.word());
+            assertThat(question.clue()).isEqualTo(question.answer().equals("true") ? target.word() : cards.get(1 - index).word());
+            assertThat(question.prompt()).contains(question.clue()).endsWith("?");
+            var review = deck.review(index);
+            assertThat(review.answer()).isNotEqualTo(question.answer());
+            assertThat(review.cluePicture()).isEqualTo(target.picture());
+        }
+        var three = List.of(cards.getFirst(), cards.getLast(), card("pear", "", "🍐", ""));
+        assertThat(decks.build(decks.draft(new Lesson.Draft("Fruit", "", three)), TRUE_FALSE, 2).questions())
+            .extracting(GameDeck.Question::answer).containsExactlyInAnyOrder("true", "true", "false");
+    }
+
+    @Test
+    void trueFalseRequiresTwoCardsWithDistinctPictures() {
+        var decks = new LessonDecks(new LessonImages(storage.toString()));
+        var apple = card("red apple", "", "🍎", "");
+        var small = decks.draft(new Lesson.Draft("Fruit", "", List.of(apple)));
+        assertThatThrownBy(() -> decks.build(small, TRUE_FALSE, 2))
+            .isInstanceOfSatisfying(Lesson.Invalid.class, error -> assertThat(error.issues).containsExactly(
+                new Lesson.Issue(null, "cards", "NOT_ENOUGH_CARDS")));
+        var draft = decks.draft(new Lesson.Draft("Fruit", "", List.of(apple,
+            new Lesson.Card("banana", "", null, ""), card("pear", "", "🍎", ""))));
+        assertThatThrownBy(() -> decks.build(draft, TRUE_FALSE, 2))
+            .isInstanceOfSatisfying(Lesson.Invalid.class, error -> assertThat(error.issues).containsExactlyInAnyOrder(
+                new Lesson.Issue(1, "picture", "REQUIRED_PICTURE"),
+                new Lesson.Issue(0, "picture", "DUPLICATE_PICTURE"),
+                new Lesson.Issue(2, "picture", "DUPLICATE_PICTURE")));
+    }
+
+    @Test
     void incompleteDraftIsAcceptedAndPreviewReportsTheRelevantCards() {
         var decks = new LessonDecks(new LessonImages(storage.toString()));
         var draft = decks.draft(new Lesson.Draft("Weather", "", List.of(

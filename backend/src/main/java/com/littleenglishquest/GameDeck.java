@@ -8,14 +8,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Lesson.Card> cards,
                 List<Lesson.Card> introCards, boolean legacy) {
     enum Mode {
-        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD;
+        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE;
 
         boolean usesPictures() {
-            return this == LISTEN_PICTURE || this == PICTURE_WORD;
+            return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE;
         }
     }
 
@@ -49,6 +50,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
 
     private record Term(String id, Lesson.Card card) {}
 
+    private static final List<String> TRUE_FALSE_OPTIONS = List.of("true", "false");
+
     private static final List<Lesson.Card> FARM_CARDS = List.of(
         farmCard("duck", "Vịt", "a2", "Touch the duck!"),
         farmCard("cow", "Bò", "a3", "Touch the cow!"),
@@ -62,7 +65,11 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         if (mode == null || mode == Mode.FARM) {
             return FARM;
         }
-        if (entries == null || entries.size() < 3 || entries.size() > 10) {
+        int choiceCount = mode == Mode.TRUE_FALSE ? 2 : 3;
+        if (mode == Mode.TRUE_FALSE && (entries == null || entries.size() < choiceCount)) {
+            throw new RoomError(BAD_REQUEST, "NOT_ENOUGH_CARDS");
+        }
+        if (entries == null || entries.size() < choiceCount || entries.size() > 10) {
             throw new RoomError(BAD_REQUEST, "VOCABULARY_SIZE");
         }
         var cards = new ArrayList<Lesson.Card>();
@@ -76,14 +83,17 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         }
         try {
             var draft = LessonDecks.normalize(new Lesson.Draft("Bộ từ vựng", "", cards));
-            LessonDecks.validate(draft, mode, 3, Lesson.Picture::value);
-            return build(mode, 3, draft.cards(), true);
+            LessonDecks.validate(draft, mode, choiceCount, Lesson.Picture::value);
+            return build(mode, choiceCount, draft.cards(), true);
         } catch (Lesson.Invalid error) {
             throw new RoomError(BAD_REQUEST, error.issues.getFirst().code());
         }
     }
 
     static GameDeck build(Mode mode, int choiceCount, List<Lesson.Card> cards, boolean legacy) {
+        if (mode == Mode.TRUE_FALSE) {
+            return new GameDeck(mode, trueFalseQuestions(cards), List.copyOf(cards), List.copyOf(cards), legacy);
+        }
         var terms = termsFor(cards);
         if (legacy) {
             Collections.shuffle(terms);
@@ -94,6 +104,9 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
 
     Question review(int cardIndex) {
         Question original = questions.get(cardIndex);
+        if (mode == Mode.TRUE_FALSE) {
+            return trueFalseQuestion(cards, cardIndex, original.answer().equals("false"));
+        }
         if (mode == Mode.FARM) {
             var options = new ArrayList<>(original.options());
             Collections.shuffle(options);
@@ -115,6 +128,32 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
 
     private static Question farmQuestion(String prompt, String answer, List<String> options) {
         return new Question(prompt, answer, answer, options, null, null, null, null, null, null, prompt, null);
+    }
+
+    private static List<Question> trueFalseQuestions(List<Lesson.Card> cards) {
+        int matches = Math.ceilDiv(cards.size(), 2);
+        var flags = new ArrayList<>(Collections.nCopies(matches, true));
+        flags.addAll(Collections.nCopies(cards.size() - matches, false));
+        Collections.shuffle(flags);
+
+        var questions = new ArrayList<Question>();
+        for (int index = 0; index < cards.size(); index++) {
+            questions.add(trueFalseQuestion(cards, index, flags.get(index)));
+        }
+        return List.copyOf(questions);
+    }
+
+    private static Question trueFalseQuestion(List<Lesson.Card> cards, int cardIndex, boolean matches) {
+        Lesson.Card card = cards.get(cardIndex);
+        String displayedWord = card.word();
+        if (!matches) {
+            int otherIndex = ThreadLocalRandom.current().nextInt(cards.size() - 1);
+            displayedWord = cards.get(otherIndex >= cardIndex ? otherIndex + 1 : otherIndex).word();
+        }
+        String prompt = "Does this picture match “" + displayedWord + "”?";
+        return new Question(prompt, Boolean.toString(matches), card.word(), TRUE_FALSE_OPTIONS, null,
+            displayedWord, null, card.picture(), null, optionalText(card.meaning()),
+            optionalText(card.readPrompt()), card.picture());
     }
 
     private static Question question(Mode mode, int choiceCount, List<Term> terms, Term target, boolean legacy,

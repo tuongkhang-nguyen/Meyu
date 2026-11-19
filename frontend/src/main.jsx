@@ -86,7 +86,7 @@ function Invite({ code }) {
   </section>
 }
 
-function Roster({ players, round, imageRoot, revealed, block, action }) {
+function Roster({ players, round, mode, imageRoot, revealed, block, action }) {
   const submitted = players.filter(player => player.selection).length
   const editDialog = useRef(null)
   const kickDialog = useRef(null)
@@ -120,7 +120,7 @@ function Roster({ players, round, imageRoot, revealed, block, action }) {
                 <span className="roster-picture"><Picture picture={round.pictures[player.selection]} imageRoot={imageRoot} /></span>}
               {choiceLabel(round, player.selection)}{revealed && (player.correct ? ' · Đúng' : ' · Chưa đúng')}
             </span>
-              {player.selectedWord && player.selectedWord !== choiceLabel(round, player.selection) &&
+              {mode !== 'TRUE_FALSE' && player.selectedWord && player.selectedWord !== choiceLabel(round, player.selection) &&
                 <span className="player-word" lang="en">{player.selectedWord}</span>}
             </>
             : revealed ? 'Đã bỏ qua' : 'Đang chờ' : 'Đã tham gia'}
@@ -264,7 +264,7 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
               <Stars count={room.stars} total={total} compact={room.autoReview} /></div>
             {round.review && <p className="review-label"><Icon name="retry" /> Ôn lại nhé!</p>}
             <p className="reading-label"><Icon name="book" /> {
-              !game || room.mode === 'LISTEN_PICTURE' ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
+              !game || room.mode === 'LISTEN_PICTURE' || room.mode === 'TRUE_FALSE' ? 'Câu cô đọc qua Meet' : 'Từ tiếng Anh cần tìm'
             }</p>
             <div className="teacher-prompt">
               <h2 className="prompt" lang="en">{view.prompt}</h2>
@@ -296,7 +296,7 @@ function Teacher({ view, connected, action, pending, pendingReadingPrompt }) {
             </div>
           </>}
         </section>
-        <Roster players={players} round={round} imageRoot={imageRoot} revealed={revealed} block={block} action={action} />
+        <Roster players={players} round={round} mode={room.mode} imageRoot={imageRoot} revealed={revealed} block={block} action={action} />
       </div>}
   </>
 }

@@ -23,6 +23,13 @@ export const vocabularyModes = {
     icon: 'book',
     color: 'peach',
   },
+  TRUE_FALSE: {
+    title: 'Đúng/Sai nhanh',
+    help: 'Bé xem hình và chọn từ có khớp với hình không.',
+    icon: 'check',
+    color: 'mint',
+    fixedChoiceCount: 2,
+  },
 }
 
 export function Picture({ picture, imageRoot, label = '' }) {
@@ -54,6 +61,8 @@ export function IntroCard({ card, imageRoot, teacher = false }) {
 }
 
 export function choiceLabel(round, choice) {
+  if (choice === 'true') return 'Đúng'
+  if (choice === 'false') return 'Sai'
   if (round.pictures?.[choice]) return 'Hình ' + (round.options.indexOf(choice) + 1)
   return round.labels?.[choice] ?? animalNames[choice]
 }
@@ -62,12 +71,17 @@ export function ChoiceContent({ round, choice, mode, imageRoot }) {
   const picture = round.pictures?.[choice]
   if (picture) return <Picture picture={picture} imageRoot={imageRoot} />
   const label = choiceLabel(round, choice)
+  if (mode === 'TRUE_FALSE') return <span className="choice-word"><Icon name={choice === 'true' ? 'check' : 'close'} /> {label}</span>
   if (!round.labels) return <><Animal animal={choice} /><span>{label}</span></>
   if (mode === 'LISTEN_PICTURE') return <span className="choice-picture">{label}</span>
   return <span className="choice-word" lang="en">{label}</span>
 }
 
 export function RoundClue({ round, mode, imageRoot }) {
+  if (mode === 'TRUE_FALSE') return <div className="round-clue picture-clue true-false-clue">
+    <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" />
+    <strong lang="en">{round.clue}</strong>
+  </div>
   if (round.cluePicture) {
     return <div className="round-clue picture-clue">
       <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" />
@@ -115,7 +129,8 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
   const game = vocabularyModes[room.mode]
   const total = room.totalRounds ?? 3
   const imageRoot = room.code ? '/api/rooms/' + room.code + '/images/' : '/api/lessons/images/'
-  const answerLabel = revealed && (game && answerWord || choiceLabel(round, answer))
+  const binary = room.mode === 'TRUE_FALSE'
+  const answerLabel = revealed && (game && !binary && answerWord || choiceLabel(round, answer))
   const status = revealed
     ? correct === true ? 'right' : correct === false ? 'wrong' : 'revealed'
     : selection ? 'chosen' : pendingChoice ? 'sending' : null
@@ -143,7 +158,7 @@ export function RoundGame({ view, choose, connected = true, pendingChoice }) {
     <div className="round-progress"><span>Vòng {round.number}/{total}</span>
       <Stars count={room.stars} total={total} compact={room.autoReview} animate /></div>
     {round.review && <p className="review-label"><Icon name="retry" /> Ôn lại nhé!</p>}
-    <h1>{revealed ? <>Đáp án là <span lang={game ? 'en' : undefined}>{answerLabel}</span>!</> : game?.title ?? 'Nghe và chạm hình'}</h1>
+    <h1>{revealed ? <>Đáp án là <span lang={game && !binary ? 'en' : undefined}>{answerLabel}</span>!</> : game?.title ?? 'Nghe và chạm hình'}</h1>
     {!revealed && <div className="round-listening">
       <SpeakerButton text={roundAudioText(view)} label={spokenPrompt ? 'Nghe câu đọc' : 'Nghe các từ để chọn'} />
       {showPrompt && <p className="child-prompt"><span>Câu cô đọc</span> <strong lang="en">{spokenPrompt}</strong></p>}

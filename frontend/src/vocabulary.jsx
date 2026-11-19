@@ -248,6 +248,7 @@ function LibraryList() {
 function QuickRoom({ busy, openRoom, cardCount }) {
   const [mode, setMode] = useState(lessonDefaults.mode)
   const [choiceCount, setChoiceCount] = useState(lessonDefaults.choiceCount)
+  const fixedCount = vocabularyModes[mode].fixedChoiceCount
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
   const [options, setOptions] = useState(() => lessonRoomDefaults(cardCount))
   return <form className="quick-room" onSubmit={event => {
@@ -255,7 +256,7 @@ function QuickRoom({ busy, openRoom, cardCount }) {
     const name = teacherName.trim()
     if (!name || busy) return
     sessionStorage.setItem(teacherNameKey, name)
-    openRoom({ mode, choiceCount, teacherName: name, ...options })
+    openRoom({ mode, choiceCount: fixedCount ?? choiceCount, teacherName: name, ...options })
   }}>
     <TeacherNameField value={teacherName} setValue={setTeacherName} disabled={busy} />
     <label>Kiểu chơi
@@ -264,7 +265,8 @@ function QuickRoom({ busy, openRoom, cardCount }) {
       </select>
     </label>
     <label>Phương án mỗi vòng
-      <select value={choiceCount} disabled={busy} onChange={event => setChoiceCount(Number(event.target.value))}>
+      <select value={fixedCount ?? choiceCount} disabled={busy || fixedCount != null}
+        onChange={event => setChoiceCount(Number(event.target.value))}>
         <option value={2}>2 phương án</option><option value={3}>3 phương án</option>
       </select>
     </label>
@@ -415,6 +417,7 @@ function CardEditor({ card, index, total, mode, change, move, remove, transfer, 
 }
 
 function GameSettings({ mode, setMode, choiceCount, setChoiceCount }) {
+  const fixedCount = vocabularyModes[mode].fixedChoiceCount
   return <section className="panel vocabulary-panel">
     <fieldset>
       <legend>Kiểu chơi</legend>
@@ -429,10 +432,10 @@ function GameSettings({ mode, setMode, choiceCount, setChoiceCount }) {
         )}
       </div>
     </fieldset>
-    <fieldset className="choice-settings">
+    <fieldset className="choice-settings" disabled={fixedCount != null}>
       <legend>Phương án mỗi vòng</legend>
-      {[2, 3].map(count => <label key={count}>
-        <input type="radio" name="choice-count" checked={choiceCount === count} onChange={() => setChoiceCount(count)} />
+      {(fixedCount == null ? [2, 3] : [fixedCount]).map(count => <label key={count}>
+        <input type="radio" name="choice-count" checked={(fixedCount ?? choiceCount) === count} onChange={() => setChoiceCount(count)} />
         {count} phương án
       </label>)}
     </fieldset>
@@ -543,7 +546,8 @@ function LessonEditor({ lesson }) {
   async function submit(operation, teacherName) {
     setOperation(operation)
     edited()
-    const play = { draft, mode, choiceCount }
+    const settings = { mode, choiceCount: vocabularyModes[mode].fixedChoiceCount ?? choiceCount }
+    const play = { draft, ...settings }
     try {
       if (operation === 'save') {
         await fetchJson(url, draft)
@@ -552,7 +556,7 @@ function LessonEditor({ lesson }) {
         setPreview(await fetchJson(endpoint + '/preview', play))
         window.scrollTo(0, 0)
       } else {
-        const view = await fetchJson(url + '/rooms', { ...(dirty ? play : { mode, choiceCount }), teacherName, ...roomOptions })
+        const view = await fetchJson(url + '/rooms', { ...(dirty ? play : settings), teacherName, ...roomOptions })
         location.assign('/teacher/' + view.room.code)
       }
     } catch (failure) {
