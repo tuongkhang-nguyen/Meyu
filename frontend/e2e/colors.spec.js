@@ -58,9 +58,9 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(teacher.getByText('Đã thêm 3 thẻ.')).toBeVisible()
     await expect(teacher.getByText('Từ trùng đã bỏ qua gồm RED.')).toBeVisible()
     await expect(teacher.getByText('Thiếu hình', { exact: true })).toHaveCount(3)
-    await expect(teacher.getByText('Chưa lưu', { exact: true })).toBeVisible()
+    await expect(teacher.getByRole('status').filter({ hasText: 'Chưa lưu' })).toBeVisible()
     await teacher.getByRole('button', { name: 'Lưu bài', exact: true }).click()
-    await expect(teacher.getByText('Đã lưu', { exact: true })).toBeVisible()
+    await expect(teacher.getByRole('status').filter({ hasText: 'Đã lưu' })).toBeVisible()
     await teacher.getByRole('link', { name: 'Về thư viện', exact: true }).click()
 
     const colors = teacher.getByRole('listitem').filter({ has: teacher.getByRole('link', { name: 'Mở bài Colors', exact: true }) })

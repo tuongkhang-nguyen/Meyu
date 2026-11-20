@@ -742,8 +742,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 }
 .game-choice[data-ready='false'] .step-icon { background: var(--line); }
 .game-help { color: var(--ink-muted); font-size: .94rem; line-height: 1.4; }
-.game-requirement { display: grid; gap: 4px; color: var(--ink); font-size: .84rem; font-weight: 750; }
-.game-missing { display: flex; align-items: start; gap: 5px; color: var(--warning); }
+.game-missing { display: flex; align-items: start; gap: 5px; color: var(--warning); font-size: .875rem; font-weight: 750; }
 .game-missing svg { flex: none; }
 .library-unlock, .lesson-loading { display: grid; justify-items: start; gap: 16px; }
 .library-unlock { padding: 24px; margin-top: 14px; }
@@ -840,7 +839,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   top: 6px;
   z-index: 2;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   gap: 9px;
@@ -852,13 +851,14 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 }
 .editor-toolbar .error { grid-column: 1 / -1; }
 .editor-checklist { position: relative; justify-self: start; }
-.editor-checklist summary {
-  display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 7px;
-  border: 1px solid var(--control-border); border-radius: 9px; list-style: none; cursor: pointer;
+.editor-status-chip {
+  display: flex; width: fit-content; align-items: center; gap: 6px; min-height: 44px; padding: 4px 7px;
+  border: 1px solid var(--control-border); border-radius: 9px;
   background: var(--surface-raised); color: var(--brand-strong); font-size: .88rem; font-weight: 800;
 }
+.editor-checklist summary { list-style: none; cursor: pointer; }
+.editor-status-chip svg { flex: none; }
 .editor-checklist summary::-webkit-details-marker { display: none; }
-.editor-checklist summary span { padding-inline: 5px; border-radius: 5px; background: var(--brand-soft); }
 .editor-checklist summary::after { content: '▾'; }
 .editor-checklist[open] summary::after { content: '▴'; }
 .editor-checklist-content {
@@ -868,10 +868,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   background: var(--surface-raised); box-shadow: 0 3px 12px color-mix(in srgb, var(--ink) 16%, transparent);
 }
 .editor-checklist-content ul { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
-.editor-checklist-content li span { display: flex; align-items: center; gap: 6px; padding: 5px 8px; color: var(--success); }
 .editor-checklist-content .button { justify-content: start; width: 100%; min-height: 44px; text-align: start; font-size: .9rem; }
-.saved-status { display: flex; align-items: center; gap: 7px; color: var(--brand); font-weight: 800; }
-.saved-status.unsaved { color: var(--warning); }
 .quick-vocabulary { padding-inline: 10px; border: 1px solid color-mix(in srgb, var(--info) 10%, var(--surface-raised)); border-radius: 12px; background: var(--line); }
 .quick-vocabulary form { display: grid; justify-items: start; gap: 8px; padding: 0 7px 12px; }
 .quick-vocabulary textarea { width: 100%; }
@@ -960,9 +957,8 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 }
 
 @media (max-width: 920px) {
-  .editor-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .editor-toolbar { grid-template-columns: minmax(0, 1fr); }
   .editor-toolbar .create-actions { grid-column: 1 / -1; justify-content: end; }
-  .editor-checklist-content { inset-inline: auto 0; }
 }
 
 @media (max-width: 460px) {

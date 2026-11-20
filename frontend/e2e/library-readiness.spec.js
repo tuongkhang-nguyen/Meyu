@@ -29,7 +29,7 @@ test('the editor explains missing content and the library remembers the display 
   await meaning.fill('Quả lê')
   await page.getByRole('radio', { name: 'Đọc nghĩa, chọn từ' }).check()
   await page.getByRole('button', { name: 'Lưu bài', exact: true }).click()
-  await expect(page.locator('.saved-status')).toHaveText('Đã lưu')
+  await expect(page.locator('.saved-status')).toHaveText('Đã lưu · Sẵn sàng tạo phòng')
   await page.getByRole('link', { name: 'Về thư viện' }).click()
   const item = page.locator('.lesson-list-item').filter({ has: page.getByRole('link', { name: 'Mở bài ' + name }) })
   await expect(item.locator('.lesson-mode-label')).toContainText('Đọc nghĩa, chọn từ')

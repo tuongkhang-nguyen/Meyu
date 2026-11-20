@@ -489,19 +489,19 @@ function GameSettings({ mode, setMode, choiceCount, setChoiceCount, checks }) {
           <h2 id={'game-group-' + group.id}>{group.label}</h2>
           <div className="game-grid">{group.modes.map(code => {
             const game = vocabularyModes[code]
-            const { requirement, missing } = gameReadiness(code, choiceCount, checks)
-            const description = 'game-requirement-' + code
+            const { missing } = gameReadiness(code, choiceCount, checks)
+            const requirements = code === 'RELAY' ? [...missing, messageFor('RELAY_NEEDS_PLAYERS')] : missing
+            const description = 'game-help-' + code
+            const issues = requirements.length ? 'game-requirement-' + code : null
             return <label key={code} className="game-choice" data-ready={!missing.length}>
               <input type="radio" name="game" checked={mode === code} onChange={() => setMode(code)}
-                aria-label={game.title} aria-describedby={description} />
+                aria-label={game.title} aria-describedby={issues ? description + ' ' + issues : description} />
               <span className="step-icon"><Icon name={game.icon} size={23} /></span>
               <strong>{game.title}</strong>
-              <span className="game-help">{game.help}</span>
-              <span id={description} className="game-requirement">
-                <span>{requirement}</span>
-                {code === 'RELAY' && <span>{messageFor('RELAY_NEEDS_PLAYERS')}</span>}
-                {missing.length > 0 && <span className="game-missing"><Icon name="wait" size={16} /> {missing.join(' · ')}</span>}
-              </span>
+              <span id={description} className="game-help">{game.help}</span>
+              {issues && <span id={issues} className="game-missing">
+                <Icon name="wait" size={16} /> {requirements.join(' · ')}
+              </span>}
             </label>
           })}</div>
         </section>)}
@@ -517,7 +517,7 @@ function GameSettings({ mode, setMode, choiceCount, setChoiceCount, checks }) {
   </section>
 }
 
-function ReadinessChecklist({ checks, minimum, lessonName, ready, sentenceFrame }) {
+function ReadinessChecklist({ checks, minimum, lessonName, ready, sentenceFrame, dirty, saving }) {
   const checklist = useRef(null)
 
   function jumpTo(id) {
@@ -535,18 +535,25 @@ function ReadinessChecklist({ checks, minimum, lessonName, ready, sentenceFrame 
     ['meaning', checks.meanings, 'Thiếu nghĩa'],
   ]
   if (sentenceFrame) fields.push(['readPrompt', checks.blanks, 'Câu chưa có đúng một chỗ trống'])
+  const missingFields = fields.filter(([, cards]) => cards.length > 0)
+  const label = <span className="saved-status" role="status">
+    {saving ? 'Đang lưu…' : dirty ? 'Chưa lưu' : 'Đã lưu'} · {ready ? 'Sẵn sàng tạo phòng' : 'Chưa sẵn sàng'}
+  </span>
+  const icon = <Icon name={ready && !dirty ? 'check' : 'wait'} size={18} />
+  if (ready && !missingFields.length) return <p className="editor-status-chip">{icon}{label}</p>
+
   return <details className="editor-checklist" ref={checklist}>
-    <summary><Icon name={ready ? 'check' : 'wait'} size={18} /> Sẵn sàng tạo phòng <span>{checks.count} thẻ</span></summary>
+    <summary className="editor-status-chip">{icon}{label}</summary>
     <div className="editor-checklist-content">
       {!lessonName.trim() && <button type="button" className="button quiet" onClick={() => jumpTo('lesson-name')}>Đặt tên bài</button>}
       {checks.count < minimum && <button type="button" className="button quiet" onClick={() => jumpTo('add-lesson-card')}>
         Thêm {minimum - checks.count} thẻ
       </button>}
-      <ul>{fields.map(([field, cards, label]) => <li key={field}>
-        {cards.length ? <button type="button" className="button quiet" onClick={() => jumpTo('card-' + cards[0].key + '-' + field)}>
+      {missingFields.length > 0 && <ul>{missingFields.map(([field, cards, label]) => <li key={field}>
+        <button type="button" className="button quiet" onClick={() => jumpTo('card-' + cards[0].key + '-' + field)}>
           <Icon name="wait" size={17} /> {label} · {cards.length} thẻ
-        </button> : <span><Icon name="check" size={17} /> {label} · 0 thẻ</span>}
-      </li>)}</ul>
+        </button>
+      </li>)}</ul>}
     </div>
   </details>
 }
@@ -710,13 +717,10 @@ function LessonEditor({ lesson }) {
     </div>
     <div className="vocabulary-form">
       <div className="editor-toolbar">
-        <p className={'saved-status' + (dirty ? ' unsaved' : '')} role="status">
-          <Icon name={dirty ? 'wait' : 'check'} /> {saving ? 'Đang lưu…' : dirty ? 'Chưa lưu' : 'Đã lưu'}
-        </p>
         <ReadinessChecklist checks={checks} minimum={minimum} lessonName={name}
-          ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME'} />
+          ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME'} dirty={dirty} saving={saving} />
         <div className="create-actions">
-          <button type="button" className="button secondary" disabled={blocked} onClick={() => submit('save')}>Lưu bài</button>
+          <button type="button" className="button quiet" disabled={blocked} onClick={() => submit('save')}>Lưu bài</button>
           <button type="button" className="button secondary" disabled={blocked} onClick={() => submit('preview')}>
             <Icon name="eye" /> Xem trước
           </button>

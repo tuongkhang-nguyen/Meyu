@@ -8,33 +8,33 @@ import { useRoundTiming } from './useRoundTiming.js'
 export const vocabularyModes = {
   LISTEN_PICTURE: {
     title: 'Nghe và chạm hình',
-    help: 'Cô đọc qua Meet, bé chạm vào hình tương ứng.',
+    help: 'Nghe cô rồi chạm hình.',
     icon: 'hand',
     color: 'mint',
     teacherPromptLabel: 'Câu cô đọc qua Meet',
   },
   RELAY: {
     title: 'Tiếp sức thắp đèn',
-    help: 'Cần ít nhất 4 thẻ có hình. Hai thẻ đầu làm mốc. Mỗi lượt một bé tìm hình, một bé đặt hình cạnh mốc.',
+    help: 'Tìm hình, trao lượt, thắp đèn.',
     icon: 'users',
     color: 'honey',
     fixedChoiceCount: 2,
   },
   PICTURE_WORD: {
     title: 'Nhìn hình, chọn từ',
-    help: 'Bé nhìn hình gợi ý rồi chọn từ tiếng Anh.',
+    help: 'Nhìn hình để tìm từ.',
     icon: 'eye',
     color: 'honey',
   },
   MEANING_WORD: {
     title: 'Đọc nghĩa, chọn từ',
-    help: 'Bé đọc nghĩa tiếng Việt rồi chọn từ tiếng Anh.',
+    help: 'Đọc nghĩa để tìm từ.',
     icon: 'book',
     color: 'peach',
   },
   TRUE_FALSE: {
     title: 'Đúng/Sai nhanh',
-    help: 'Bé xem hình và chọn từ có khớp với hình không.',
+    help: 'Xem từ có khớp với hình.',
     icon: 'check',
     color: 'mint',
     teacherPromptLabel: 'Câu cô đọc qua Meet',
@@ -42,7 +42,7 @@ export const vocabularyModes = {
   },
   SAY_IT: {
     title: 'Nói theo',
-    help: 'Bé nghe mẫu và nói qua Meet. Cô đánh giá từng bé.',
+    help: 'Nghe mẫu rồi nói qua Meet.',
     icon: 'speaker',
     color: 'honey',
     teacherPromptLabel: 'Từ mẫu',
@@ -50,7 +50,7 @@ export const vocabularyModes = {
   },
   SENTENCE_FRAME: {
     title: 'Điền câu',
-    help: 'Bé chọn từ tiếng Anh để điền vào chỗ trống.',
+    help: 'Chọn từ điền chỗ trống.',
     icon: 'edit',
     color: 'peach',
     teacherPromptLabel: 'Câu hoàn chỉnh',
