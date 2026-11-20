@@ -218,9 +218,9 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       </div>
     </div>}
     {!revealed && !speaking && (room.timing || previewTiming) && <p className="round-stage round-instruction" role="status"
-      data-waiting={Boolean(selection || phase === 'entrance')}>
-      <Icon name={phase === 'question' ? 'ear' : selection || phase === 'entrance' ? 'wait' : 'hand'} size={22} />
-      {phase === 'question' ? 'Nhìn câu hỏi nhé!' : phase === 'entrance' ? 'Chuẩn bị chọn…'
+      data-waiting={Boolean(!connected || selection || phase === 'entrance')}>
+      <Icon name={!connected ? 'wait' : phase === 'question' ? 'ear' : selection || phase === 'entrance' ? 'wait' : 'hand'} size={22} />
+      {!connected ? 'Mình chờ một chút nhé!' : phase === 'question' ? 'Nhìn câu hỏi nhé!' : phase === 'entrance' ? 'Chuẩn bị chọn…'
         : selection ? 'Chờ xem đáp án nhé!' : 'Chạm để chọn!'}
     </p>}
     {speaking && <div className="speaking-actions">

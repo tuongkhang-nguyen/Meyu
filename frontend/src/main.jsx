@@ -5,7 +5,7 @@ import { AudioProvider, AudioToggle } from './audio.jsx'
 import { ChildResults } from './child-results.jsx'
 import { IntroCard, RoundGame, vocabularyModes } from './play.jsx'
 import { RelayChild } from './relay.jsx'
-import { isPlayerName, maxDisplayName, messageFor, roomRoute, screenRoute } from './room.js'
+import { connectionMessages, isPlayerName, maxDisplayName, messageFor, roomRoute, screenRoute } from './room.js'
 import { ChildGuidance, useScreenPolling, useScreenSignal } from './student-screen.jsx'
 import { Teacher } from './teacher.jsx'
 import { useRoom } from './useRoom.js'
@@ -245,21 +245,22 @@ function Notice({ code, teacher, detail, children }) {
 }
 
 function Room({ route }) {
-  const { view, error, connected, waiting, liveReveal, liveFinish, send } = useRoom(route.code)
+  const { view, error, connection, connected, liveReveal, liveFinish, send } = useRoom(route.code)
   const activeAction = useRef(null)
   const [operation, setOperation] = useState(null)
+  const [recovery, setRecovery] = useState(null)
   const roundKey = view?.intro?.stepId ?? view?.round?.attemptId ?? view?.room.gameId
   const currentAction = operation?.roundKey === roundKey ? operation : null
   const teacherPage = route.page === 'teacher'
 
   useEffect(() => {
     const request = activeAction.current
-    if (!connected && (request?.endpoint === 'choices' || request?.endpoint === 'spoken')) {
+    if (connection === 'reconnecting' && (request?.endpoint === 'choices' || request?.endpoint === 'spoken')) {
       activeAction.current = null
       request.controller.abort()
       setOperation(current => current === request ? null : current)
     }
-  }, [connected])
+  }, [connection])
 
   async function action(endpoint, body) {
     const active = activeAction.current
@@ -267,6 +268,7 @@ function Room({ route }) {
     const controller = new AbortController()
     const request = { roundKey, endpoint, body, pending: true, controller }
     activeAction.current = request
+    setRecovery(null)
     setOperation(request)
     try {
       const nextView = await send(endpoint, body, controller.signal)
@@ -274,7 +276,9 @@ function Room({ route }) {
       return { view: nextView }
     } catch (failure) {
       if (activeAction.current === request) {
-        setOperation(endpoint === 'game' || failure.code === 'RELAY_TRY_AGAIN'
+        const recovering = failure.code === 'STALE_ATTEMPT' || failure.code === 'NETWORK'
+        if (recovering) setRecovery({ endpoint, roundKey, code: failure.code, message: failure.message })
+        setOperation(recovering || endpoint === 'game' || ['RELAY_TRY_AGAIN', 'ROOM_SYNCING'].includes(failure.code)
           ? null : { roundKey, endpoint, error: failure.message })
       }
       return { error: failure }
@@ -285,8 +289,12 @@ function Room({ route }) {
 
   const choiceResolved = view?.selection || view?.room.state === 'ROUND_REVEALED'
   const spokenResolved = view?.spokenReady || view?.room.state === 'ROUND_REVEALED'
-  const actionError = (currentAction?.endpoint === 'choices' && choiceResolved) ||
+  const recoveredSubmission = recovery?.code === 'NETWORK' && recovery.roundKey === roundKey &&
+    ((recovery.endpoint === 'choices' && choiceResolved) || (recovery.endpoint === 'spoken' && spokenResolved))
+  const actionError = (recovery && !recoveredSubmission ? recovery.message : null) ?? (
+    (currentAction?.endpoint === 'choices' && choiceResolved) ||
     (currentAction?.endpoint === 'spoken' && spokenResolved) ? null : currentAction?.error
+  )
   const notice = error ?? (view?.role === 'ended' ? view.reason : null)
     ?? (teacherPage && view && view.role !== 'teacher' ? 'TEACHER_ONLY' : null)
     ?? (!teacherPage && view?.role === 'teacher' ? 'TEACHER_SESSION' : null)
@@ -298,7 +306,7 @@ function Room({ route }) {
 
   if (teacherPage && view?.role === 'teacher' && !notice) {
     return <main className="teacher-page">
-      <Teacher view={view} connected={connected} waiting={waiting} action={action}
+      <Teacher view={view} connected={connected} connection={connection} action={action}
         operation={operation?.pending ? operation : null} actionError={actionError} />
     </main>
   }
@@ -307,9 +315,10 @@ function Room({ route }) {
     <Header avatar={view?.avatar} name={view?.name} audio child={!teacherPage} />
     <main className={'shell room-content' + (!teacherPage ? ' child-room-content' : '')}>
       {notice ? <Notice code={notice} teacher={teacherPage} /> : <>
-        {waiting && <p className="connection" role="status"><Icon name="wait" /> Đang chờ kết nối…</p>}
+        {(connection === 'checking' || connection === 'reconnecting') &&
+          <p className="connection" role="status"><Icon name="wait" /> {connectionMessages[connection]}</p>}
         {actionError && <p className="error action-error" role="alert">{actionError}</p>}
-        {!view && !waiting && <p className="loading" role="status">Đang mở phòng…</p>}
+        {!view && connection === 'connecting' && <p className="loading" role="status">Đang mở phòng…</p>}
         {view?.role === 'guest' && <Guest view={view} connected={connected} action={action} pending={currentAction?.pending} />}
         {view?.role === 'child' && <Child view={view} connected={connected} action={action} pending={currentAction?.pending} liveReveal={liveReveal}
           liveFinish={liveFinish}

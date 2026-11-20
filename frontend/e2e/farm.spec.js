@@ -254,7 +254,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await audioToggle.tap()
 
     await mobile.setOffline(true)
-    await expect(child.getByText('Đang chờ kết nối…')).toBeVisible()
+    await expect(child.getByText('Mất kết nối · Đang nối lại…')).toBeVisible()
     await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
     await expect(teacher.getByRole('heading', { name: 'Touch the cow!' })).toBeVisible()
     await expect(friend.getByText('Vòng 2/3', { exact: true })).toBeVisible()

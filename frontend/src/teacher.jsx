@@ -5,7 +5,7 @@ import { ChoiceContent, choiceLabel, IntroCard, Picture, RoundClue, vocabularyMo
 import { ClassReport } from './report.jsx'
 import { RoomGameHistory, RoomGamePicker } from './room-games.jsx'
 import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
-import { isPlayerName, maxDisplayName } from './room.js'
+import { connectionMessages, isPlayerName, maxDisplayName } from './room.js'
 import { ScreenStatus, StudentMonitor, useScreenPolling } from './student-screen.jsx'
 
 function Invite({ code, primary }) {
@@ -39,7 +39,7 @@ function Invite({ code, primary }) {
   </div>
 }
 
-function TeacherHeader({ room, lessonName, connected, waiting, invitePrimary }) {
+function TeacherHeader({ room, lessonName, connected, connection, invitePrimary }) {
   const [openTitle, setOpenTitle] = useState(null)
   const expanded = openTitle === lessonName
   return <header className="teacher-top">
@@ -56,7 +56,7 @@ function TeacherHeader({ room, lessonName, connected, waiting, invitePrimary }) 
       <div className="teacher-tools-top">
         <p role="status" className="teacher-connection" data-connected={connected}>
           <Icon name={connected ? 'check' : 'wait'} size={16} />
-          {connected ? 'Đã kết nối' : waiting ? 'Mất kết nối · Đang nối lại…' : 'Đang kết nối…'}
+          {connectionMessages[connection]}
         </p>
       </div>
       <Invite code={room.code} primary={invitePrimary} />
@@ -231,7 +231,7 @@ function QuestionOptions({ view, imageRoot, revealed }) {
   </ul>
 }
 
-export function Teacher({ view, connected, waiting, action, operation, actionError }) {
+export function Teacher({ view, connected, connection, action, operation, actionError }) {
   const { room, round, players, intro, relay } = view
   const closeDialog = useRef(null)
   const revealDialog = useRef(null)
@@ -309,7 +309,7 @@ export function Teacher({ view, connected, waiting, action, operation, actionErr
       <div className="round-control-status" role="status">
         <strong>{count}</strong>
         <span>{revealed ? speaking ? 'Đã chốt đánh giá luyện nói' : 'Đã hiện đáp án'
-          : !connected ? 'Đang nối lại phòng…' : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
+          : !connected ? connectionMessages[connection] : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
             : speaking ? 'Cô đánh giá từng bé.' : allSubmitted ? 'Cả lớp đã chọn.'
               : `Còn ${remaining} bé chưa chọn`}</span>
       </div>
@@ -337,7 +337,7 @@ export function Teacher({ view, connected, waiting, action, operation, actionErr
   </section>
 
   return <>
-    <TeacherHeader room={room} lessonName={lessonName} connected={connected} waiting={waiting}
+    <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection}
       invitePrimary={lobby && players.length === 0} />
     <LessonStages current={stage} />
     {actionError && <p className="error action-error" role="alert">{actionError}</p>}

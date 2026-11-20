@@ -46,7 +46,7 @@ const messages = {
   DUPLICATE_WORD: 'Hai dòng đang dùng cùng một từ tiếng Anh. Cô hãy đổi một từ.',
   DUPLICATE_PICTURE: 'Hai từ đang dùng cùng một hình. Cô hãy chọn hình khác.',
   DUPLICATE_MEANING: 'Hai từ đang dùng cùng một nghĩa. Cô hãy chọn nghĩa khác.',
-  STALE_ATTEMPT: 'Lượt đã đổi. Hãy chọn ở lượt mới nhé!',
+  STALE_ATTEMPT: 'Cô vừa sang lượt mới. Mình tiếp tục ở màn hiện tại nhé!',
   STALE_GAME: 'Bài trong phòng vừa thay đổi. Cô mở lại phần chọn bài nhé.',
   ROUND_NOT_READY: 'Chờ các thẻ sẵn sàng rồi chọn nhé!',
   ALREADY_CHOSEN: 'Con đã chọn hình cho lượt này rồi.',
@@ -57,6 +57,13 @@ const messages = {
   SPEECH_UNAVAILABLE: 'Thiết bị chưa phát được giọng tiếng Anh.',
   NO_HARD_WORDS: 'Bài này chưa có từ cần tạo bài ôn.',
   REPORT_NOT_FOUND: 'Không tìm thấy tổng kết của trò này.',
+}
+
+export const connectionMessages = {
+  connecting: 'Đang kết nối…',
+  connected: 'Đã kết nối',
+  checking: 'Đang kiểm tra kết nối…',
+  reconnecting: 'Mất kết nối · Đang nối lại…',
 }
 
 export const maxDisplayName = 32
