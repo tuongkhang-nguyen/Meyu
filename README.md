@@ -84,7 +84,11 @@ Khi cần cả lớp nghe hướng dẫn qua Meet, cô bấm **Cô đang nói** 
 
 ## Hỗ trợ từng bé khi dạy qua Meet
 
-Khi đang chơi, bấm **Quan sát bé** trên thanh điều khiển để mở bản xem, ưu tiên một bé chưa gửi lượt. Cô cũng có thể bấm **Xem màn hình** cạnh tên một bé trong danh sách. Bảng quan sát nằm cạnh khu điều khiển ở cửa sổ rộng. Khi cửa sổ khoảng 800 px hoặc hẹp hơn, bảng nằm dưới danh sách lớp và thanh điều khiển câu vẫn bám theo khi cuộn.
+Trong **Nói theo**, cô bấm **Mời bé nói** cạnh tên một bé rồi hỏi qua Meet. Bé được mời thấy **Đến lượt con nói!**, các bạn khác thấy lời nhắc lắng nghe. Bé có thể bấm **Con nói xong rồi!** sau khi trả lời. Cô nghe qua Meet và đánh giá bằng **Đã nói được** hoặc **Thử thêm**.
+
+Bấm **Đổi bạn** cạnh tên bạn tiếp theo để mời bạn đó, hoặc bấm **Xong lượt** để dừng lời mời và tiếp tục ở cùng câu. Khi cô chốt đánh giá, sang câu, đổi trò hoặc mời bé đó ra khỏi phòng, lời mời tự kết thúc. Tải lại trang vẫn hiện lượt mà phòng đang giữ.
+
+Khi đang chơi, bấm **Quan sát bé** trên thanh điều khiển để mở bản xem, ưu tiên một bé chưa gửi lượt. Cô cũng có thể bấm dòng tên bé trong danh sách hoặc trong bảng tổng kết. Bảng quan sát nằm cạnh khu điều khiển ở cửa sổ rộng. Khi cửa sổ khoảng 800 px hoặc hẹp hơn, bảng nằm dưới danh sách lớp và thanh điều khiển câu vẫn bám theo khi cuộn.
 
 Cô có thể đổi bé trong bảng, bấm **Hiện đáp án** hoặc **Câu tiếp theo** mà vẫn giữ bản xem. Dùng **Thu gọn bản xem** để giữ trạng thái, lựa chọn đã gửi và các nút hỗ trợ.
 

@@ -173,7 +173,8 @@ function RejoinCodeButton({ code, playerId, disabled }) {
   </div>
 }
 
-function Roster({ code, players, round, speaking, imageRoot, revealed, block, action, mark, count, screens, observedId, openScreen }) {
+function Roster({ code, players, round, speaking, imageRoot, revealed, block, action, mark, count, screens, observedId, openScreen,
+  invitedSpeakerId, inviteSpeaker }) {
   const focusedControl = useRef(null)
   const editDialog = useRef(null)
   const kickDialog = useRef(null)
@@ -224,7 +225,8 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
             if (focusedControl.current === control && document.activeElement !== control) focusedControl.current = null
           })
         }}>{entries.map(({ player, displayName, submitted }) =>
-        <li key={player.id} data-submitted={submitted} data-screen={screens.get(player.id)?.status}>
+        <li key={player.id} data-submitted={submitted} data-screen={screens.get(player.id)?.status}
+          data-speaking={invitedSpeakerId === player.id}>
           <button type="button" className="roster-player" aria-label={'Xem màn hình ' + displayName}
             aria-describedby={'player-status-' + player.id} aria-pressed={observedId === player.id}
             onClick={event => { setMenuId(null); openScreen(player.id, event.currentTarget) }}>
@@ -256,6 +258,12 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
               onClick={() => openPlayerDialog(player, kickDialog)}>Mời bạn ra</button>
           </div>}
           {speaking && round && !revealed && <div className="speaking-marks">
+            {invitedSpeakerId === player.id ?
+              <button type="button" className="button secondary speaking-turn-end" disabled={block}
+                onClick={() => inviteSpeaker(player.id, true)}>Xong lượt</button> :
+              <button type="button" className="button secondary" disabled={block}
+                aria-label={(invitedSpeakerId ? 'Đổi bạn sang ' : 'Mời bé nói ') + displayName}
+                onClick={() => inviteSpeaker(player.id, false)}>{invitedSpeakerId ? 'Đổi bạn' : 'Mời bé nói'}</button>}
             <button type="button" className="button secondary" disabled={block} aria-pressed={player.speakingMark === true}
               onClick={() => mark(player.id, true)}>Đã nói được</button>
             <button type="button" className="button secondary" disabled={block} aria-pressed={player.speakingMark === false}
@@ -604,6 +612,8 @@ export function Teacher({ view, connected, connection, action, operation, action
           {liveRound && relay ? <RelayTeacherControls view={view} blocked={block} pendingCommand={pendingCommand} command={command} observe={observe} /> : controls}
           <Roster code={room.code} players={players} round={relay ? null : round} speaking={speaking} imageRoot={imageRoot} revealed={revealed} block={block}
             action={action} mark={(playerId, ok) => command('MARK', { playerId, ok })} count={count}
+            invitedSpeakerId={view.invitedSpeakerId}
+            inviteSpeaker={(playerId, finish) => command(finish ? 'FINISH_SPEAKER' : 'INVITE_SPEAKER', { playerId })}
             screens={screens} observedId={screenPlayerId} openScreen={openMonitor} />
         </div>}
         <RoomGameHistory games={view.pastGames} code={room.code} connected={connected} />

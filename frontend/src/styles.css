@@ -923,6 +923,8 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 .speaking-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .speaking-marks .button { min-height: 44px; padding: 5px 8px; font-size: var(--text-sm); }
 .speaking-marks .button[aria-pressed="true"] { background: var(--brand); color: var(--white); }
+.teacher-page .speaking-turn-end.button { border-color: var(--brand); color: var(--brand-strong); font-weight: 900; }
+.roster li[data-speaking='true'] { box-shadow: inset 3px 0 var(--brand); padding-inline-start: 8px; }
 .word-clue { font-size: var(--text-xl); }
 .sentence-blank { display: inline-block; color: var(--teacher-accent); background: color-mix(in srgb, var(--teacher-accent) 10%, var(--surface-raised)); border-radius: 6px; padding-inline: .4em; }
 .child-page h1 { overflow-wrap: anywhere; }

@@ -155,7 +155,7 @@ function ClassAvatars({ readiness, speaking }) {
 
 export function RoundGame({ view, choose, onSpoken, connected = true, pendingChoice, pendingSpoken, liveReveal, readOnly = false }) {
   const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture,
-    correct, readiness, spokenReady } = view
+    correct, readiness, spokenReady, speakingTurn } = view
   const { startEffects, playEffect } = useGameAudio()
   const playedResult = useRef(null)
   const revealed = room.state === 'ROUND_REVEALED'
@@ -231,6 +231,10 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       <Icon name={instruction[0]} size={22} /> {instruction[1]}
     </p>}
     {speaking && <div className="speaking-actions">
+      {!revealed && speakingTurn && <p className="round-instruction" role="status">
+        <Icon name={speakingTurn.self ? 'speaker' : 'ear'} size={22} />
+        {speakingTurn.self ? 'Đến lượt con nói!' : `Mình nghe bạn ${speakingTurn.name} nhé`}
+      </p>}
       <SpeakerButton text={round.clue} label="Nghe mẫu" meetFallback={meetFallback} />
       {!revealed && (spokenReady
         ? <p role="status">Con đã báo cô. Mình chờ cô nhé!</p>

@@ -26,7 +26,10 @@ import org.springframework.stereotype.Service;
 
 @Service
 class RoomService {
-    enum Command { START, INTRO_NEXT, INTRO_PREV, SKIP_INTRO, RETRY, MARK, REVEAL, RELAY_HANDOFF, NEXT, SKIP_ROUND, KICK, CLOSE }
+    enum Command {
+        START, INTRO_NEXT, INTRO_PREV, SKIP_INTRO, RETRY, MARK, INVITE_SPEAKER, FINISH_SPEAKER,
+        REVEAL, RELAY_HANDOFF, NEXT, SKIP_ROUND, KICK, CLOSE
+    }
     record Changed(String code) {}
     record ReviewLesson(UUID id, String lessonName, List<Lesson.Card> cards) {}
     record GameSetup(GameDeck deck, String lessonName, boolean introduceWords, boolean autoReview) {}
@@ -394,6 +397,18 @@ class RoomService {
                     if (mark.equals(room.choices.put(target, mark))) return room.view(sessionId);
                     room.results.participate(target, room.questionIndex + 1);
                 }
+                case INVITE_SPEAKER, FINISH_SPEAKER -> {
+                    room.requireSpeakingRound(roundId, attemptId);
+                    String target = room.keyForPlayer(player);
+                    boolean alreadyInvited = target.equals(room.invitedSpeaker);
+                    if (command == Command.INVITE_SPEAKER) {
+                        if (alreadyInvited) return room.view(sessionId);
+                        room.invitedSpeaker = target;
+                    } else {
+                        if (!alreadyInvited) return room.view(sessionId);
+                        room.invitedSpeaker = null;
+                    }
+                }
                 case REVEAL -> {
                     room.requireStandardRound();
                     room.requireState(ROUND_OPEN, ROUND_REVEALED);
@@ -425,6 +440,7 @@ class RoomService {
                     room.screens.remove(target);
                     room.choices.remove(target);
                     room.spokenReady.remove(target);
+                    if (target.equals(room.invitedSpeaker)) room.invitedSpeaker = null;
                     room.rejoinCodes.remove(target);
                     room.removedPlayers.add(room.sessionForKey(target));
                     room.refreshRelayRoles();
@@ -560,6 +576,7 @@ class RoomService {
         final Map<String, Participant> players = new LinkedHashMap<>();
         final Map<String, String> choices = new LinkedHashMap<>();
         final Set<String> spokenReady = new LinkedHashSet<>();
+        String invitedSpeaker;
         final Set<String> removedPlayers = new LinkedHashSet<>();
         final Set<Integer> starredRounds = new LinkedHashSet<>();
         final Set<Integer> difficultCards = new LinkedHashSet<>();
@@ -634,6 +651,7 @@ class RoomService {
             screens.clear();
             choices.clear();
             spokenReady.clear();
+            invitedSpeaker = null;
             starredRounds.clear();
             difficultCards.clear();
             results.reset(players);
@@ -751,6 +769,7 @@ class RoomService {
             attemptId = UUID.randomUUID();
             choices.clear();
             spokenReady.clear();
+            invitedSpeaker = null;
             choicesOpenAt = mode == GameDeck.Mode.SAY_IT ? null : clock.instant().plus(previewTime);
             if (relay != null) relay.begin(index, players);
             state = ROUND_OPEN;
@@ -766,6 +785,7 @@ class RoomService {
 
         void advance() {
             clearPause();
+            invitedSpeaker = null;
             int next = questionIndex + 1;
             if (next < totalRounds) {
                 open(next);
@@ -789,6 +809,7 @@ class RoomService {
 
         void reveal() {
             clearPause();
+            invitedSpeaker = null;
             if (mode == GameDeck.Mode.SAY_IT) choices.forEach(this::recordChoice);
             long correct = choices.values().stream().filter(question().answer()::equals).count();
             int needed = Math.ceilDiv(players.size() * STAR_THRESHOLD_PERCENT, 100);
@@ -834,6 +855,7 @@ class RoomService {
 
         void end(String reason, Instant now) {
             clearPause();
+            invitedSpeaker = null;
             state = CLOSED;
             endReason = reason;
             purgeAt = now.plus(RETAIN_CLOSED);
@@ -907,6 +929,7 @@ class RoomService {
             RoomView.Intro intro = state == INTRO ? introCard() : null;
             String playerKey = playerKeys.get(sessionId);
             var relayView = relay != null && (playing || state == FINISHED) ? relay.view(players, playerKey) : null;
+            Participant speaker = state == ROUND_OPEN && speaking ? players.get(invitedSpeaker) : null;
             if (isTeacher(sessionId)) {
                 List<RoomView.Player> roster = players.entrySet().stream().map(entry -> {
                     Participant participant = entry.getValue();
@@ -922,7 +945,8 @@ class RoomService {
                 String prompt = !playing ? null : relay == null ? question.prompt() : relay.prompt(question);
                 return new RoomView.Teacher(info, round, prompt,
                     showAnswer && !speaking ? question.answer() : null, roster, lessonName, intro,
-                    showAnswer ? roundPassed : null, state == FINISHED ? report : null, history, relayView);
+                    showAnswer ? roundPassed : null, state == FINISHED ? report : null, history, relayView,
+                    speaker == null ? null : speaker.id());
             }
             Participant participant = players.get(playerKey);
             if (participant != null) {
@@ -948,7 +972,8 @@ class RoomService {
                     intro, readiness,
                     speaking && playing ? spokenReady.contains(playerKey) : null,
                     state == FINISHED && relay == null ? results.forChild(playerKey) : null, relayView,
-                    screens.pendingHelp(playerKey, clock.millis()), classroom);
+                    screens.pendingHelp(playerKey, clock.millis()), classroom,
+                    speaker == null ? null : new RoomView.SpeakingTurn(speaker.name(), playerKey.equals(invitedSpeaker)));
             }
             if (state == FINISHED) {
                 return new RoomView.Guest(info, List.of(), players.size() >= CAPACITY, "ROOM_FINISHED");
