@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 const right = 'Đúng rồi!'
 const wrong = 'Cố lên, mình thử tiếp nhé!'
@@ -98,7 +98,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(teacher.getByRole('heading', { name: 'Phòng chờ' })).toBeVisible()
     await expect(teacher.getByText('Colors', { exact: true })).toBeVisible()
     await expect(teacher.getByText('Mai Phương', { exact: true })).toBeVisible()
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
     await expect(teacher.getByRole('button', { name: 'Bắt đầu' })).toHaveCount(0)
     await Promise.all([child.goto(invite), friend.goto(invite)])
@@ -301,7 +301,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await colors.getByRole('checkbox', { name: 'Giới thiệu từ trước khi chơi' }).uncheck()
     await colors.getByRole('checkbox', { name: 'Tự chèn vòng ôn' }).uncheck()
     await colors.getByRole('button', { name: 'Mở phòng', exact: true }).click()
-    const nextInvite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const nextInvite = await inviteLink(teacher)
     expect(nextInvite).not.toBe(invite)
     await child.goto(nextInvite)
     await nameChild(child, 'Tú Anh')

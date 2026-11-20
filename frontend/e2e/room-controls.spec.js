@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 test('teacher can reveal early, with a neutral result for a child who skipped', async ({ browser, baseURL }) => {
   const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()])
@@ -29,7 +29,7 @@ test('teacher can reveal early, with a neutral result for a child who skipped', 
     await teacher.goto(baseURL)
     await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
     await nameTeacher(teacher)
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     await Promise.all([child.goto(invite), friend.goto(invite)])
     await nameChild(child, 'An')
     await nameChild(friend, 'Bảo')
@@ -112,7 +112,7 @@ test('children enter a name, customize the new lobby and can rejoin after being 
     await teacher.goto(baseURL)
     await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
     await nameTeacher(teacher)
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     await Promise.all([child.goto(invite), friend.goto(invite)])
     await child.setViewportSize({ width: 360, height: 720 })
     const rabbit = child.getByRole('button', { name: 'Chọn Thỏ', exact: true })

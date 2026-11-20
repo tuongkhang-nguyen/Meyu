@@ -12,6 +12,11 @@ export async function nameChild(page, name) {
   await page.getByRole('textbox', { name: 'Tên của con' }).fill(name)
 }
 
+export async function inviteLink(teacher) {
+  await teacher.waitForURL(/\/teacher\/[A-HJ-NP-Z2-9]+$/)
+  return teacher.url().replace(/\/teacher\/([A-HJ-NP-Z2-9]+)$/, '/join/$1')
+}
+
 export async function showAnswers(teacher, players) {
   await expect(teacher.locator('.roster-count')).toHaveText(`${players}/${players} bé đã chọn`)
   await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()

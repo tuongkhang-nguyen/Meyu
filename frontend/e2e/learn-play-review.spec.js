@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, showAnswers } from './room-entry.js'
 
 async function tapPicture(page, api, cue, correct = true) {
   const response = await page.request.get(api)
@@ -80,7 +80,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     await expect(item.getByRole('checkbox', { name: 'Tự chèn vòng ôn' })).toBeChecked()
     await item.getByRole('button', { name: 'Mở phòng', exact: true }).click()
 
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
     const teacherUrl = teacher.url()
     await child.goto(invite)

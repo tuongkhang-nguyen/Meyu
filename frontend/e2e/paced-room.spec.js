@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher } from './room-entry.js'
 
 test('choices enter together and a slower pupil can choose until the teacher reveals', async ({ browser, baseURL }, testInfo) => {
   test.setTimeout(100_000)
@@ -13,7 +13,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     await teacher.goto(baseURL)
     await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
     await nameTeacher(teacher)
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
     await Promise.all([child.goto(invite), friend.goto(invite)])
     await Promise.all([nameChild(child, 'An'), nameChild(friend, 'Bảo')])

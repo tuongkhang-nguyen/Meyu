@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 const weather = [
   { word: 'sunny', meaning: 'Có nắng', picture: '☀️' },
@@ -114,7 +114,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
 
     await teacher.getByRole('button', { name: 'Lưu và tạo phòng' }).click()
     await nameTeacher(teacher)
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     const roomApi = invite.replace('/join/', '/api/rooms/')
     await Promise.all([child.goto(invite), friend.goto(invite)])
     await nameChild(child, 'An')
@@ -290,7 +290,7 @@ for (const [game, clue] of [['Nhìn hình, chọn từ', '☀️'], ['Đọc ngh
     await nameTeacher(page)
     const guest = await browser.newPage({ viewport: { width: 360, height: 720 }, hasTouch: true })
     try {
-      await guest.goto(await page.getByRole('textbox', { name: 'Link mời' }).inputValue())
+      await guest.goto(await inviteLink(page))
       await nameChild(guest, 'An')
       await guest.getByRole('button', { name: 'Chọn Thỏ' }).click()
       await page.getByRole('button', { name: 'Bắt đầu' }).click()

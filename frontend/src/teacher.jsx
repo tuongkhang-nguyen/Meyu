@@ -13,29 +13,35 @@ function Invite({ code, primary }) {
   const [status, setStatus] = useState(null)
   const [copying, setCopying] = useState(false)
   const field = useRef(null)
+  const fallback = status === 'fallback'
+
+  useEffect(() => {
+    if (fallback) {
+      field.current.focus()
+      field.current.select()
+    }
+  }, [fallback])
 
   async function copy() {
     setStatus(null)
     setCopying(true)
     try {
       await navigator.clipboard.writeText(url)
-      setStatus('Đã sao chép link mời')
+      setStatus('copied')
     } catch {
-      field.current?.focus()
-      field.current?.select()
-      setStatus('Đã chọn link. Cô có thể sao chép bằng bàn phím.')
+      setStatus('fallback')
     } finally {
       setCopying(false)
     }
   }
 
   return <div className="teacher-invite">
-    <p className="teacher-room-code">Phòng <strong>{code}</strong></p>
-    <input ref={field} aria-label="Link mời" readOnly value={url} onFocus={event => event.target.select()} />
     <button type="button" className={'button ' + (primary ? 'primary' : 'secondary')} disabled={copying} onClick={copy}>
       <Icon name="link" size={18} /> {copying ? 'Đang sao chép…' : primary ? 'Sao chép link mời' : 'Sao chép link'}
     </button>
-    <p className="teacher-copy-message" role="status">{status}</p>
+    {fallback && <input ref={field} aria-label="Link mời" readOnly value={url} onFocus={event => event.target.select()} />}
+    <p className="teacher-copy-message" role="status">{fallback ? 'Đã chọn link. Cô có thể sao chép bằng bàn phím.'
+      : status === 'copied' ? 'Đã sao chép link mời' : null}</p>
   </div>
 }
 
@@ -53,12 +59,10 @@ function TeacherHeader({ room, lessonName, connected, connection, invitePrimary 
       </div>
     </div>
     <div className="teacher-tools">
-      <div className="teacher-tools-top">
-        <p role="status" className="teacher-connection" data-connected={connected}>
-          <Icon name={connected ? 'check' : 'wait'} size={16} />
-          {connectionMessages[connection]}
-        </p>
-      </div>
+      {!connected && <p role="status" className="teacher-connection">
+        <Icon name="wait" size={16} /> {connectionMessages[connection]}
+      </p>}
+      <p className="teacher-room-code">Phòng <strong>{room.code}</strong></p>
       <Invite code={room.code} primary={invitePrimary} />
     </div>
   </header>
@@ -361,11 +365,11 @@ export function Teacher({ view, connected, connection, action, operation, action
     <div className="round-control-progress">
       <div className="round-control-status" role="status">
         <strong>{count}</strong>
-        <span>{revealed ? speaking ? 'Đã chốt đánh giá luyện nói' : 'Đã hiện đáp án'
-          : !connected ? connectionMessages[connection] : room.teacherSpeaking ? 'Cả lớp đang nghe cô.'
+        {connected && <span>{revealed ? speaking ? 'Đã chốt đánh giá luyện nói' : 'Đã hiện đáp án'
+          : room.teacherSpeaking ? 'Cả lớp đang nghe cô.'
             : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
             : speaking ? 'Cô đánh giá từng bé.' : allSubmitted ? 'Cả lớp đã chọn.'
-              : `Còn ${remaining} bé chưa chọn · Chờ thêm hoặc nhắc`}</span>
+              : `Còn ${remaining} bé chưa chọn · Chờ thêm hoặc nhắc`}</span>}
       </div>
       {room.playerCount > 0 && <div className="round-meter" role="progressbar"
         aria-label={speaking ? 'Tiến độ luyện nói' : 'Tiến độ chọn đáp án'}

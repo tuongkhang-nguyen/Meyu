@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 test('a two-card lesson plays both matching and mismatched pictures', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
@@ -20,7 +20,7 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
   await expect(teacher.getByRole('radio', { name: '2 phương án' })).toBeDisabled()
   await teacher.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
   await nameTeacher(teacher)
-  const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+  const invite = await inviteLink(teacher)
   const api = invite.replace('/join/', '/api/rooms/')
   const child = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true })
   try {

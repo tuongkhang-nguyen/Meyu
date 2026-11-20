@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild } from './room-entry.js'
+import { inviteLink, nameChild } from './room-entry.js'
 
 test('two pupils take turns finding and placing pictures on the same board', async ({ browser, baseURL }) => {
   const sessions = await Promise.all([
@@ -35,7 +35,7 @@ test('two pupils take turns finding and placing pictures on the same board', asy
     await lesson.getByRole('combobox', { name: 'Kiểu chơi' }).selectOption('RELAY')
     await lesson.getByRole('checkbox', { name: 'Giới thiệu từ trước khi chơi' }).uncheck()
     await button(lesson, 'Mở phòng').click()
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
     await Promise.all([an.goto(invite), bao.goto(invite)])
     await nameChild(an, 'An')

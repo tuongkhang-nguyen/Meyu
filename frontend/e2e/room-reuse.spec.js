@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 test('two children share an avatar and play another lesson in the same room', async ({ browser, baseURL }) => {
   test.setTimeout(75_000)
@@ -14,7 +14,7 @@ test('two children share an avatar and play another lesson in the same room', as
     await teacher.goto(baseURL)
     await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
     await nameTeacher(teacher)
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    const invite = await inviteLink(teacher)
     const roomApi = invite.replace('/join/', '/api/rooms/')
     const lessonName = 'Thời tiết · Luyện nói'
     const saved = await teacher.request.post(baseURL + '/api/lessons', {
@@ -103,7 +103,7 @@ test('two children share an avatar and play another lesson in the same room', as
     await apply.click()
     await expect(teacher.getByRole('heading', { name: lessonName })).toBeVisible()
     await expect(teacher.locator('.roster-count')).toHaveText('2/6 bé')
-    await expect(teacher.getByRole('textbox', { name: 'Link mời' })).toHaveValue(invite)
+    expect(await inviteLink(teacher)).toBe(invite)
     await expect(child).toHaveURL(invite)
     await expect(friend).toHaveURL(invite)
     await nameChild(guest, 'Linh')

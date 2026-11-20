@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher } from './room-entry.js'
 
 test('children report speaking and the teacher finalizes their marks', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
@@ -14,7 +14,7 @@ test('children report speaking and the teacher finalizes their marks', async ({ 
   await teacher.getByRole('radio', { name: 'Nói theo' }).check()
   await teacher.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
   await nameTeacher(teacher)
-  const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+  const invite = await inviteLink(teacher)
   const api = invite.replace('/join/', '/api/rooms/')
   const first = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true })
   const second = await browser.newPage()

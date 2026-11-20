@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test'
-import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 function collectSnapshots(page) {
   const frames = []
@@ -69,8 +69,8 @@ test('one teacher and two children finish the three rounds against the real serv
     await nameTeacher(teacher)
     await expect(teacher.getByRole('heading', { name: 'Phòng chờ' })).toBeVisible()
     await expect(teacher.getByRole('heading', { name: 'Farm Animals' })).toBeVisible()
-    await expect(teacher.locator('.teacher-connection')).toHaveText('Đã kết nối')
-    const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+    await expect(teacher.locator('.teacher-connection')).toHaveCount(0)
+    const invite = await inviteLink(teacher)
     await expect(teacher.locator('.teacher-room-code')).toContainText(invite.split('/').at(-1))
     await teacher.setViewportSize({ width: 800, height: 720 })
     await teacher.screenshot({ path: testInfo.outputPath('after-lobby-800.png') })
@@ -78,6 +78,15 @@ test('one teacher and two children finish the three rounds against the real serv
     await teacher.getByRole('button', { name: 'Sao chép link mời', exact: true }).click()
     await expect(teacher.getByText('Đã sao chép link mời', { exact: true })).toBeVisible()
     expect(await teacher.evaluate(() => navigator.clipboard.readText())).toBe(invite)
+    const fallback = teacher.getByRole('textbox', { name: 'Link mời' })
+    await expect(fallback).toHaveCount(0)
+    await teacher.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('clipboard unavailable'))
+    })
+    await teacher.getByRole('button', { name: 'Sao chép link mời', exact: true }).click()
+    await expect(fallback).toBeFocused()
+    await expect(fallback).toHaveValue(invite)
+    expect(await fallback.evaluate(input => input.selectionEnd - input.selectionStart)).toBe(invite.length)
     await expect(teacher.getByRole('button', { name: 'Bắt đầu' })).toHaveCount(0)
     await Promise.all([child.goto(invite), friend.goto(invite)])
     await expect(child.locator('.brand')).toBeVisible()
@@ -182,7 +191,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(friend.getByRole('heading', { name: 'Đáp án là Vịt!' })).toHaveCount(0)
     await expect(roster.locator('.roster-count')).toHaveText('1/2 bé đã chọn')
     await desktop.setOffline(false)
-    await expect(teacher.locator('.teacher-connection')).toHaveText('Đã kết nối')
+    await expect(teacher.locator('.teacher-connection')).toHaveCount(0)
     await expect(roster.locator('.roster-count')).toHaveText('2/2 bé đã chọn')
     await expect(secondRow.locator('.player-selection')).toHaveText('Bò')
 

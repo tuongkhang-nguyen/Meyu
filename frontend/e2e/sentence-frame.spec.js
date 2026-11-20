@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 test('the lesson editor validates one blank and the room fills it on reveal', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
@@ -21,7 +21,7 @@ test('the lesson editor validates one blank and the room fills it on reveal', as
   await prompt.fill('I see a ___.')
   await teacher.getByRole('button', { name: 'Lưu và tạo phòng' }).click()
   await nameTeacher(teacher)
-  const invite = await teacher.getByRole('textbox', { name: 'Link mời' }).inputValue()
+  const invite = await inviteLink(teacher)
   const api = invite.replace('/join/', '/api/rooms/')
   const child = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true })
   try {

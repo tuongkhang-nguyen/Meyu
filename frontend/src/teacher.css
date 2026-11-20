@@ -69,9 +69,7 @@
 .teacher-top .teacher-emblem { background: color-mix(in srgb, var(--teacher-accent) 15%, var(--surface-raised)); color: var(--teacher-accent); }
 .teacher-room-code, .teacher-host { color: var(--ink-muted); font-size: .84rem; overflow-wrap: anywhere; }
 .teacher-room-code strong { color: var(--ink); letter-spacing: .1em; }
-.teacher-tools { justify-self: end; width: min(100%, 410px); }
-.teacher-tools-top, .teacher-invite { display: flex; align-items: center; gap: 8px; }
-.teacher-tools-top { justify-content: end; margin-bottom: 4px; }
+.teacher-tools { justify-self: end; display: flex; flex-wrap: wrap; align-items: start; justify-content: end; gap: 8px; }
 .teacher-connection {
   display: inline-flex;
   align-items: center;
@@ -83,17 +81,16 @@
   font-size: .85rem;
   font-weight: 750;
 }
-.teacher-connection[data-connected='true'] { background: var(--line); color: var(--brand); }
 .teacher-connection svg { flex: none; }
 .teacher-close-zone .audio-toggle, .teacher-prompt .speaker-button { width: 44px; height: 44px; border-radius: 12px; }
-.teacher-invite { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.teacher-invite { display: grid; justify-items: end; gap: 6px; min-width: 0; }
 .teacher-invite input {
   width: 100%; min-width: 0; min-height: 44px; padding: 7px; text-overflow: ellipsis;
   background: var(--surface-raised); border-color: var(--control-border); color: var(--brand);
 }
 .teacher-invite .button { min-height: 44px; padding: 7px 9px; margin-inline-start: auto; }
-.teacher-room-code { white-space: nowrap; }
-.teacher-copy-message { grid-column: 1 / -1; font-size: .87rem; font-weight: 700; color: var(--ink-muted); }
+.teacher-room-code { padding-block: 12px; white-space: nowrap; }
+.teacher-copy-message { font-size: .87rem; font-weight: 700; color: var(--ink-muted); }
 .teacher-copy-message:empty { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 
 .teacher-workspace {
@@ -495,8 +492,6 @@
   .teacher-round-secondary .button { gap: 6px; padding-inline: 9px; font-size: .88rem; }
 }
 @media (max-width: 340px) {
-  .teacher-invite { grid-template-columns: minmax(0, 1fr) auto; }
-  .teacher-invite input { grid-row: 2; grid-column: 1 / -1; }
   .teacher-livebar { grid-template-columns: minmax(0, 1fr); }
   .round-control-actions { grid-column: 1; }
   .teacher-livebar .round-primary { flex: 1; }
