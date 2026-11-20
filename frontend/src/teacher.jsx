@@ -257,10 +257,10 @@ function QuestionOptions({ view, imageRoot, revealed }) {
           <ChoiceContent round={round} choice={choice} mode={room.mode} imageRoot={imageRoot} />
           {round.pictures?.[choice] && <span className="teacher-option-label">{choiceLabel(round, choice)}</span>}
         </div>
-        <div className="teacher-option-summary">
+        {(votes > 0 || revealed) && <div className="teacher-option-summary">
           <span className="teacher-option-count" aria-label={votes + ' bé chọn'}>{votes} bé</span>
           {correct && <strong className="teacher-answer"><Icon name="check" size={16} /> Đáp án đúng</strong>}
-        </div>
+        </div>}
       </li>
     })}
   </ul>

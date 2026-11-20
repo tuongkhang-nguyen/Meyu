@@ -117,9 +117,7 @@ test('the teacher keeps the round action in view and can filter a full roster', 
     expect(picked.ok()).toBeTruthy()
     await expect(meter).toHaveAttribute('aria-valuenow', '1')
     const options = page.getByRole('list', { name: 'Các phương án' })
-    await expect(options.locator('.teacher-option-count')).toHaveText(
-      snapshot.round.options.map(option => option === duck ? '1 bé' : '0 bé'),
-    )
+    await expect(options.locator('.teacher-option-count')).toHaveText(['1 bé'])
     const filters = page.getByRole('group', { name: 'Lọc các bé theo trạng thái' })
     await filters.getByRole('button', { name: /Đang chờ 5/ }).click()
     await expect(roster.getByRole('listitem')).toHaveCount(5)
@@ -136,6 +134,9 @@ test('the teacher keeps the round action in view and can filter a full roster', 
     await page.setViewportSize({ width: 360, height: 720 })
     await reveal.click()
     await page.getByRole('dialog', { name: 'Hiện đáp án ngay?' }).getByRole('button', { name: 'Hiện đáp án' }).click()
+    await expect(options.locator('.teacher-option-count')).toHaveText(
+      snapshot.round.options.map(option => option === duck ? '1 bé' : '0 bé'),
+    )
     await expect(page.getByRole('button', { name: 'Câu tiếp theo' })).toBeVisible()
     await expect(filters.getByRole('button', { name: /Tất cả 6/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(roster.getByRole('listitem')).toHaveCount(6)
