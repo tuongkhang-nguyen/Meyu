@@ -87,8 +87,11 @@ class RoomSockets extends TextWebSocketHandler {
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         Connection connection = connections.get(session.getId());
-        if (connection != null && message.getPayload().equals("sync")) {
-            sendLatest(connection);
+        if (connection == null) return;
+        switch (message.getPayload()) {
+            case "sync" -> sendLatest(connection);
+            case "sync-live" -> sendLatest(connection, true);
+            default -> { }
         }
     }
 
@@ -115,8 +118,13 @@ class RoomSockets extends TextWebSocketHandler {
     }
 
     private void sendLatest(Connection connection) {
+        sendLatest(connection, false);
+    }
+
+    private void sendLatest(Connection connection, boolean live) {
         try {
-            RoomView view = rooms.snapshot(connection.room(), connection.browserSession());
+            RoomView view = live ? rooms.heartbeat(connection.room(), connection.browserSession())
+                : rooms.snapshot(connection.room(), connection.browserSession());
             connection.socket().sendMessage(new TextMessage(json.writeValueAsString(view)));
             if (view instanceof RoomView.Ended) {
                 close(connection, CloseStatus.NORMAL);

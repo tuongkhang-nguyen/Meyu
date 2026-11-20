@@ -53,6 +53,7 @@ const messages = {
   DUPLICATE_PICTURE: 'Hai từ đang dùng cùng một hình. Cô hãy chọn hình khác.',
   DUPLICATE_MEANING: 'Hai từ đang dùng cùng một nghĩa. Cô hãy chọn nghĩa khác.',
   STALE_ATTEMPT: 'Cô vừa sang lượt mới. Mình tiếp tục ở màn hiện tại nhé!',
+  STALE_PAUSE: 'Trạng thái “Cô đang nói” vừa đổi. Cô xem lại nút rồi thử tiếp nhé.',
   STALE_GAME: 'Bài trong phòng vừa thay đổi. Cô mở lại phần chọn bài nhé.',
   ROUND_NOT_READY: 'Chờ các thẻ sẵn sàng rồi chọn nhé!',
   INVALID_CHOICE: 'Con nhìn lại các thẻ đang hiện rồi chạm một đáp án nhé!',

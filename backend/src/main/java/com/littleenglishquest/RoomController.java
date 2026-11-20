@@ -46,6 +46,7 @@ class RoomController {
     record NameRequest(String name) {}
     record SettingsRequest(Boolean showReadingPrompt) {}
     record ExtendRequest(Instant expiresAt) {}
+    record PauseRequest(Boolean teacherSpeaking, UUID stepId, Long pauseVersion) {}
     record ScreenRequest(UUID gameId, RoomView.ScreenPanel panel, Boolean visible, Integer width, UUID shownHelpId) {}
     record SupportRequest(UUID gameId, RoomView.ScreenAction action) {}
     record ChangeGameRequest(UUID gameId, UUID lessonId, GameDeck.Mode mode, int choiceCount,
@@ -97,6 +98,16 @@ class RoomController {
     ResponseEntity<RoomView> extend(HttpServletRequest request, @PathVariable String code, @RequestBody ExtendRequest body) {
         OriginPolicy.require(request);
         return ok(rooms.extend(code, TeacherSessions.sessionId(request), body.expiresAt()));
+    }
+
+    @PostMapping("/rooms/{code}/pause")
+    ResponseEntity<RoomView> pause(HttpServletRequest request, @PathVariable String code, @RequestBody PauseRequest body) {
+        OriginPolicy.require(request);
+        if (body.teacherSpeaking() == null || body.stepId() == null || body.pauseVersion() == null) {
+            throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
+        }
+        return ok(rooms.setTeacherSpeaking(code, TeacherSessions.sessionId(request),
+            body.teacherSpeaking(), body.stepId(), body.pauseVersion()));
     }
 
     @GetMapping("/rooms/{code}/screens")

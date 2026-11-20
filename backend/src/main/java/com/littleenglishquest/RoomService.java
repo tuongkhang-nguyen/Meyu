@@ -39,6 +39,8 @@ class RoomService {
     private static final Duration RETAIN_CLOSED = Duration.ofHours(2);
     private static final Duration EXTENSION = Duration.ofHours(1);
     private static final Duration MAX_EXTENSION = Duration.ofHours(2);
+    private static final Duration MAX_PAUSE = Duration.ofMinutes(2);
+    private static final Duration PAUSE_WITHOUT_TEACHER = Duration.ofSeconds(30);
     private static final List<String> AVATARS = List.of(
         "rabbit", "duck", "cow", "pig", "sheep", "chick", "horse", "goat");
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
@@ -86,6 +88,34 @@ class RoomService {
 
     RoomView snapshot(String code, String sessionId) {
         return access(code, room -> room.view(sessionId));
+    }
+
+    RoomView heartbeat(String code, String sessionId) {
+        return access(code, room -> {
+            if (room.pauseExpiresAt != null && room.isTeacher(sessionId)) room.teacherSeenAt = clock.instant();
+            return room.view(sessionId);
+        });
+    }
+
+    RoomView setTeacherSpeaking(String code, String sessionId, boolean speaking, UUID stepId, long pauseVersion) {
+        return access(code, room -> {
+            room.requireActive();
+            room.requireTeacher(sessionId);
+            if (!room.canPause()) throw new RoomError(CONFLICT, "INVALID_STATE");
+            UUID currentStep = room.state == INTRO ? room.introStepId : room.attemptId;
+            if (!currentStep.equals(stepId)) throw new RoomError(CONFLICT, "STALE_ATTEMPT");
+            if (speaking == (room.pauseExpiresAt != null)) return room.view(sessionId);
+            if (room.pauseVersion != pauseVersion) throw new RoomError(CONFLICT, "STALE_PAUSE");
+            if (speaking) {
+                room.teacherSeenAt = clock.instant();
+                room.pauseExpiresAt = room.teacherSeenAt.plus(MAX_PAUSE);
+                room.pauseVersion++;
+            } else {
+                room.clearPause();
+            }
+            room.revision++;
+            return room.view(sessionId);
+        });
     }
 
     RoomView extend(String code, String sessionId, Instant expectedExpiry) {
@@ -412,6 +442,7 @@ class RoomService {
         return access(code, room -> {
             room.requireActive();
             String player = room.requireChildKey(sessionId);
+            if (room.pauseExpiresAt != null) throw new RoomError(CONFLICT, "TEACHER_SPEAKING");
             if (room.state == INTRO || room.mode == GameDeck.Mode.SAY_IT) {
                 throw new RoomError(CONFLICT, "INVALID_STATE");
             }
@@ -561,6 +592,9 @@ class RoomService {
         Instant purgeAt;
         RoomView.Report report;
         Instant choicesOpenAt;
+        Instant pauseExpiresAt;
+        Instant teacherSeenAt;
+        long pauseVersion;
         RoomRelay relay;
 
         Room(String code, String teacher, Instant expiresAt, GameDeck game, String lessonName, String teacherName,
@@ -689,6 +723,7 @@ class RoomService {
         }
 
         void showIntro(int index) {
+            clearPause();
             introIndex = index;
             introStepId = UUID.randomUUID();
             state = INTRO;
@@ -710,6 +745,7 @@ class RoomService {
         }
 
         void open(int index) {
+            clearPause();
             attemptNumber = questionIndex == index ? attemptNumber + 1 : 1;
             questionIndex = index;
             attemptId = UUID.randomUUID();
@@ -729,6 +765,7 @@ class RoomService {
         }
 
         void advance() {
+            clearPause();
             int next = questionIndex + 1;
             if (next < totalRounds) {
                 open(next);
@@ -751,6 +788,7 @@ class RoomService {
         }
 
         void reveal() {
+            clearPause();
             if (mode == GameDeck.Mode.SAY_IT) choices.forEach(this::recordChoice);
             long correct = choices.values().stream().filter(question().answer()::equals).count();
             int needed = Math.ceilDiv(players.size() * STAR_THRESHOLD_PERCENT, 100);
@@ -772,7 +810,22 @@ class RoomService {
         void expire(Instant now) {
             if (state != CLOSED && !now.isBefore(expiresAt)) {
                 end("ROOM_EXPIRED", now);
+            } else if (pauseExpiresAt != null && (!now.isBefore(pauseExpiresAt)
+                    || !now.isBefore(teacherSeenAt.plus(PAUSE_WITHOUT_TEACHER)))) {
+                clearPause();
+                revision++;
             }
+        }
+
+        boolean canPause() {
+            return state == INTRO || state == ROUND_OPEN && mode != GameDeck.Mode.SAY_IT && relay == null;
+        }
+
+        void clearPause() {
+            if (pauseExpiresAt == null) return;
+            pauseExpiresAt = null;
+            teacherSeenAt = null;
+            pauseVersion++;
         }
 
         boolean canExtend() {
@@ -780,6 +833,7 @@ class RoomService {
         }
 
         void end(String reason, Instant now) {
+            clearPause();
             state = CLOSED;
             endReason = reason;
             purgeAt = now.plus(RETAIN_CLOSED);
@@ -840,7 +894,7 @@ class RoomService {
                 : null;
             RoomView.RoomInfo info = new RoomView.RoomInfo(code, gameId, state, revision, starredRounds.size(), mode, totalRounds,
                 teacherName, speaking ? spokenReady.size() : choices.size(), players.size(), showReadingPrompt, autoReview, timing,
-                expiresAt, canExtend());
+                expiresAt, canExtend(), pauseExpiresAt != null, pauseVersion);
             if (state == CLOSED) {
                 return new RoomView.Ended(info, endReason);
             }

@@ -111,7 +111,11 @@ export function useRoom(code) {
       }
       socket.onclose = schedule
       heartbeat = setInterval(() => {
-        if (socket?.readyState === WebSocket.OPEN) socket.send('sync')
+        if (socket?.readyState !== WebSocket.OPEN) return
+        const view = latest.current
+        const teacherHeartbeat = status === 'connected' && Date.now() - lastFrame < checkingAfter &&
+          view?.role === 'teacher' && view.room.teacherSpeaking
+        socket.send(teacherHeartbeat ? 'sync-live' : 'sync')
       }, heartbeatInterval)
       watchFrames()
     }
@@ -179,7 +183,7 @@ export function useRoom(code) {
     try {
       return accept(await fetchJson('/api/rooms/' + code + '/' + action, body, signal))
     } catch (failure) {
-      if (!signal?.aborted && ['STALE_ATTEMPT', 'STALE_GAME', 'INVALID_STATE', 'NETWORK'].includes(failure.code)) {
+      if (!signal?.aborted && ['STALE_ATTEMPT', 'STALE_GAME', 'STALE_PAUSE', 'TEACHER_SPEAKING', 'INVALID_STATE', 'NETWORK'].includes(failure.code)) {
         refresh.current?.()
       }
       throw failure

@@ -25,6 +25,86 @@ class RoomServiceTest {
         Duration.ZERO, updates::add);
 
     @Test
+    void teacherSpeakingBlocksChoicesWithoutMovingTheOriginalChoiceWindow() {
+        var timed = new RoomService(clock, Duration.ofHours(2), Duration.ofSeconds(3), updates::add);
+        String code = ((RoomView.Teacher) timed.create("teacher", FARM)).room().code();
+        timed.join(code, "child", "rabbit", "An");
+        var open = (RoomView.Teacher) timed.command(code, "teacher", START, null, null);
+        var round = open.round();
+        UUID step = round.attemptId();
+        long version = open.room().pauseVersion();
+        assertError("TEACHER_ONLY", () -> timed.setTeacherSpeaking(code, "child", true, step, version));
+
+        var paused = (RoomView.Teacher) timed.setTeacherSpeaking(code, "teacher", true, step, version);
+        assertThat(paused.room().teacherSpeaking()).isTrue();
+        assertThat(paused.room().timing().choicesOpenAt()).isEqualTo(open.room().timing().choicesOpenAt());
+        assertError("TEACHER_SPEAKING", () -> timed.choose(code, "child", round.roundId(), step, "duck"));
+
+        var resumed = (RoomView.Teacher) timed.setTeacherSpeaking(code, "teacher", false, step, paused.room().pauseVersion());
+        assertThat(resumed.room().teacherSpeaking()).isFalse();
+        assertError("ROUND_NOT_READY", () -> timed.choose(code, "child", round.roundId(), step, "duck"));
+        assertError("STALE_PAUSE", () -> timed.setTeacherSpeaking(code, "teacher", true, step, version));
+        clock.advance(Duration.ofSeconds(3));
+        timed.choose(code, "child", round.roundId(), step, "duck");
+        timed.setTeacherSpeaking(code, "teacher", true, step, resumed.room().pauseVersion());
+        var revealed = (RoomView.Teacher) timed.command(code, "teacher", REVEAL, round.roundId(), step);
+        assertThat(revealed.room().teacherSpeaking()).isFalse();
+        assertThat(revealed.room().stars()).isOne();
+        assertError("INVALID_STATE", () -> timed.setTeacherSpeaking(code, "teacher", true, step, revealed.room().pauseVersion()));
+    }
+
+    @Test
+    void teacherSpeakingExpiresWithOrWithoutTeacherHeartbeats() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "child", "rabbit", "An");
+        var open = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        UUID step = open.round().attemptId();
+        var paused = (RoomView.Teacher) rooms.setTeacherSpeaking(code, "teacher", true, step, open.room().pauseVersion());
+        for (int i = 0; i < 5; i++) {
+            clock.advance(Duration.ofSeconds(20));
+            assertThat(((RoomView.Teacher) rooms.heartbeat(code, "teacher")).room().teacherSpeaking()).isTrue();
+        }
+        clock.advance(Duration.ofSeconds(19));
+        var duplicate = (RoomView.Teacher) rooms.setTeacherSpeaking(code, "teacher", true, step, open.room().pauseVersion());
+        assertThat(duplicate.room().revision()).isEqualTo(paused.room().revision());
+        clock.advance(Duration.ofSeconds(1));
+        rooms.tickRooms();
+        var expired = (RoomView.Child) rooms.snapshot(code, "child");
+        assertThat(expired.room().teacherSpeaking()).isFalse();
+        assertThat(expired.room().revision()).isEqualTo(paused.room().revision() + 1);
+
+        rooms.setTeacherSpeaking(code, "teacher", true, step, expired.room().pauseVersion());
+        clock.advance(Duration.ofSeconds(29));
+        assertThat(((RoomView.Child) rooms.heartbeat(code, "child")).room().teacherSpeaking()).isTrue();
+        assertThat(((RoomView.Teacher) rooms.snapshot(code, "teacher")).room().teacherSpeaking()).isTrue();
+        clock.advance(Duration.ofSeconds(1));
+        rooms.tickRooms();
+        assertThat(((RoomView.Child) rooms.snapshot(code, "child")).room().teacherSpeaking()).isFalse();
+    }
+
+    @Test
+    void teacherCanPauseAnIntroductionButNotAnActiveSpeakingOrRelayTurn() {
+        var decks = List.of(
+            GameDeck.build(GameDeck.Mode.SAY_IT, 0, FARM.cards(), false),
+            GameDeck.build(GameDeck.Mode.RELAY, 2, List.of(FARM.cards().get(0), FARM.cards().get(1),
+                FARM.cards().get(2), new Lesson.Card("horse", "Ngựa", new Lesson.Picture(Lesson.PictureKind.ANIMAL, "a7"), "")), false));
+        for (GameDeck deck : decks) {
+            String code = ((RoomView.Teacher) rooms.create("teacher", deck, null, null, true)).room().code();
+            rooms.join(code, "an", "rabbit", "An");
+            rooms.join(code, "bao", "duck", "Bảo");
+            var intro = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+            var paused = (RoomView.Teacher) rooms.setTeacherSpeaking(code, "teacher", true, intro.intro().stepId(),
+                intro.room().pauseVersion());
+            var next = (RoomView.Teacher) rooms.command(code, "teacher", INTRO_NEXT, null, intro.intro().stepId());
+            assertThat(paused.room().teacherSpeaking()).isTrue();
+            assertThat(next.room().teacherSpeaking()).isFalse();
+            var round = (RoomView.Teacher) rooms.command(code, "teacher", SKIP_INTRO, null, next.intro().stepId());
+            assertError("INVALID_STATE", () -> rooms.setTeacherSpeaking(code, "teacher", true,
+                round.round().attemptId(), round.room().pauseVersion()));
+        }
+    }
+
+    @Test
     void rejoinMovesTheSameSeatAndResultsEvenInAFullRoom() {
         String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
         rooms.join(code, "old", "rabbit", "An");

@@ -349,13 +349,21 @@ export function Teacher({ view, connected, connection, action, operation, action
     <Icon name="users" size={19} /> <span>Quan sát bé</span>
   </button>
 
+  const pauseButton = <button type="button" className="button secondary teacher-speaking-toggle" aria-label="Cô đang nói"
+    aria-pressed={Boolean(room.teacherSpeaking)} disabled={block} onClick={() => action('pause', {
+      teacherSpeaking: !room.teacherSpeaking, stepId: intro?.stepId ?? attempt, pauseVersion: room.pauseVersion,
+    })}>
+    <Icon name="ear" size={18} /> Cô đang nói{room.teacherSpeaking && ' · Đang bật'}
+  </button>
+
   const controls = standardRound && <section className="round-control teacher-livebar" aria-label="Điều khiển câu hiện tại"
     data-round-status={revealed ? 'revealed' : allSubmitted ? 'ready' : 'waiting'}>
     <div className="round-control-progress">
       <div className="round-control-status" role="status">
         <strong>{count}</strong>
         <span>{revealed ? speaking ? 'Đã chốt đánh giá luyện nói' : 'Đã hiện đáp án'
-          : !connected ? connectionMessages[connection] : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
+          : !connected ? connectionMessages[connection] : room.teacherSpeaking ? 'Cả lớp đang nghe cô.'
+            : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
             : speaking ? 'Cô đánh giá từng bé.' : allSubmitted ? 'Cả lớp đã chọn.'
               : `Còn ${remaining} bé chưa chọn · Chờ thêm hoặc nhắc`}</span>
       </div>
@@ -372,6 +380,7 @@ export function Teacher({ view, connected, connection, action, operation, action
       </button>
     </div>
     <div className="teacher-round-secondary">
+      {!revealed && !speaking && pauseButton}
       {!revealed && <button type="button" className="button quiet danger-action" disabled={block} onClick={() => command('SKIP_ROUND')}>
         <Icon name="arrow" size={18} /> {pendingCommand === 'SKIP_ROUND' ? 'Đang bỏ qua câu…' : 'Bỏ qua câu'}
       </button>}
@@ -480,6 +489,7 @@ export function Teacher({ view, connected, connection, action, operation, action
                   onClick={() => command('INTRO_PREV')}>{pendingCommand === 'INTRO_PREV' ? 'Đang chuyển thẻ…' : 'Thẻ trước'}</button>
                 <button type="button" className="button quiet" disabled={block}
                   onClick={() => command('SKIP_INTRO')}>{pendingCommand === 'SKIP_INTRO' ? 'Đang vào chơi…' : 'Bỏ qua giới thiệu'}</button>
+                {pauseButton}
               </div>
             </> : relay ? <RelayTeacherRound view={view} imageRoot={imageRoot} stageTitle={stageTitle} /> : <>
               <div className="teacher-round-meta">

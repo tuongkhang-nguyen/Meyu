@@ -183,7 +183,7 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
     room.state === 'LOBBY' && editPanel?.gameId === room.gameId ? editPanel.value
       : room.state === 'FINISHED' && returned && finishedPage.waiting ? 'WAITING' : 'MAIN'
   )
-  const pendingHelp = preview ? null : view.screenHelp
+  const pendingHelp = preview || room.teacherSpeaking ? null : view.screenHelp
   const help = pendingHelp?.expiresAt > Date.now() ? pendingHelp : null
 
   useScreenSignal({
@@ -203,7 +203,12 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   }, [help?.id, help?.action, help?.expiresAt, room.gameId])
 
   let stage
-  if (room.state === 'FINISHED') {
+  if (room.teacherSpeaking) {
+    stage = <section className="child-page play-board teacher-speaking-cover" role="status">
+      <div className={'lobby-avatar ' + view.avatar}><Animal animal={view.avatar} /></div>
+      <h1>Cô đang nói, các con nghe cô nhé</h1>
+    </section>
+  } else if (room.state === 'FINISHED') {
     const openPage = waiting => setFinishedPage({ gameId: room.gameId, waiting })
     stage = panel === 'WAITING' ? <ChildLobby view={view} showResults={() => openPage(false)} />
       : <ChildResults view={view} animate={liveFinish && !returned} onLobby={() => openPage(true)} />
@@ -299,6 +304,7 @@ function Room({ route }) {
   const roundKey = view?.intro?.stepId ?? view?.round?.attemptId ?? view?.room.gameId
   const currentAction = operation?.roundKey === roundKey ? operation : null
   const teacherPage = route.page === 'teacher'
+  const actionsReady = connected && (view?.role !== 'child' || !view.room.teacherSpeaking)
 
   useEffect(() => {
     const request = activeAction.current
@@ -311,7 +317,7 @@ function Room({ route }) {
 
   async function action(endpoint, body) {
     const active = activeAction.current
-    if (!connected || (active && (teacherPage || active.roundKey === roundKey))) return
+    if (!actionsReady || (active && (teacherPage || active.roundKey === roundKey))) return
     const controller = new AbortController()
     const request = { roundKey, endpoint, body, pending: true, controller }
     activeAction.current = request
@@ -325,7 +331,7 @@ function Room({ route }) {
       if (activeAction.current === request) {
         const recovering = failure.code === 'STALE_ATTEMPT' || failure.code === 'NETWORK'
         if (recovering) setRecovery({ endpoint, roundKey, code: failure.code, message: failure.message })
-        setOperation(recovering || endpoint === 'game' || ['RELAY_TRY_AGAIN', 'ROOM_SYNCING'].includes(failure.code)
+        setOperation(recovering || endpoint === 'game' || ['RELAY_TRY_AGAIN', 'ROOM_SYNCING', 'TEACHER_SPEAKING'].includes(failure.code)
           ? null : { roundKey, endpoint, error: failure.message })
       }
       return { error: failure }
