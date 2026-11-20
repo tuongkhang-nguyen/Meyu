@@ -143,16 +143,6 @@ svg { vertical-align: middle; }
   gap: clamp(32px, 6vw, 80px);
 }
 .hero-copy { padding-block: 14px; }
-.kicker {
-  color: var(--brand);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  letter-spacing: .16em;
-  font-size: .74rem;
-  font-weight: 850;
-}
-.kicker span { background: var(--warning); width: 8px; height: 8px; border-radius: 50%; }
 .hero h1, .child-page h1, .page-heading h1 {
   font-family: inherit;
   font-weight: 700;
@@ -167,7 +157,6 @@ svg { vertical-align: middle; }
 .access-code { display: grid; font-weight: 800; gap: 6px; width: min(100%, 290px); }
 .access-code input { width: 100%; }
 .create-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.hero-meta { display: flex; gap: 8px; align-items: center; margin-top: 17px; color: var(--ink-muted); font-size: .92rem; }
 .hero-illustration {
   padding: 8px;
   border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--surface-raised));
@@ -176,19 +165,6 @@ svg { vertical-align: middle; }
   box-shadow: 0 10px 0 color-mix(in srgb, var(--accent) 30%, var(--surface-raised));
 }
 .farm-art { display: block; width: 100%; height: auto; overflow: hidden; border-radius: 21px; }
-.steps {
-  margin: clamp(44px, 6vw, 78px) 0 0;
-  padding: 23px clamp(16px, 3.2vw, 39px);
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  background: color-mix(in srgb, var(--accent) 20%, var(--surface-raised));
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface-raised));
-  border-radius: 21px;
-}
-.steps li { display: flex; align-items: center; gap: 13px; font-size: 1rem; font-weight: 800; }
-.steps li + li { border-left: 1px solid color-mix(in srgb, var(--accent) 50%, var(--surface-raised)); padding-left: clamp(12px, 3vw, 30px); }
 .step-icon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 15px; }
 .step-icon .star { width: 26px; height: 26px; }
 .mint { background: color-mix(in srgb, var(--brand) 20%, var(--surface-raised)); color: var(--brand); }
@@ -975,8 +951,6 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   .hero-illustration { max-width: 580px; padding: 6px; border-radius: 23px; box-shadow: 0 6px 0 color-mix(in srgb, var(--accent) 30%, var(--surface-raised)); }
   .hero-illustration .farm-art { border-radius: 16px; }
   .hero-illustration .garden-art { border-radius: 16px; }
-  .steps { grid-template-columns: 1fr; gap: 9px; padding: 15px; margin-top: 30px; }
-  .steps li + li { border: 0; padding-left: 0; }
   .room-content { padding-top: 24px; }
   .game-group { grid-template-columns: 1fr; }
   .lesson-details { grid-template-columns: 1fr; }

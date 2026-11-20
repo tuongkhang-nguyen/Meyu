@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Animal, animalNames, Garden, GreetingRabbit, Icon, participantName, Star } from './art.jsx'
+import { Animal, animalNames, Garden, GreetingRabbit, Icon, participantName } from './art.jsx'
 import { AudioProvider, AudioToggle } from './audio.jsx'
 import { ChildResults } from './child-results.jsx'
 import { IntroCard, RoundGame, TeacherSpeakingCue } from './play.jsx'
@@ -37,22 +37,15 @@ function Home() {
     <main className="home shell">
       <section className="hero">
         <div className="hero-copy">
-          <p className="kicker"><span /> TRÒ CHƠI TIẾNG ANH</p>
           <h1>Cùng trồng<br /><em>vườn sao!</em></h1>
-          <p className="hero-description">Soạn bộ từ vựng theo chủ đề buổi học, mời các bé chơi và cùng gom sao.</p>
+          <p className="hero-description">Học từ vựng tiếng Anh qua Meet.</p>
           <div className="home-actions">
-            <a className="button primary hero-button" href="/lessons"><Icon name="book" /> Thư viện bài học</a>
+            <a className="button primary hero-button" href="/lessons"><Icon name="book" /> Bắt đầu buổi học</a>
             <FarmRoomForm />
           </div>
-          <p className="hero-meta"><Icon name="users" size={17} /> Dành cho một cô và 1–6 bé</p>
         </div>
         <div className="hero-illustration"><Garden /></div>
       </section>
-      <ul className="steps" aria-label="Cách chơi">
-        <li><span className="step-icon mint"><Icon name="book" size={23} /></span><span>Soạn thẻ từ vựng</span></li>
-        <li><span className="step-icon peach"><Icon name="link" size={23} /></span><span>Gửi link qua Google Meet</span></li>
-        <li><span className="step-icon honey"><Star /></span><span>Cả lớp cùng nhận sao</span></li>
-      </ul>
     </main>
   </>
 }

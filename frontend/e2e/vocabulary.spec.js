@@ -9,7 +9,7 @@ const weather = [
 
 async function startDraft(page, baseURL, title = 'Weather') {
   await page.goto(baseURL)
-  await page.getByRole('link', { name: 'Thư viện bài học' }).click()
+  await page.getByRole('link', { name: 'Bắt đầu buổi học' }).click()
   await page.getByRole('button', { name: 'Mở thư viện' }).click()
   await page.getByRole('button', { name: 'Bài học mới' }).click()
   await page.getByRole('textbox', { name: 'Tên bài' }).fill(title)

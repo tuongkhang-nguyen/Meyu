@@ -64,6 +64,8 @@ test('one teacher and two children finish the three rounds against the real serv
 
     await teacher.goto(baseURL)
     await expect(teacher.getByRole('heading', { name: 'Cùng trồng vườn sao!' })).toBeVisible()
+    await expect(teacher.locator('.hero .primary:visible')).toHaveText('Bắt đầu buổi học')
+    await expect(teacher.getByRole('list', { name: 'Cách chơi' })).toHaveCount(0)
     await teacher.screenshot({ path: testInfo.outputPath('home-desktop.png') })
     await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
     await nameTeacher(teacher)

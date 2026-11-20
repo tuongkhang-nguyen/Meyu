@@ -102,7 +102,7 @@ export function FarmRoomForm() {
   }
 
   return <div className="farm-room-form">
-    <button type="button" className="button secondary hero-button" disabled={pending} onClick={prepareRoom}>
+    <button type="button" className="button quiet hero-button" disabled={pending} onClick={prepareRoom}>
       {pending ? 'Đang mở phòng…' : 'Bài chơi thử'}
     </button>
     <TeacherNameDialog dialogRef={hostDialog} needsCode={needsCode} onCreate={createRoom} options={options}
