@@ -80,6 +80,8 @@ test('one teacher and two children finish the three rounds against the real serv
     expect(await teacher.evaluate(() => navigator.clipboard.readText())).toBe(invite)
     await expect(teacher.getByRole('button', { name: 'Bắt đầu' })).toHaveCount(0)
     await Promise.all([child.goto(invite), friend.goto(invite)])
+    await expect(child.locator('.brand')).toBeVisible()
+    await expect(child.getByRole('link', { name: 'Little English Quest' })).toHaveCount(0)
     await nameChild(child, 'An')
     await nameChild(friend, 'Bảo')
     await child.getByRole('button', { name: 'Chọn Thỏ' }).tap()

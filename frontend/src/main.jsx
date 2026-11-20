@@ -18,11 +18,12 @@ import './teacher.css'
 const title = 'Little English Quest'
 
 function Header({ avatar, name, audio = false, child = false }) {
+  const brand = <>
+    <img src="/art/rabbit.svg" alt="" width="44" height="44" />
+    <span>{title}</span>
+  </>
   return <header className={'topbar' + (audio ? ' has-audio' : '') + (child ? ' child-topbar' : '')}>
-    <a className="brand" href="/">
-      <img src="/art/rabbit.svg" alt="" width="44" height="44" />
-      <span>{title}</span>
-    </a>
+    {child ? <span className="brand">{brand}</span> : <a className="brand" href="/">{brand}</a>}
     {avatar && <div className="avatar-tag">
       <Animal animal={avatar} /><span>{participantName({ name, avatar })}</span>
     </div>}
