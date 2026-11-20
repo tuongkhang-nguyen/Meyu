@@ -38,7 +38,7 @@ test('a teacher hands off a seat in a full room while the first browser is conne
     await expect(child.locator('.avatar-tag')).toHaveText('An')
     await expect(child.getByRole('button', { name: 'Vịt, con đã chọn', exact: true })).toBeDisabled()
     await expect(old.getByText(/Cô đã mời con ra khỏi phòng/)).toBeVisible()
-    await expect(teacher.locator('.roster-count')).toHaveText('1/6 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/6 bé đã chọn')
     const reuse = await old.request.post(api + '/rejoin', { headers, data: { code: ticket } })
     expect(await reuse.json()).toEqual({ code: 'REJOIN_INVALID' })
   } finally {

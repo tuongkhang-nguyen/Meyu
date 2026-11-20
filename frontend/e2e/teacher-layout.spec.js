@@ -38,7 +38,7 @@ test('the full title fits at 280px and starting by keyboard focuses the next sta
   }
 })
 
-test('the teacher keeps the round action in view and can filter a full roster', async ({ page, playwright, baseURL }, testInfo) => {
+test('the teacher keeps the round action in view and sees unanswered pupils first', async ({ page, playwright, baseURL }, testInfo) => {
   const title = 'Vườn từ vựng tiếng Anh của lớp Mầm Non với những con vật quen thuộc và các bạn mới'
   const prompt = 'Look at the three pictures in front of you. Find the little yellow duck next to the blue pond. When you are ready, touch the picture of the duck so we can all say its name together and help it find its friends.'
   const headers = { Origin: baseURL }
@@ -119,16 +119,12 @@ test('the teacher keeps the round action in view and can filter a full roster', 
     await expect(meter).toHaveAttribute('aria-valuenow', '1')
     const options = page.getByRole('list', { name: 'Các phương án' })
     await expect(options.locator('.teacher-option-count')).toHaveText(['1 bé'])
-    const filters = page.getByRole('group', { name: 'Lọc các bé theo trạng thái' })
-    await filters.getByRole('button', { name: /Đang chờ 5/ }).click()
-    await expect(roster.getByRole('listitem')).toHaveCount(5)
-    await expect(roster.getByRole('button', { name: 'Sửa tên Nguyễn Ngọc Anh rabbit' })).toHaveCount(0)
-    const received = filters.getByRole('button', { name: /Đã gửi 1/ })
-    await received.click()
-    await expect(received).toHaveAttribute('aria-pressed', 'true')
-    await expect(roster.getByRole('listitem')).toHaveCount(1)
-    await expect(roster.getByRole('button', { name: 'Sửa tên Nguyễn Ngọc Anh rabbit' })).toBeVisible()
-    await filters.getByRole('button', { name: /Tất cả 6/ }).click()
+    await expect(page.getByRole('group', { name: 'Lọc các bé theo trạng thái' })).toHaveCount(0)
+    await expect(page.getByText('1/6 bé đã chọn', { exact: true })).toHaveCount(1)
+    const rows = roster.getByRole('listitem')
+    await expect(rows).toHaveCount(6)
+    await expect(rows.first()).toHaveAttribute('data-submitted', 'false')
+    await expect(rows.last()).toContainText('Nguyễn Ngọc Anh rabbit')
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.evaluate(() => scrollTo(0, 0))
     await page.screenshot({ path: testInfo.outputPath('teacher-dashboard-desktop.png') })
@@ -139,10 +135,8 @@ test('the teacher keeps the round action in view and can filter a full roster', 
       snapshot.round.options.map(option => option === duck ? '1 bé' : '0 bé'),
     )
     await expect(page.getByRole('button', { name: 'Câu tiếp theo' })).toBeVisible()
-    await expect(filters.getByRole('button', { name: /Tất cả 6/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(roster.getByRole('listitem')).toHaveCount(6)
-    await filters.getByRole('button', { name: /Bỏ qua 5/ }).click()
-    await expect(roster.getByRole('listitem')).toHaveCount(5)
+    await expect(rows).toHaveCount(6)
+    await expect(rows.first()).toContainText('Đã bỏ qua')
     const retry = page.getByRole('button', { name: 'Cho cả lớp thử lại' })
     await expect(retry).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)

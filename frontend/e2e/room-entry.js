@@ -18,6 +18,6 @@ export async function inviteLink(teacher) {
 }
 
 export async function showAnswers(teacher, players) {
-  await expect(teacher.locator('.roster-count')).toHaveText(`${players}/${players} bé đã chọn`)
+  await expect(teacher.locator('.round-control-status strong')).toHaveText(`${players}/${players} bé đã chọn`)
   await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
 }

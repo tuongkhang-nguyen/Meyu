@@ -93,7 +93,7 @@ test('a lost confirmation reconciles the accepted choice without sending it agai
     silent = true
     await button(child, 'Vịt').click()
     await expect(button(child, 'Vịt, con đã chọn')).toBeDisabled()
-    await expect(teacher.locator('.roster-count')).toHaveText('1/1 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
     expect(submissions).toBe(1)
     await expect(child.getByText('Chưa nhận được xác nhận.', { exact: false })).toHaveCount(0)
   })

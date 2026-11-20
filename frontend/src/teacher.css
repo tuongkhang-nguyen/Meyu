@@ -265,17 +265,6 @@
 .roster-heading h2 svg { flex: none; color: var(--teacher-accent); }
 .roster-count { border-radius: 9px; padding: 5px 8px; color: var(--brand); background: var(--line); font-weight: 800; font-size: .87rem; }
 .roster { min-width: 0; }
-.roster-filters {
-  display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 9px;
-}
-.roster-filters button {
-  display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; min-height: 44px;
-  border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); color: var(--brand);
-  font-size: .8rem; font-weight: 750; cursor: pointer;
-}
-.roster-filters button:hover { background: var(--line); }
-.roster-filters button[aria-pressed='true'] { background: color-mix(in srgb, var(--brand) 10%, var(--surface-raised)); color: var(--brand); border-color: color-mix(in srgb, var(--brand) 25%, var(--surface-raised)); }
-.roster-filters button span { padding-inline: 4px; border-radius: 5px; background: var(--line); font-variant-numeric: tabular-nums; }
 .roster-empty { padding: 22px 12px; text-align: center; border-top: 1px solid var(--teacher-line); color: var(--brand); }
 .roster-empty svg { margin-bottom: 7px; }
 .roster ul {

@@ -150,7 +150,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
       const tapped = await child.locator('.tile-sending').boundingBox()
       await child.touchscreen.tap(tapped.x + tapped.width / 2, tapped.y + tapped.height / 2)
       expect(submittedRequests).toBe(1)
-      await expect(teacher.locator('.roster-count')).toHaveText('0/2 bé đã chọn')
+      await expect(teacher.locator('.round-control-status strong')).toHaveText('0/2 bé đã chọn')
     } finally {
       release()
     }
@@ -160,7 +160,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(child.getByRole('img', { name: 'Gà con đang chờ' })).toBeVisible()
     await expect(child.locator('.waiting-rabbit')).toBeVisible()
     await expect(child.locator('.answer-revealed')).toHaveCount(0)
-    await expect(teacher.locator('.roster-count')).toHaveText('1/2 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/2 bé đã chọn')
     await expect(teacher.getByText('Còn 1 bé chưa chọn · Chờ thêm hoặc nhắc', { exact: true })).toBeVisible()
     await expect(teacher.getByRole('button', { name: 'Hiện đáp án', exact: true })).toBeEnabled()
     await expect(teacher.getByRole('button', { name: 'Câu tiếp theo' })).toHaveCount(0)
@@ -207,7 +207,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
 
     await friend.getByRole('button', { name: wrongTile, exact: true }).tap()
     await expect(friend.locator('.choice-status')).toHaveText(chosen)
-    await expect(teacher.locator('.roster-count')).toHaveText('2/2 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('2/2 bé đã chọn')
     await expect(child.getByRole('heading', { name: 'Đáp án là red!' })).toHaveCount(0)
     await expect(friend.locator('.answer-revealed')).toHaveCount(0)
     await secondContext.setOffline(true)
@@ -233,7 +233,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
 
     await teacher.getByRole('button', { name: 'Cho cả lớp thử lại' }).click()
     await expect(child.locator('.choice-status')).toBeEmpty()
-    await expect(teacher.locator('.roster-count')).toHaveText('0/2 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('0/2 bé đã chọn')
     await child.route('**/choices', route => route.abort('failed'), { times: 1 })
     await child.getByRole('button', { name: 'Hình 1', exact: true }).tap()
     await expect(child.getByRole('alert')).toContainText('Chưa nhận được xác nhận')
@@ -318,7 +318,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(child.locator('.option-grid .tile-chosen .tile-badge.chosen')).toBeVisible()
     await expect(child.locator('.choice-status')).toHaveText(chosen)
     await expect(child.locator('.tile-right, .tile-wrong')).toHaveCount(0)
-    await expect(teacher.locator('.roster-count')).toHaveText('1/1 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     for (const index of expectedWords.keys()) {
       await child.getByRole('button', { name: 'Nghe Hình ' + (index + 1), exact: true }).tap()

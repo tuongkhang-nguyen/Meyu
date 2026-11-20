@@ -99,7 +99,7 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
     await expect(button(replacement, 'Vịt')).toBeEnabled()
     await expect(button(replacement, 'Nghe câu đọc')).toBeEnabled()
     await button(replacement, 'Vịt').click()
-    await expect(teacher.locator('.roster-count')).toHaveText('1/1 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
     await pause.click()
     await expect(listening(replacement)).toBeVisible()
     await button(teacher, 'Hiện đáp án').click()

@@ -133,45 +133,22 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
   const kickDialog = useRef(null)
   const [target, setTarget] = useState(null)
   const [name, setName] = useState('')
-  const [selectionFilter, setSelectionFilter] = useState(null)
   const targetPresent = players.some(player => player.id === target?.id)
   const labels = participantLabels(players)
-  const canFilter = Boolean(round && players.length > 1)
-  const filterScope = round && round.attemptId + (revealed ? ':results' : ':choices')
-  const filter = canFilter && selectionFilter?.scope === filterScope ? selectionFilter.value : 'all'
   const entries = players.map((player, index) => {
-    const submitted = speaking ? (revealed ? player.speakingMark != null : player.spokenReady) : Boolean(player.selection)
-    const correct = speaking ? player.speakingMark : player.correct
-    const status = !submitted ? 'waiting' : revealed && correct === false ? 'practice' : 'submitted'
-    return { player, displayName: labels[index], status }
-  })
-  const visiblePlayers = entries.filter(entry => filter === 'all' || entry.status === filter)
-  const waitingLabel = revealed ? (speaking ? 'Chưa đánh giá' : 'Bỏ qua') : speaking ? 'Đang luyện' : 'Đang chờ'
-  const filters = [
-    ['all', 'Tất cả'],
-    ['waiting', waitingLabel],
-    revealed ? ['practice', 'Cần ôn'] : ['submitted', speaking ? 'Đã báo xong' : 'Đã gửi'],
-  ]
-  const emptyFilter = revealed
-    ? filter === 'practice' ? 'Chưa có bé nào cần ôn lại câu này.' : `Không có bé ở mục “${waitingLabel}”.`
-    : filter === 'waiting' ? 'Cả lớp đã gửi lượt.' : speaking ? 'Chưa có bé nào báo nói xong.' : 'Chưa có bé nào gửi đáp án.'
+    const submitted = Boolean(round && (speaking ? (revealed ? player.speakingMark != null : player.spokenReady) : player.selection))
+    return { player, displayName: labels[index], submitted }
+  }).sort((a, b) => Number(a.submitted) - Number(b.submitted))
 
   return <section className="panel roster" aria-labelledby="roster-title">
     <div className="roster-heading">
       <h2 id="roster-title"><Icon name="users" size={20} /> Các bé trong phòng</h2>
-      <span className="roster-count">{count}</span>
+      {!round && <span className="roster-count">{count}</span>}
     </div>
-    {canFilter && <div className="roster-filters" role="group" aria-label="Lọc các bé theo trạng thái">
-      {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value}
-        onClick={() => setSelectionFilter({ scope: filterScope, value })}>
-        {label} <span>{value === 'all' ? entries.length : entries.filter(entry => entry.status === value).length}</span>
-      </button>)}
-    </div>}
     {players.length === 0 ? <div className="roster-empty"><Icon name="users" size={29} />
       <p>Đang chờ các bé tham gia…</p></div> :
-      visiblePlayers.length === 0 ? <p className="roster-empty" role="status">{emptyFilter}</p> :
-      <ul aria-labelledby="roster-title" tabIndex={0}>{visiblePlayers.map(({ player, displayName, status }) =>
-        <li key={player.id} data-submitted={Boolean(round && status !== 'waiting')} data-screen={screens.get(player.id)?.status}>
+      <ul aria-labelledby="roster-title" tabIndex={0}>{entries.map(({ player, displayName, submitted }) =>
+        <li key={player.id} data-submitted={submitted} data-screen={screens.get(player.id)?.status}>
           <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
           <div className="roster-player">
             <button type="button" className="player-name" disabled={block}
@@ -360,7 +337,7 @@ export function Teacher({ view, connected, connection, action, operation, action
         {connected && <span>{revealed ? speaking ? 'Đã chốt đánh giá luyện nói' : 'Đã hiện đáp án'
           : room.teacherSpeaking ? 'Cả lớp đang nghe cô.'
             : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
-            : speaking ? 'Cô đánh giá từng bé.' : allSubmitted ? 'Cả lớp đã chọn.'
+            : speaking ? 'Cô đánh giá từng bé.' : allSubmitted ? null
               : `Còn ${remaining} bé chưa chọn · Chờ thêm hoặc nhắc`}</span>}
       </div>
       {room.playerCount > 0 && <div className="round-meter" role="progressbar"
