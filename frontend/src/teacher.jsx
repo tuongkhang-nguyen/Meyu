@@ -273,6 +273,8 @@ export function Teacher({ view, connected, connection, action, operation, action
   const observed = players[screenIndex]
   const names = participantLabels(players)
   const observeButton = useRef(null)
+  const stageTitle = useRef(null)
+  const focusAfterStart = useRef(false)
   const game = vocabularyModes[room.mode]
   const speaking = room.mode === 'SAY_IT'
   const lobby = room.state === 'LOBBY'
@@ -297,6 +299,13 @@ export function Teacher({ view, connected, connection, action, operation, action
     revealDialog.current.close()
   }, [attempt, revealed])
 
+  useEffect(() => {
+    if (!lobby && focusAfterStart.current) {
+      focusAfterStart.current = false
+      stageTitle.current?.focus()
+    }
+  }, [lobby])
+
   const command = (command, fields = {}) => action('commands', {
     command,
     gameId: room.gameId,
@@ -304,6 +313,12 @@ export function Teacher({ view, connected, connection, action, operation, action
     attemptId: round?.attemptId ?? intro?.stepId,
     ...fields,
   })
+
+  async function start(event) {
+    focusAfterStart.current = event.detail === 0
+    const result = await command('START')
+    if (!result?.view) focusAfterStart.current = false
+  }
   const nextLabel = round?.number === total ? 'Hoàn thành bài' : 'Câu tiếp theo'
   const roundLabel = revealed ? nextLabel : speaking ? 'Xong vòng này' : 'Hiện đáp án'
   const pendingRoundLabel = !revealed && pendingCommand === 'REVEAL' ? speaking ? 'Đang chốt đánh giá…' : 'Đang công bố…'
@@ -447,14 +462,14 @@ export function Teacher({ view, connected, connection, action, operation, action
               {room.mode === 'RELAY' && players.length === 1 &&
                 <p role="status">Cần thêm một bé để bắt đầu tiếp sức.</p>}
               <div className="teacher-actions lobby-game-actions">
-                {players.length >= (room.mode === 'RELAY' ? 2 : 1) && <button type="button" className="button primary" disabled={block} onClick={() => command('START')}>
+                {players.length >= (room.mode === 'RELAY' ? 2 : 1) && <button type="button" className="button primary" disabled={block} onClick={start}>
                   {pendingCommand === 'START' ? 'Đang bắt đầu…' : 'Bắt đầu'} <Icon name="arrow" />
                 </button>}
                 <RoomGamePicker room={room} lessonName={lessonName} action={action}
                   blocked={block} pending={operation?.endpoint === 'game'} />
               </div>
             </> : intro ? <>
-              <div className="teacher-round-meta"><h2 id="teacher-stage-title">Giới thiệu từ</h2></div>
+              <div className="teacher-round-meta"><h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Giới thiệu từ</h2></div>
               <IntroCard card={intro} imageRoot={imageRoot} teacher />
               <div className="teacher-actions intro-actions">
                 <button type="button" className="button primary" disabled={block} onClick={() => command('INTRO_NEXT')}>
@@ -466,7 +481,7 @@ export function Teacher({ view, connected, connection, action, operation, action
                 <button type="button" className="button quiet" disabled={block}
                   onClick={() => command('SKIP_INTRO')}>{pendingCommand === 'SKIP_INTRO' ? 'Đang vào chơi…' : 'Bỏ qua giới thiệu'}</button>
               </div>
-            </> : relay ? <RelayTeacherRound view={view} imageRoot={imageRoot} /> : <>
+            </> : relay ? <RelayTeacherRound view={view} imageRoot={imageRoot} stageTitle={stageTitle} /> : <>
               <div className="teacher-round-meta">
                 <div className="teacher-round-index">
                   <span>Câu {round.number}/{total}</span>
@@ -478,7 +493,7 @@ export function Teacher({ view, connected, connection, action, operation, action
                 <p className="reading-label"><Icon name="book" size={17} /> {
                   game?.teacherPromptLabel ?? (game ? 'Từ tiếng Anh cần tìm' : 'Câu cô đọc qua Meet')
                 }</p>
-                <h2 className="prompt" id="teacher-stage-title" lang="en" tabIndex={view.prompt.length > 120 ? 0 : undefined}>{view.prompt}</h2>
+                <h2 className="prompt" id="teacher-stage-title" ref={stageTitle} lang="en" tabIndex={view.prompt.length > 120 ? 0 : -1}>{view.prompt}</h2>
                 <SpeakerButton text={view.prompt} label="Nghe thử câu đọc" />
               </div>
               <RoundClue round={round} mode={speaking ? undefined : room.mode} imageRoot={imageRoot} />

@@ -73,6 +73,8 @@ Khi đang chơi, bấm **Quan sát bé** trên thanh điều khiển để mở 
 
 Cô có thể đổi bé trong bảng, bấm **Hiện đáp án** hoặc **Câu tiếp theo** mà vẫn giữ bản xem. Dùng **Thu gọn bản xem** để giữ trạng thái, lựa chọn đã gửi và các nút hỗ trợ.
 
+Khi dùng bàn phím, nhấn Enter ở **Bắt đầu** sẽ đưa focus tới tiêu đề của bước mới. Cô có thể bấm tiêu đề bài để đọc đầy đủ trên màn hẹp.
+
 Bản xem cập nhật khi bé gửi lượt hoặc cô chuyển câu. Trạng thái tab và các bảng bé mở riêng cập nhật sau vài giây. Nhãn cạnh tên cho biết tab trò chơi của bé đang mở, đang ẩn hoặc đã lâu chưa gửi cập nhật.
 
 - **Gửi hướng dẫn** hiện lời nhắc phù hợp với bước của riêng bé.

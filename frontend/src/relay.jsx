@@ -87,12 +87,12 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
   </section>
 }
 
-export function RelayTeacherRound({ view, imageRoot }) {
+export function RelayTeacherRound({ view, imageRoot, stageTitle }) {
   const { relay, room, round } = view
   const { stage, finder, receiver } = relay
   return <>
     <div className="teacher-round-meta">
-      <h2 id="teacher-stage-title">Tiếp sức thắp đèn · {round.number}/{room.totalRounds}</h2>
+      <h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Tiếp sức thắp đèn · {round.number}/{room.totalRounds}</h2>
       <Stars count={room.stars} total={room.totalRounds} compact />
     </div>
     {(stage === 'FIND' || stage === 'PLACE') && <div className="teacher-prompt">

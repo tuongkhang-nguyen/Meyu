@@ -1,5 +1,43 @@
 import { expect, test } from '@playwright/test'
 
+test('the full title fits at 280px and starting by keyboard focuses the next stage', async ({ page, playwright, baseURL }) => {
+  await page.setViewportSize({ width: 280, height: 640 })
+  const headers = { Origin: baseURL }
+  const seat = await playwright.request.newContext({ extraHTTPHeaders: headers })
+  const title = 'Bài học tiếng Anh cho các bé hôm nay với những từ dài và cách trình bày bên cạnh Meet'
+  try {
+    expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBeTruthy()
+    const saved = await page.request.post('/api/lessons', {
+      headers, data: { name: title, cards: [
+        { word: 'blue', picture: { kind: 'EMOJI', value: '🟦' } },
+        { word: 'red', picture: { kind: 'EMOJI', value: '🟥' } },
+        { word: 'green', picture: { kind: 'EMOJI', value: '🟩' } },
+      ] },
+    })
+    expect(saved.ok()).toBeTruthy()
+    const lesson = await saved.json()
+    const opened = await page.request.post('/api/lessons/' + lesson.id + '/rooms', {
+      headers, data: { mode: 'LISTEN_PICTURE', choiceCount: 2, introduceWords: true },
+    })
+    expect(opened.ok()).toBeTruthy()
+    const { room } = await opened.json()
+    expect((await seat.post(baseURL + '/api/rooms/' + room.code + '/join', {
+      data: { avatar: 'rabbit', name: 'An' },
+    })).ok()).toBeTruthy()
+    await page.goto('/teacher/' + room.code)
+    await page.getByRole('button', { name: title, exact: true }).click()
+    const expanded = page.locator('#teacher-full-title')
+    await expect(expanded).toHaveText(title)
+    await expect(expanded).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280)
+    await page.getByRole('button', { name: title, exact: true }).click()
+    await page.getByRole('button', { name: 'Bắt đầu', exact: true }).press('Enter')
+    await expect(page.getByRole('heading', { name: 'Giới thiệu từ', exact: true })).toBeFocused()
+  } finally {
+    await seat.dispose()
+  }
+})
+
 test('the teacher keeps the round action in view and can filter a full roster', async ({ page, playwright, baseURL }, testInfo) => {
   const title = 'Vườn từ vựng tiếng Anh của lớp Mầm Non với những con vật quen thuộc và các bạn mới'
   const prompt = 'Look at the three pictures in front of you. Find the little yellow duck next to the blue pond. When you are ready, touch the picture of the duck so we can all say its name together and help it find its friends.'

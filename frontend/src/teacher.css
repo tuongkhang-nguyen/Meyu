@@ -60,7 +60,7 @@
 }
 .teacher-full-title {
   position: absolute; top: 100%; inset-inline-start: 0; z-index: 5; padding: 10px;
-  width: min(360px, 77vw); border: 1px solid var(--control-border); border-radius: 10px;
+  width: min(360px, 100%); border: 1px solid var(--control-border); border-radius: 10px;
   background: var(--surface-raised); overflow-wrap: anywhere; box-shadow: 0 3px 8px color-mix(in srgb, var(--ink) 14%, transparent);
 }
 .teacher-top .teacher-emblem { background: color-mix(in srgb, var(--teacher-accent) 15%, var(--surface-raised)); color: var(--teacher-accent); }
