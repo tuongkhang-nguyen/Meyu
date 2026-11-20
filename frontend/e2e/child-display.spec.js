@@ -80,7 +80,7 @@ test('a long listening prompt leaves the answers in reach in portrait and landsc
     }
     await cards.first().tap()
     await expect(cards.first()).toHaveAttribute('aria-pressed', 'true')
-    await expect(child.getByText('Chờ xem đáp án nhé!', { exact: true })).toBeVisible()
+    await expect(child.getByText('Con đã chọn!', { exact: true })).toBeVisible()
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     await expect(child.locator('.option-grid .speaker-button')).toHaveCount(3)
     expect((await child.locator('.option-grid .speaker-button').first().boundingBox()).height).toBeGreaterThanOrEqual(56)

@@ -158,7 +158,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(child.locator('.tile-chosen')).toHaveCount(1)
     await expect(child.getByRole('img', { name: 'Thỏ đã chọn' })).toBeVisible()
     await expect(child.getByRole('img', { name: 'Gà con đang chờ' })).toBeVisible()
-    await expect(child.locator('.waiting-rabbit')).toBeVisible()
+    await expect(child.locator('.waiting-rabbit')).toHaveCount(0)
     await expect(child.locator('.answer-revealed')).toHaveCount(0)
     await expect(teacher.locator('.round-control-status strong')).toHaveText('1/2 bé đã chọn')
     await expect(teacher.getByText('Còn 1 bé chưa chọn · Chờ thêm hoặc nhắc', { exact: true })).toBeVisible()
@@ -233,12 +233,12 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await friend.screenshot({ path: testInfo.outputPath('colors-result-360.png') })
 
     await retryRound(teacher)
-    await expect(child.locator('.choice-status')).toBeEmpty()
+    await expect(child.locator('.choice-status')).toHaveText(/Nhìn câu hỏi nhé!|Chuẩn bị chọn…|Chạm để chọn!/)
     await expect(teacher.locator('.round-control-status strong')).toHaveText('0/2 bé đã chọn')
     await child.route('**/choices', route => route.abort('failed'), { times: 1 })
     await child.getByRole('button', { name: 'Hình 1', exact: true }).tap()
     await expect(child.getByRole('alert')).toContainText('Chưa nhận được xác nhận')
-    await expect(child.locator('.choice-status')).toBeEmpty()
+    await expect(child.locator('.choice-status')).toHaveText('Chạm để chọn!')
     await expect(child.getByRole('button', { name: 'Hình 1', exact: true })).toBeEnabled()
     await Promise.all([
       child.getByRole('button', { name: rightTile, exact: true }).tap(),

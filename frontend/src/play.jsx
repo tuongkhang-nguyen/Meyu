@@ -136,11 +136,10 @@ const feedback = {
   revealed: ['eye', 'Mình xem đáp án nhé!'],
 }
 
-function ClassAvatars({ readiness, waiting, speaking }) {
+function ClassAvatars({ readiness, speaking }) {
   const submitted = readiness.filter(player => player.submitted).length
   const readyLabel = speaking ? 'đã báo nói xong' : 'đã chọn'
   return <div className="class-ready">
-    {waiting && <Animal animal="rabbit" className="waiting-rabbit" />}
     <p className="class-ready-count" role="status">{submitted}/{readiness.length} bé {readyLabel}</p>
     <ul role="list" className="class-avatars" aria-label={speaking ? 'Trạng thái luyện nói của lớp' : 'Trạng thái chọn của lớp'}>
       {readiness.map(({ id, avatar, submitted }) => <li key={id}>
@@ -155,7 +154,7 @@ function ClassAvatars({ readiness, waiting, speaking }) {
 }
 
 export function RoundGame({ view, choose, onSpoken, connected = true, pendingChoice, pendingSpoken, liveReveal, readOnly = false }) {
-  const { room, round, avatar, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture,
+  const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture,
     correct, readiness, spokenReady } = view
   const { startEffects, playEffect } = useGameAudio()
   const playedResult = useRef(null)
@@ -182,13 +181,14 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   const status = revealed ? result ?? 'revealed' : selection ? 'chosen' : pendingChoice ? 'sending' : null
   const showPrompt = !revealed && room.showReadingPrompt !== false && spokenPrompt
   const longPrompt = showPrompt && spokenPrompt.length > 85
-  const hasCue = Boolean(showPrompt || round.clue || round.cluePicture)
-  const feedbackBar = <p className={'choice-status' + (focusPictures ? ' sr-only' : '')} role="status">{status && <span className={'choice-feedback ' + status}>
+  const feedbackBar = <p className="choice-status" role="status">{status && <span className={'choice-feedback ' + status}>
     {revealed
       ? <span className="result-medal"><Icon name={feedback[status][0]} size={26} /></span>
       : <Icon name={feedback[status][0]} size={24} />}
     <span>{feedback[status][1]}</span>
   </span>}</p>
+  const instruction = status ? feedback[status] : phase === 'question' ? ['ear', 'Nhìn câu hỏi nhé!']
+    : phase === 'entrance' ? ['wait', 'Chuẩn bị chọn…'] : ['hand', 'Chạm để chọn!']
 
   useEffect(() => {
     if (!readOnly) return () => cancelSpeech()
@@ -213,24 +213,22 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       </h1>
       {room.code && <p className="round-stage">Mình chờ cô nhé!</p>}
       {speaking && <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />}
-    </div> : <div key={attemptId} className={'round-question question-enter' + (avatar ? ' has-mascot' : '')}
-      data-expanded={questionOnly ? 'true' : undefined} data-cue={hasCue ? 'true' : undefined}>
-      {avatar && <span className={'question-mascot ' + avatar} aria-hidden="true"><Animal animal={avatar} /></span>}
+    </div> : <div key={attemptId} className="round-question question-enter"
+      data-expanded={questionOnly && (showPrompt || round.clue || round.cluePicture) ? 'true' : undefined}>
       <div className="round-question-content">
-        <h1>{game?.title ?? 'Nghe và chạm hình'}</h1>
+        {!room.code && <h1>{game?.title ?? 'Nghe và chạm hình'}</h1>}
         {spokenPrompt && <div className="round-listening">
           <SpeakerButton text={spokenPrompt} label="Nghe câu đọc" meetFallback={meetFallback} disabled={teacherSpeaking} />
-          {showPrompt && <p className="child-prompt" data-long={Boolean(longPrompt)}><span>Câu cô đọc</span>{' '}
+          {showPrompt && <p className="child-prompt" data-long={Boolean(longPrompt)}>
             <strong lang="en" tabIndex={longPrompt ? 0 : undefined}>{spokenPrompt}</strong></p>}
         </div>}
         <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
       </div>
     </div>}
-    {teacherSpeaking ? <TeacherSpeakingCue /> : !revealed && !speaking && (room.timing || previewTiming) && <p className="round-stage round-instruction" role="status"
-      data-waiting={Boolean(!connected || selection || phase === 'entrance')}>
-      <Icon name={!connected ? 'wait' : phase === 'question' ? 'ear' : selection || phase === 'entrance' ? 'wait' : 'hand'} size={22} />
-      {!connected ? 'Mình chờ một chút nhé!' : phase === 'question' ? 'Nhìn câu hỏi nhé!' : phase === 'entrance' ? 'Chuẩn bị chọn…'
-        : selection ? 'Chờ xem đáp án nhé!' : 'Chạm để chọn!'}
+    {teacherSpeaking ? <TeacherSpeakingCue /> : !revealed && !speaking && connected && <p
+      className="round-stage round-instruction choice-status" role="status"
+      data-waiting={Boolean(status || phase === 'entrance')}>
+      <Icon name={instruction[0]} size={22} /> {instruction[1]}
     </p>}
     {speaking && <div className="speaking-actions">
       <SpeakerButton text={round.clue} label="Nghe mẫu" meetFallback={meetFallback} />
@@ -277,7 +275,6 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
         </div>
       })}
     </div>}
-    {!revealed && feedbackBar}
     {revealed && !speaking && <section className="answer-card" aria-label="Thẻ đáp án">
       {answerPicture
         ? <Picture picture={answerPicture} imageRoot={imageRoot} lamp />
@@ -289,7 +286,6 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       </div>
       <SpeakerButton text={answerWord} label="Nghe từ đúng" />
     </section>}
-    {!revealed && !questionOnly && readiness?.length > 0 && <ClassAvatars readiness={readiness} speaking={speaking}
-      waiting={Boolean(speaking ? spokenReady : selection)} />}
+    {!revealed && !questionOnly && readiness?.length > 0 && <ClassAvatars readiness={readiness} speaking={speaking} />}
   </section>
 }

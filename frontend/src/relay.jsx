@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Animal, EarnedStars, Icon, Stars } from './art.jsx'
+import { Animal, EarnedStars, Icon, participantName, Stars } from './art.jsx'
 import { useGameAudio } from './audio.jsx'
 import { Picture } from './play.jsx'
 import { useRoundTiming } from './useRoundTiming.js'
@@ -34,6 +34,7 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
   const { startEffects, playEffect } = useGameAudio()
   const [mistake, setMistake] = useState(null)
   const active = stage === 'PLACE' || stage === 'READY' ? receiver : finder
+  const showPartner = active && stage !== 'PLACED' && !(active.avatar === view.avatar && active.name === participantName(view))
   const unlocked = phase === 'choosing'
   const title = {
     WAITING: 'Đợi thêm một bạn nhé!',
@@ -59,12 +60,12 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
       <Stars count={room.stars} total={room.totalRounds} compact animate={Boolean(liveReveal?.earnedStar)} />
     </div>
     <div className="relay-cue" data-active={canAct}>
-      {active && stage !== 'PLACED' && <span className={'question-mascot ' + active.avatar} aria-hidden="true">
+      {showPartner && <span className={'question-mascot ' + active.avatar} aria-hidden="true">
         <Animal animal={active.avatar} />
       </span>}
       <div>
-        <h1>{title}</h1>
-        {active && stage !== 'PLACED' && <p>{active.name}</p>}
+        <h1><Icon name={canAct ? (unlocked ? 'hand' : 'ear') : 'wait'} size={22} /> {title}</h1>
+        {showPartner && <p>{active.name}</p>}
       </div>
     </div>
     {stage === 'FIND' && phase !== 'question' && <div className="option-grid two-options vocabulary-options choices-enter">

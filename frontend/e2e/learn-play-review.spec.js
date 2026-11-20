@@ -117,7 +117,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     const avatarRow = child.getByRole('list', { name: 'Trạng thái chọn của lớp' })
     await expect(avatarRow.getByRole('img', { name: 'Thỏ đã chọn' })).toBeVisible()
     await expect(avatarRow.getByRole('img', { name: 'Gà con đang chờ' })).toBeVisible()
-    await expect(child.locator('.waiting-rabbit')).toHaveCSS('animation-name', 'none')
+    await expect(child.locator('.choices-enter .play-option').first()).toHaveCSS('animation-name', 'none')
     const beforeReveal = await (await friend.request.get(api)).json()
     expect(beforeReveal.readiness).toEqual([
       { id: expect.any(String), avatar: 'rabbit', submitted: true },

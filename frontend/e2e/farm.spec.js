@@ -101,8 +101,8 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(friend.getByRole('button', { name: 'Chọn Thỏ' })).toBeEnabled()
     await friend.getByRole('button', { name: 'Chọn Gà con' }).tap()
     await expect(teacher.locator('.roster-count')).toHaveText('2/6 bé')
-    await expect(child.getByRole('heading', { name: 'Con đã vào phòng!' })).toBeVisible()
-    await expect(friend.getByRole('heading', { name: 'Con đã vào phòng!' })).toBeVisible()
+    await expect(child.getByRole('heading', { name: 'Chào An!' })).toBeVisible()
+    await expect(friend.getByRole('heading', { name: 'Chào Bảo!' })).toBeVisible()
 
     const api = invite.replace('/join/', '/api/rooms/')
     const forbidden = await friend.request.post(api + '/commands', {
@@ -159,7 +159,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(firstName).toBeFocused()
     await expect(child.locator('.choice-status')).toHaveText('Con đã chọn!')
     await expect.poll(() => child.evaluate(() => window.effectNotes)).toEqual([392])
-    await expect(child.getByRole('heading', { name: 'Nghe và chạm hình' })).toBeVisible()
+    await expect(child.getByRole('heading', { name: 'Nghe và chạm hình' })).toHaveCount(0)
     await expect(child.getByRole('img', { name: '0 trên 3 sao' })).toBeVisible()
     await expect.poll(() => childNetwork.frames.some(frame => frame.selection === 'duck')).toBeTruthy()
     await expect.poll(() => childNetwork.responses.some(frame => frame.selection === 'duck')).toBeTruthy()
@@ -254,7 +254,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(friend.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
     await retryRound(teacher)
     for (const page of [child, friend]) {
-      await expect(page.locator('.choice-status')).toBeEmpty()
+      await expect(page.locator('.choice-status')).toHaveText(/Nhìn câu hỏi nhé!|Chuẩn bị chọn…|Chạm để chọn!/)
       await expect(page.getByRole('button', { name: 'Vịt', exact: true })).toBeEnabled()
     }
     const stale = await child.request.post(api + '/choices', {

@@ -49,8 +49,8 @@ test('two children share an avatar and play another lesson in the same room', as
       await edit.getByRole('textbox', { name: 'Tên hiển thị' }).fill(name)
       await edit.getByRole('button', { name: 'Lưu tên' }).click()
     }
-    await expect(child.locator('.avatar-tag')).toHaveText('An')
-    await expect(friend.locator('.avatar-tag')).toHaveText('Bảo')
+    await expect(child.getByRole('heading', { name: 'Chào An!', exact: true })).toBeVisible()
+    await expect(friend.getByRole('heading', { name: 'Chào Bảo!', exact: true })).toBeVisible()
 
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
     await Promise.all([
@@ -110,7 +110,8 @@ test('two children share an avatar and play another lesson in the same room', as
     await expect(friend).toHaveURL(invite)
     await nameChild(guest, 'Linh')
     await expect(guest.getByRole('button', { name: 'Chọn Thỏ', exact: true })).toBeEnabled()
-    for (const page of [child, friend]) await expect(page.getByRole('heading', { name: 'Con đã vào phòng!' })).toBeVisible()
+    await expect(child.getByRole('heading', { name: 'Chào An!' })).toBeVisible()
+    await expect(friend.getByRole('heading', { name: 'Chào Bảo!' })).toBeVisible()
 
     await teacher.getByText('Tổng kết các trò trước', { exact: true }).click()
     await teacher.getByRole('combobox', { name: 'Bài đã chơi' }).selectOption(original.room.gameId)

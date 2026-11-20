@@ -44,15 +44,15 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     })
     expect(early.status()).toBe(409)
     expect(await early.json()).toEqual({ code: 'ROUND_NOT_READY' })
-    await expect(child.locator('.question-mascot use')).toHaveAttribute('href', '/art/animals.svg#a1')
-    await expect(friend.locator('.question-mascot use')).toHaveAttribute('href', '/art/animals.svg#a6')
+    await expect(child.locator('.avatar-tag use')).toHaveAttribute('href', '/art/animals.svg#a1')
+    await expect(friend.locator('.avatar-tag use')).toHaveAttribute('href', '/art/animals.svg#a6')
     await child.screenshot({ path: testInfo.outputPath('question-first-360.png') })
     await expect(child.locator('.choices-enter .play-option').first()).toHaveCSS('animation-name', 'choice-enter')
     await expect(friend.locator('.choices-enter .play-option').first()).toHaveCSS('animation-name', 'none')
     await expect.poll(() => cue.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(expandedSize)
 
     await expect(child.getByText('Chạm để chọn!')).toBeVisible()
-    await expect(child.locator('.question-mascot')).toBeVisible()
+    await expect(child.locator('.question-mascot')).toHaveCount(0)
     await child.screenshot({ path: testInfo.outputPath('choices-360.png') })
     await firstChoice.tap()
     await expect(child.locator('.choice-status')).toHaveText('Con đã chọn!')
@@ -91,7 +91,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
     for (const page of [child, friend]) {
       await expect(page.getByText('Vòng 2/3', { exact: true })).toBeVisible({ timeout: 15_000 })
-      await expect(page.locator('.question-mascot')).toBeVisible()
+      await expect(page.locator('.question-mascot')).toHaveCount(0)
     }
     await openTeacherMenu(teacher, 'Thêm')
     await teacher.getByRole('button', { name: 'Bỏ qua câu', exact: true }).click()

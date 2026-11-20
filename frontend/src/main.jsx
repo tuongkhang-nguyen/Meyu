@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Animal, animalNames, Farm, Garden, GreetingRabbit, Icon, participantName, Star } from './art.jsx'
+import { Animal, animalNames, Garden, GreetingRabbit, Icon, participantName, Star } from './art.jsx'
 import { AudioProvider, AudioToggle } from './audio.jsx'
 import { ChildResults } from './child-results.jsx'
-import { IntroCard, RoundGame, TeacherSpeakingCue, vocabularyModes } from './play.jsx'
+import { IntroCard, RoundGame, TeacherSpeakingCue } from './play.jsx'
 import { RelayChild } from './relay.jsx'
 import { cancelSpeech } from './speech.js'
 import { connectionMessages, isPlayerName, maxDisplayName, messageFor, roomRoute, screenRoute } from './room.js'
@@ -17,7 +17,7 @@ import './teacher.css'
 
 const title = 'Little English Quest'
 
-function Header({ avatar, name, audio = false, child = false }) {
+function Header({ avatar, name, audio = false, child = false, showName = true }) {
   const brand = <>
     <img src="/art/rabbit.svg" alt="" width="44" height="44" />
     <span>{title}</span>
@@ -25,7 +25,7 @@ function Header({ avatar, name, audio = false, child = false }) {
   return <header className={'topbar' + (audio ? ' has-audio' : '') + (child ? ' child-topbar' : '')}>
     {child ? <span className="brand">{brand}</span> : <a className="brand" href="/">{brand}</a>}
     {avatar && <div className="avatar-tag">
-      <Animal animal={avatar} /><span>{participantName({ name, avatar })}</span>
+      <Animal animal={avatar} />{showName && <span>{participantName({ name, avatar })}</span>}
     </div>}
     {audio && <AudioToggle showText={child} />}
   </header>
@@ -117,9 +117,8 @@ function Guest({ view, action, connected, pending }) {
 }
 
 function ChildLobby({ view, action, disabled, showResults, panel, setPanel }) {
-  const { room, avatar } = view
+  const { room } = view
   const [name, setName] = useState(view.name ?? '')
-  const garden = Boolean(vocabularyModes[room.mode])
 
   async function update(endpoint, body) {
     const response = await action(endpoint, body)
@@ -128,15 +127,10 @@ function ChildLobby({ view, action, disabled, showResults, panel, setPanel }) {
 
   return <section className="child-page child-lobby">
     <div className="lobby-ticket">
-      <div className="lobby-scene" aria-hidden="true">
-        {garden ? <Garden /> : <Farm />}
-        <span className={'lobby-character ' + avatar}><Animal animal={avatar} /></span>
-      </div>
       <div className="lobby-entry">
-        <h1>{showResults ? 'Phòng chờ' : 'Con đã vào phòng!'}</h1>
-        <p className="lobby-greeting">Chào <strong>{participantName(view)}</strong>!</p>
-        <p className="lobby-wait"><Icon name="wait" /><span>{showResults ? 'Chờ cô mở trò tiếp theo nhé!'
-          : room.teacherName ? <>Chờ <strong>{room.teacherName}</strong> bắt đầu nhé.</> : 'Chờ cô bắt đầu nhé.'}</span></p>
+        <h1>{showResults ? 'Phòng chờ' : `Chào ${participantName(view)}!`}</h1>
+        <p className="lobby-wait">{showResults ? 'Chờ cô mở trò tiếp theo nhé!'
+          : room.teacherName ? `Chờ cô ${room.teacherName} nhé` : 'Chờ cô bắt đầu nhé'}</p>
         <p className="lobby-count"><Icon name="users" size={18} /> {room.playerCount} bạn trong phòng</p>
       </div>
     </div>
@@ -254,7 +248,7 @@ function StudentScreen({ route }) {
   return <div className="screen-preview-page">
     {error ? <p className="error" role="alert">{error}</p> : !view ? <p role="status">Đang mở bản xem…</p> :
       <div inert>
-        <Header avatar={view.avatar} name={view.name} audio child />
+        <Header avatar={view.avatar} name={view.name} audio child showName={view.room.state !== 'LOBBY'} />
         <main className="shell room-content child-room-content">
           <Child view={view} connected={data.screen.status !== 'STALE'} previewPanel={data.screen.panel} />
         </main>
@@ -368,7 +362,7 @@ function Room({ route }) {
   }
 
   return <>
-    <Header avatar={view?.avatar} name={view?.name} audio child={!teacherPage} />
+    <Header avatar={view?.avatar} name={view?.name} audio child={!teacherPage} showName={view?.room.state !== 'LOBBY'} />
     <main className={'shell room-content' + (!teacherPage ? ' child-room-content' : '')}>
       {notice ? <Notice code={notice} teacher={teacherPage} /> : <>
         {(connection === 'checking' || connection === 'reconnecting') &&

@@ -53,7 +53,7 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
     await expect(pause).toHaveAttribute('aria-pressed', 'true')
     await expect(listening(child)).toBeInViewport()
     await expect(child.locator('.child-prompt')).toContainText('Touch the duck!')
-    await expect(child.locator('.question-mascot use')).toHaveAttribute('href', /#a1$/)
+    await expect(child.locator('.avatar-tag use')).toHaveAttribute('href', /#a1$/)
     const choices = child.locator('.option-grid button')
     await expect(choices).toHaveCount(3)
     for (const choice of await choices.all()) {
