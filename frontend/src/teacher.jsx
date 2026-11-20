@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Animal, EarnedStars, Icon, participantLabels, participantName } from './art.jsx'
 import { AudioToggle, SpeakerButton } from './audio.jsx'
 import { ChoiceContent, choiceLabel, IntroCard, Picture, RoundClue, vocabularyModes } from './play.jsx'
-import { ClassReport } from './report.jsx'
+import { ClassReport, RelayReport } from './report.jsx'
 import { RoomGameHistory, RoomGamePicker } from './room-games.jsx'
 import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
 import { connectionMessages, fetchJson, isPlayerName, maxDisplayName } from './room.js'
@@ -542,13 +542,9 @@ export function Teacher({ view, connected, connection, action, operation, action
             </a>
           </section>
           {relay && <RelayBoard relay={relay} imageRoot={imageRoot} />}
-          {view.report && <ClassReport report={view.report} code={room.code} gameId={room.gameId} lessonName={lessonName} connected={connected} />}
-          {players.length > 0 && <section className="panel finished-screens" aria-label="Màn chơi của các bé">
-            <h2>Màn chơi của các bé</h2>
-            {names.map((name, index) =>
-              <button key={players[index].id} type="button" className="button secondary" onClick={() => setScreenPlayerId(players[index].id)}
-                aria-label={'Xem màn hình ' + name} aria-pressed={screenPlayerId === players[index].id}><Icon name="eye" size={17} /> {name}</button>)}
-          </section>}
+          {view.report && <ClassReport report={view.report} code={room.code} gameId={room.gameId} lessonName={lessonName} connected={connected}
+            activePlayers={players} onObserve={openMonitor} observedId={screenPlayerId} />}
+          {relay && players.length > 0 && <RelayReport players={players} names={names} onObserve={openMonitor} observedId={screenPlayerId} />}
         </> : <div className={'teacher-grid' + (liveRound ? ' teacher-grid-live' : '')}>
           <section className="panel teacher-main" aria-labelledby="teacher-stage-title">
             {lobby ? <>

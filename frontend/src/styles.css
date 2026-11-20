@@ -100,7 +100,14 @@ svg { vertical-align: middle; }
 .class-report thead th { color: var(--ink-muted); font-size: .9rem; }
 .class-report tbody tr:focus-within { background: var(--brand-soft); }
 .report-player { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
-.report-player time { display: block; color: var(--ink-muted); font-size: .78rem; font-weight: 500; }
+.class-report th time { display: block; color: var(--ink-muted); font-size: .78rem; font-weight: 500; }
+.report-observe {
+  display: inline-flex; gap: 5px; align-items: center; min-height: 44px; min-width: 44px;
+  padding: 4px; border: 0; border-radius: 8px; background: transparent; color: var(--brand);
+  text-align: start; overflow-wrap: anywhere; cursor: pointer;
+}
+.report-observe:hover, .report-observe[aria-pressed='true'] { background: var(--line); }
+.report-observe > svg { flex: none; }
 .report-score { color: var(--brand); font-weight: 800; white-space: nowrap; }
 .report-participation { color: var(--teacher-accent); font-weight: 800; }
 .report-score svg { margin-left: 2px; }
@@ -1010,6 +1017,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   .editor-toolbar .create-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .editor-toolbar .create-actions .primary { grid-column: 1 / -1; }
   .class-report .report-player { flex-wrap: wrap; }
+  .report-observe { flex-wrap: wrap; }
   .class-report .report-score { white-space: normal; }
   .finish-hero .finish-scene { aspect-ratio: 2.7; }
   .finish-hero .finish-body { padding: 12px; }

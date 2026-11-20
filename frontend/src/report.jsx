@@ -10,7 +10,29 @@ function WordChip({ term }) {
   </span>
 }
 
-export function ClassReport({ report, code, gameId, lessonName, connected }) {
+function ReportPupil({ player, name, observe, observed }) {
+  const avatar = <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
+  return <>
+    {observe ? <button type="button" className="report-observe" aria-label={'Xem màn hình ' + name}
+      aria-pressed={observed} onClick={event => observe(player.id, event.currentTarget)}>
+      {avatar}<strong>{name}</strong><Icon name="eye" size={17} />
+    </button> : <div className="report-player">{avatar}<strong>{name}</strong></div>}
+    {player.joinedAt && <time dateTime={player.joinedAt}>Vào lúc {joinedTime.format(new Date(player.joinedAt))}</time>}
+  </>
+}
+
+export function RelayReport({ players, names, onObserve, observedId }) {
+  return <section className="panel class-report" aria-labelledby="relay-report-title">
+    <header><h2 id="relay-report-title"><Icon name="users" size={22} /> Tổng kết của lớp</h2></header>
+    <table><thead><tr><th scope="col">Tên bé</th></tr></thead>
+      <tbody>{players.map((player, index) => <tr key={player.id}><th scope="row">
+        <ReportPupil player={player} name={names[index]} observe={onObserve} observed={observedId === player.id} />
+      </th></tr>)}</tbody>
+    </table>
+  </section>
+}
+
+export function ClassReport({ report, code, gameId, lessonName, connected, activePlayers, onObserve, observedId }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
@@ -80,13 +102,8 @@ export function ClassReport({ report, code, gameId, lessonName, connected }) {
       <thead><tr><th scope="col">Tên bé</th><th scope="col">Đã tham gia</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th></tr></thead>
       <tbody>{report.players.map(player => <tr key={player.id}>
         <th scope="row">
-          <div className="report-player">
-            <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
-            <div>
-              <strong>{names.get(player.id)}</strong>
-              <time dateTime={player.joinedAt}>Vào lúc {joinedTime.format(new Date(player.joinedAt))}</time>
-            </div>
-          </div>
+          <ReportPupil player={player} name={names.get(player.id)} observed={observedId === player.id}
+            observe={activePlayers?.some(current => current.id === player.id) ? onObserve : undefined} />
         </th>
         <td className="report-participation">{player.participatedRounds}/{report.totalRounds} câu</td>
         <td className="report-score">{player.firstCorrect}/{report.totalWords} từ <Icon name="check" size={16} /></td>

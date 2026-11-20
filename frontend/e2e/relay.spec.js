@@ -86,6 +86,9 @@ test('two pupils take turns finding and placing pictures on the same board', asy
     await expect(heading(an, 'Con đặt hình nhé!')).toBeVisible()
     await button(an, 'Đặt cạnh yellow').tap()
     await button(teacher, 'Hoàn thành bài').click()
+    const report = teacher.getByRole('region', { name: 'Tổng kết của lớp' })
+    await expect(report.getByRole('button', { name: 'Xem màn hình An' })).toBeVisible()
+    await expect(report.getByRole('button', { name: 'Xem màn hình Bảo' })).toBeVisible()
     for (const pupil of [an, bao]) {
       await expect(heading(pupil, 'Vườn đèn của chúng mình!')).toBeVisible()
       await expect(board(pupil).getByRole('img', { name: 'red', exact: true })).toBeVisible()
