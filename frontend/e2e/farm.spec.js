@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
 
 function collectSnapshots(page) {
   const frames = []
@@ -183,7 +183,9 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.locator('.teacher-connection')).toHaveText(/Mất kết nối/)
     await expect(teacher.getByRole('heading', { name: 'Touch the duck!' })).toBeVisible()
     await expect(reveal).toBeDisabled()
+    await openTeacherMenu(teacher)
     const close = teacher.getByRole('button', { name: 'Đóng phòng', exact: true })
+    await expect(teacher.getByRole('button', { name: 'Âm thanh', exact: true })).toBeVisible()
     await expect(close).toBeDisabled()
     await friend.getByRole('button', { name: 'Bò', exact: true }).tap()
     await expect(friend.locator('.choice-status')).toHaveText('Con đã chọn!')
@@ -199,11 +201,12 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.locator('.round-control-status strong')).toHaveText('2/2 bé đã chọn')
     await expect(secondRow.locator('.player-selection')).toHaveText('Bò')
 
+    await openTeacherMenu(teacher)
     await close.click()
     const closeDialog = teacher.getByRole('dialog', { name: 'Đóng phòng chơi?' })
     await expect(closeDialog.getByText(/Bài học đã lưu vẫn nằm trong thư viện/)).toBeVisible()
     await closeDialog.getByRole('button', { name: 'Ở lại' }).click()
-    await expect(close).toBeFocused()
+    await expect(teacher.locator('.teacher-top .teacher-menu summary')).toBeFocused()
     await expect(teacher.getByText('Câu 1/3', { exact: true })).toBeVisible()
     await expect(firstRow.locator('.player-selection')).toHaveText('Vịt')
 
@@ -300,6 +303,7 @@ test('one teacher and two children finish the three rounds against the real serv
     }
     await child.screenshot({ path: testInfo.outputPath('finished-mobile.png') })
 
+    await openTeacherMenu(teacher)
     await teacher.getByRole('button', { name: 'Đóng phòng' }).click()
     await teacher.getByRole('dialog').getByRole('button', { name: 'Đóng phòng' }).click()
     await expect(teacher.getByRole('heading', { name: 'Cô đã đóng phòng chơi.' })).toBeVisible()

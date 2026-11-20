@@ -45,7 +45,30 @@ function Invite({ code, primary = false, label = 'Sao chép link' }) {
   </div>
 }
 
-function TeacherHeader({ room, lessonName, connected, connection, lobby }) {
+function TeacherMenu({ label, children }) {
+  const menu = useRef(null)
+  useEffect(() => {
+    function dismiss(event) {
+      if (menu.current?.open && !menu.current.contains(event.target)) menu.current.open = false
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [])
+
+  function handleKey(event) {
+    if (event.key !== 'Escape' || !event.currentTarget.open) return
+    event.stopPropagation()
+    event.currentTarget.open = false
+    event.currentTarget.querySelector('summary').focus()
+  }
+
+  return <details ref={menu} className="teacher-menu" name="teacher-menu" onKeyDown={handleKey}>
+    <summary className="button quiet">{label} <span aria-hidden="true">⋯</span></summary>
+    <div className="teacher-menu-items">{children}</div>
+  </details>
+}
+
+function TeacherHeader({ room, lessonName, connected, connection, lobby, roomMenu }) {
   const [openTitle, setOpenTitle] = useState(null)
   const expanded = openTitle === lessonName
   return <header className="teacher-top">
@@ -55,15 +78,18 @@ function TeacherHeader({ room, lessonName, connected, connection, lobby }) {
         <h1><button type="button" title={lessonName} aria-expanded={expanded} aria-controls={expanded ? 'teacher-full-title' : undefined}
           onClick={() => setOpenTitle(expanded ? null : lessonName)}>{lessonName}</button></h1>
         {expanded && <p className="teacher-full-title" id="teacher-full-title">{lessonName}</p>}
-        {room.teacherName && <p className="teacher-host">Giáo viên <strong>{room.teacherName}</strong></p>}
+        <div className="teacher-context">
+          {room.teacherName && <p className="teacher-host">Giáo viên <strong>{room.teacherName}</strong></p>}
+          <p className="teacher-room-code">Phòng <strong>{room.code}</strong></p>
+        </div>
       </div>
     </div>
     <div className="teacher-tools">
       {!connected && <p role="status" className="teacher-connection">
         <Icon name="wait" size={16} /> {connectionMessages[connection]}
       </p>}
-      <p className="teacher-room-code">Phòng <strong>{room.code}</strong></p>
       {!lobby && <Invite code={room.code} />}
+      {roomMenu}
     </div>
   </header>
 }
@@ -435,7 +461,23 @@ export function Teacher({ view, connected, connection, action, operation, action
   </section>
 
   return <>
-    <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection} lobby={lobby} />
+    <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection} lobby={lobby}
+      roomMenu={<TeacherMenu label="Phòng">
+        {!finished && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM') && <label className="reading-setting">
+          <input type="checkbox" role="switch" checked={pendingReadingPrompt ?? room.showReadingPrompt ?? true} disabled={block}
+            onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
+          <span>Hiện câu đọc trên màn bé</span>
+        </label>}
+        <AudioToggle showText labelWhenMuted="Âm thanh · Đã tắt" />
+        <button type="button" className="button quiet danger-action" disabled={block} onClick={event => {
+          const menu = event.currentTarget.closest('details')
+          menu.open = false
+          menu.querySelector('summary').focus()
+          closeDialog.current.showModal()
+        }}>
+          <Icon name="close" size={18} /> {pendingCommand === 'CLOSE' ? 'Đang đóng phòng…' : 'Đóng phòng'}
+        </button>
+      </TeacherMenu>} />
     {expiryMinutes != null && <div className="room-expiry teacher-expiry">
       <p role="status"><Icon name="wait" /> {expiryMinutes > 0
         ? 'Phòng còn khoảng ' + expiryMinutes + ' phút.' : 'Phòng sắp hết hạn.'}
@@ -566,18 +608,5 @@ export function Teacher({ view, connected, connection, action, operation, action
         roundStatus={standardRound && <PlayerStatus player={observed} round={round} speaking={speaking}
           revealed={revealed} imageRoot={imageRoot} />} />}
     </div>
-    <footer className="teacher-room-footer">
-      {!finished && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM') && <label className="reading-setting">
-        <input type="checkbox" role="switch" checked={pendingReadingPrompt ?? room.showReadingPrompt ?? true} disabled={block}
-          onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
-        <span title="Hiện câu đọc bằng chữ lớn để bé theo dõi qua Meet">Hiện câu đọc trên màn bé</span>
-      </label>}
-      <div className="teacher-close-zone">
-        <AudioToggle />
-        <button type="button" className="button quiet danger-action" disabled={block} onClick={() => closeDialog.current.showModal()}>
-          <Icon name="close" size={18} /> {pendingCommand === 'CLOSE' ? 'Đang đóng phòng…' : 'Đóng phòng'}
-        </button>
-      </div>
-    </footer>
   </>
 }

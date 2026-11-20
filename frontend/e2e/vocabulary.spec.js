@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
 
 const weather = [
   { word: 'sunny', meaning: 'Có nắng', picture: '☀️' },
@@ -139,6 +139,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     expect((await child.request.get(baseURL + replacement)).status()).toBe(403)
     await teacher.getByRole('button', { name: 'Bắt đầu' }).click()
     await expect(teacher.getByRole('heading', { name: weather[1].prompt })).toBeVisible()
+    await openTeacherMenu(teacher)
     const promptSwitch = teacher.getByRole('switch', { name: 'Hiện câu đọc trên màn bé' })
     const childPrompt = child.locator('.child-prompt [lang="en"]')
     await expect(promptSwitch).toBeChecked()

@@ -17,6 +17,12 @@ export async function inviteLink(teacher) {
   return teacher.url().replace(/\/teacher\/([A-HJ-NP-Z2-9]+)$/, '/join/$1')
 }
 
+export async function openTeacherMenu(teacher, name = 'Phòng') {
+  const menu = teacher.locator('.teacher-menu').filter({ has: teacher.getByText(name + ' ⋯', { exact: true }) })
+  if (!(await menu.evaluate(element => element.open))) await menu.locator('summary').click()
+  return menu
+}
+
 export async function showAnswers(teacher, players) {
   await expect(teacher.locator('.round-control-status strong')).toHaveText(`${players}/${players} bé đã chọn`)
   await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()

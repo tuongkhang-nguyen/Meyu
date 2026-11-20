@@ -47,13 +47,13 @@ export function useGameAudio() {
   return useContext(GameAudio)
 }
 
-export function AudioToggle({ showText = false }) {
+export function AudioToggle({ showText = false, labelWhenMuted = 'Đã tắt' }) {
   const { enabled, toggle } = useGameAudio()
   if (!isSpeechSupported() && !isSfxSupported()) return null
   return <button type="button" className="audio-toggle" aria-label="Âm thanh" aria-pressed={enabled}
     title={enabled ? 'Tắt âm thanh' : 'Bật âm thanh'} onClick={toggle}>
     <Icon name={enabled ? 'speaker' : 'muted'} size={showText ? 23 : 26} />
-    {showText && <span aria-hidden="true">{enabled ? 'Âm thanh' : 'Đã tắt'}</span>}
+    {showText && <span aria-hidden="true">{enabled ? 'Âm thanh' : labelWhenMuted}</span>}
   </button>
 }
 

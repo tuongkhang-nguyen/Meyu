@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, showAnswers, openTeacherMenu } from './room-entry.js'
 
 async function tapPicture(page, api, cue, correct = true) {
   const response = await page.request.get(api)
@@ -175,6 +175,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     expect((await repeated.json()).id).toBe(reviewId)
     await teacher.goto(teacherUrl)
     await expect(report).toBeVisible()
+    await openTeacherMenu(teacher)
     await teacher.getByRole('button', { name: 'Đóng phòng', exact: true }).click()
     await teacher.getByRole('dialog', { name: 'Đóng phòng chơi?' }).getByRole('button', { name: 'Đóng phòng' }).click()
     await expect(report).toHaveCount(0)

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
 
 const right = 'Đúng rồi!'
 const wrong = 'Cố lên, mình thử tiếp nhé!'
@@ -198,6 +198,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await secondContext.setOffline(false)
     await expect(friend.getByText('Mất kết nối · Đang nối lại…')).toHaveCount(0)
 
+    await openTeacherMenu(teacher)
     await teacher.getByRole('button', { name: 'Đóng phòng', exact: true }).click()
     const dialog = teacher.getByRole('dialog', { name: 'Đóng phòng chơi?' })
     await expect(dialog.getByText(/Link mời sẽ hết hiệu lực/)).toBeVisible()
@@ -281,6 +282,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     expect(childResult).not.toHaveProperty('players')
     expect(await child.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
     await child.screenshot({ path: testInfo.outputPath('colors-finished-360.png'), animations: 'disabled' })
+    await openTeacherMenu(teacher)
     await teacher.getByRole('button', { name: 'Đóng phòng', exact: true }).click()
     await dialog.getByRole('button', { name: 'Đóng phòng', exact: true }).click()
     for (const page of [child, friend]) await expect(page.getByRole('heading', { name: ended })).toBeVisible()

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild } from './room-entry.js'
+import { nameChild, openTeacherMenu } from './room-entry.js'
 
 test('a pupil without an English voice gets Meet guidance and the teacher can show large print', async ({ page: teacher, browser, baseURL }) => {
   const child = await browser.newPage({ viewport: { width: 360, height: 720 }, reducedMotion: 'reduce' })
@@ -18,11 +18,13 @@ test('a pupil without an English voice gets Meet guidance and the teacher can sh
     await child.goto(baseURL + '/join/' + room.code)
     await nameChild(child, 'An')
     await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
+    await openTeacherMenu(teacher)
     const promptSwitch = teacher.getByRole('switch', { name: 'Hiện câu đọc trên màn bé' })
     await promptSwitch.uncheck()
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
     await expect(child.getByText('Nghe cô đọc qua Meet', { exact: true })).toBeVisible()
     await expect(child.locator('.child-prompt')).toHaveCount(0)
+    await openTeacherMenu(teacher)
     await promptSwitch.check()
     await expect(child.getByRole('button', { name: 'Vịt', exact: true })).toBeEnabled()
     const large = child.locator('.child-prompt strong')
