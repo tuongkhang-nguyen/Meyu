@@ -66,7 +66,11 @@ export function useScreenPolling(path, revision) {
 
 export function ScreenStatus({ screen }) {
   const status = screen?.status ?? 'UNKNOWN'
-  return <span className="student-screen-status" data-status={status}>{screenLabels[status]}</span>
+  const showLabel = status === 'BACKGROUND' || status === 'STALE'
+  return <span className="student-screen-status" data-status={status}
+    role={showLabel ? undefined : 'img'} aria-label={showLabel ? undefined : screenLabels[status]}>
+    {showLabel && screenLabels[status]}
+  </span>
 }
 
 export function ChildGuidance({ view, help, dismiss }) {

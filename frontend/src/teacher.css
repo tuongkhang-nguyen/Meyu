@@ -368,7 +368,7 @@
 .student-screen-status {
   display: inline-flex; align-items: center; gap: 5px; color: var(--brand); font-size: .74rem; font-weight: 700;
 }
-.student-screen-status::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--brand); }
+.student-screen-status::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--ink-muted); }
 .student-screen-status[data-status="VISIBLE"]::before { background: var(--brand); }
 .student-screen-status[data-status="BACKGROUND"]::before { background: var(--warning); }
 .student-screen-status[data-status="STALE"]::before { background: var(--danger); }
