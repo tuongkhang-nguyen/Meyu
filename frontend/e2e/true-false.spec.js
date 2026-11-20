@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameTeacher } from './room-entry.js'
+import { nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 test('a two-card lesson plays both matching and mismatched pictures', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
@@ -25,6 +25,7 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
   const child = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true })
   try {
     await child.goto(invite)
+    await nameChild(child, 'An')
     await child.getByRole('button', { name: 'Chọn Thỏ' }).tap()
     await teacher.getByRole('button', { name: 'Bắt đầu' }).click()
     const answers = []
@@ -44,6 +45,7 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
       await expect(child.getByRole('button', { name: 'Đúng', exact: true })).toBeEnabled()
       await expect(child.getByRole('button', { name: 'Sai', exact: true })).toBeEnabled()
       await child.getByRole('button', { name: expected, exact: true }).tap()
+      await showAnswers(teacher, 1)
       await expect(child.getByRole('heading', { name: `Đáp án là ${expected}!` })).toBeVisible()
       await expect(child.getByRole('region', { name: 'Thẻ đáp án' })).toContainText(card.word)
       await expect(child.getByRole('img', { name: `${index + 1} trên 2 sao` })).toBeVisible()

@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { animalArt, animalNames, Icon } from './art.jsx'
 import { Picture, RoundGame, vocabularyModes } from './play.jsx'
 import { fetchJson, maxDisplayName, messageFor } from './room.js'
-import { lessonDefaults, lessonRoomDefaults, maxLessonCards, quickWords } from './lesson.js'
+import { draftChecklist, gameReadiness, lessonGameGroups, lessonGamePreference, lessonRoomDefaults,
+  maxLessonCards, quickWords, rememberLessonGame } from './lesson.js'
 
 const endpoint = '/api/lessons'
 const imageRoot = endpoint + '/images/'
@@ -24,21 +25,21 @@ function TeacherNameField({ value, setValue, disabled }) {
   </label>
 }
 
-function RoomOptionFields({ options, setOption, disabled }) {
+export function RoomOptionFields({ options, setOption, disabled, mode }) {
   return <fieldset className="room-play-options" disabled={disabled}>
     <legend>Trước khi chơi</legend>
     <label>
       <input type="checkbox" checked={options.introduceWords} onChange={event => setOption('introduceWords', event.target.checked)} />
       Giới thiệu từ trước khi chơi
     </label>
-    <label>
+    {mode !== 'RELAY' && <label>
       <input type="checkbox" checked={options.autoReview} onChange={event => setOption('autoReview', event.target.checked)} />
       Tự chèn vòng ôn
-    </label>
+    </label>}
   </fieldset>
 }
 
-function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption }) {
+function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption, mode }) {
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
   const [accessCode, setAccessCode] = useState('')
   return <dialog ref={dialogRef} className="close-room-dialog host-name-dialog" aria-labelledby="host-name-title">
@@ -57,7 +58,7 @@ function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption 
         <input type="password" required autoComplete="off" value={accessCode}
           onChange={event => setAccessCode(event.target.value)} />
       </label>}
-      <RoomOptionFields options={options} setOption={setOption} />
+      <RoomOptionFields options={options} setOption={setOption} mode={mode} />
       <div className="create-actions">
         <button type="button" className="button secondary" onClick={() => dialogRef.current.close()}>Hủy</button>
         <button className="button primary" disabled={!teacherName.trim()}>Tạo phòng <Icon name="arrow" /></button>
@@ -181,10 +182,12 @@ function LibraryList() {
       if (operation === 'delete') {
         await fetchJson(endpoint + '/' + lesson.id + '/delete', {})
         setLessons(current => current.filter(item => item.id !== lesson.id))
+        setRoomFor(current => current === lesson.id ? null : current)
       } else {
         const created = operation === 'create'
           ? await fetchJson(endpoint, emptyDraft)
           : await fetchJson(endpoint + '/' + lesson.id + '/duplicate', {})
+        if (operation === 'duplicate') rememberLessonGame(created.id, lessonGamePreference(lesson.id))
         location.assign('/lessons/' + created.id)
       }
     } catch (failure) {
@@ -217,7 +220,7 @@ function LibraryList() {
   return <>
     <div className="page-heading library-heading">
       <h1>Thư viện bài học</h1>
-      <button type="button" className="button primary" disabled={working} onClick={() => change('create')}>
+      <button type="button" className={'button ' + (roomFor ? 'secondary' : 'primary')} disabled={working} onClick={() => change('create')}>
         <Icon name="plus" /> Bài học mới
       </button>
     </div>
@@ -227,27 +230,66 @@ function LibraryList() {
       <span className="step-icon mint"><Icon name="book" size={24} /></span>
       <p>Bắt đầu bằng một bài học mới.</p>
     </section>}
-    <ul className="lesson-list">{lessons?.map(lesson => <li className="panel lesson-list-item" key={lesson.id}>
-      <div className="lesson-list-copy">
-        <h2><a href={'/lessons/' + lesson.id}>{lesson.name || 'Bài chưa đặt tên'}</a></h2>
-        <p>{lesson.cardCount} thẻ{lesson.note ? ' · ' + lesson.note : ''}</p>
-      </div>
-      <div className="lesson-list-actions">
-        <button type="button" className="button primary" disabled={working} aria-expanded={roomFor === lesson.id}
-          onClick={() => setRoomFor(roomFor === lesson.id ? null : lesson.id)}>Tạo phòng</button>
-        <a className="button secondary" href={'/lessons/' + lesson.id} aria-label={'Mở bài ' + (lesson.name || 'chưa đặt tên')}>Mở bài</a>
-        <button className="button secondary" disabled={working} onClick={() => change('duplicate', lesson)}>Nhân bản</button>
-        <button className="button quiet" disabled={working} onClick={() => change('delete', lesson)}>Xóa</button>
-      </div>
-      {roomFor === lesson.id && <QuickRoom busy={working} openRoom={settings => createRoom(lesson, settings)}
-        cardCount={lesson.cardCount} />}
-    </li>)}</ul>
+    <ul className="lesson-list">{lessons?.map(lesson => <LibraryLesson key={lesson.id} lesson={lesson} busy={working}
+      open={roomFor === lesson.id} onToggle={() => setRoomFor(roomFor === lesson.id ? null : lesson.id)}
+      onChange={operation => change(operation, lesson)} openRoom={settings => createRoom(lesson, settings)} />)}</ul>
   </>
 }
 
-function QuickRoom({ busy, openRoom, cardCount }) {
-  const [mode, setMode] = useState(lessonDefaults.mode)
-  const [choiceCount, setChoiceCount] = useState(lessonDefaults.choiceCount)
+function LessonCover({ lessonId }) {
+  const cover = useRef(null)
+  const [picture, setPicture] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return
+      observer.disconnect()
+      fetchJson(endpoint + '/' + lessonId, undefined, controller.signal)
+        .then(lesson => { if (!controller.signal.aborted) setPicture(lesson.draft.cards.find(card => card.picture)?.picture) })
+        .catch(() => { /* Keep the default cover when the image information is unavailable. */ })
+    }, { rootMargin: '160px' })
+    observer.observe(cover.current)
+    return () => { controller.abort(); observer.disconnect() }
+  }, [lessonId])
+  return <span ref={cover} className="lesson-cover" aria-hidden="true">
+    {picture ? <Picture picture={picture} imageRoot={imageRoot} /> : <Icon name="book" size={27} />}
+  </span>
+}
+
+function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom }) {
+  const [settings, setSettings] = useState(() => lessonGamePreference(lesson.id))
+  const href = '/lessons/' + lesson.id
+  const name = lesson.name || 'Bài chưa đặt tên'
+  function updateSettings(fields) {
+    const next = { ...settings, ...fields }
+    setSettings(next)
+    rememberLessonGame(lesson.id, next)
+  }
+  return <li className="panel lesson-list-item">
+    <LessonCover lessonId={lesson.id} />
+    <div className="lesson-list-copy">
+      <a href={href} aria-label={'Mở bài ' + (lesson.name || 'chưa đặt tên')}><h2>{name}</h2></a>
+      <p>{lesson.cardCount} thẻ{lesson.note ? ' · ' + lesson.note : ''}</p>
+      <span className="lesson-mode-label"><Icon name={vocabularyModes[settings.mode].icon} size={16} /> {vocabularyModes[settings.mode].title}</span>
+    </div>
+    <div className="lesson-list-actions">
+      <button type="button" className="button secondary lesson-room-launch" disabled={busy} aria-expanded={open}
+        onClick={onToggle}>Tạo phòng <Icon name="arrow" size={17} /></button>
+      <details className="lesson-menu">
+        <summary className="button quiet" aria-label={'Thao tác bài ' + name}><Icon name="more" /></summary>
+        <div className="lesson-menu-actions">
+          <a className="button quiet" href={href}>Mở bài</a>
+          <button type="button" className="button quiet" disabled={busy} onClick={() => onChange('duplicate')}>Nhân bản</button>
+          <button type="button" className="button quiet danger-action" disabled={busy} onClick={() => onChange('delete')}>Xóa</button>
+        </div>
+      </details>
+    </div>
+    {open && <QuickRoom busy={busy} cardCount={lesson.cardCount} settings={settings} updateSettings={updateSettings} openRoom={openRoom} />}
+  </li>
+}
+
+function QuickRoom({ busy, openRoom, cardCount, settings, updateSettings }) {
+  const { mode, choiceCount } = settings
   const fixedCount = vocabularyModes[mode].fixedChoiceCount
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
   const [options, setOptions] = useState(() => lessonRoomDefaults(cardCount))
@@ -260,19 +302,20 @@ function QuickRoom({ busy, openRoom, cardCount }) {
   }}>
     <TeacherNameField value={teacherName} setValue={setTeacherName} disabled={busy} />
     <label>Kiểu chơi
-      <select value={mode} disabled={busy} onChange={event => setMode(event.target.value)}>
+      <select value={mode} disabled={busy} onChange={event => updateSettings({ mode: event.target.value })}>
         {Object.entries(vocabularyModes).map(([key, game]) => <option key={key} value={key}>{game.title}</option>)}
       </select>
     </label>
     <label>Phương án mỗi vòng
       <select value={fixedCount ?? choiceCount} disabled={busy || fixedCount != null}
-        onChange={event => setChoiceCount(Number(event.target.value))}>
+        onChange={event => updateSettings({ choiceCount: Number(event.target.value) })}>
         {fixedCount === 0 ? <option value={0}>Cô đánh giá từng bé</option> : <>
           <option value={2}>2 phương án</option><option value={3}>3 phương án</option>
         </>}
       </select>
     </label>
-    <RoomOptionFields options={options} disabled={busy}
+    {mode === 'RELAY' && <p>{vocabularyModes.RELAY.help}</p>}
+    <RoomOptionFields options={options} disabled={busy} mode={mode}
       setOption={(name, value) => setOptions(current => ({ ...current, [name]: value }))} />
     <button className="button primary" disabled={busy || !teacherName.trim()}>
       {busy ? 'Đang mở phòng…' : 'Mở phòng'} <Icon name="arrow" />
@@ -303,7 +346,19 @@ function FieldError({ error, id }) {
   return error && <p id={id} className="field-error">{messageFor(error.code)}</p>
 }
 
-function PictureEditor({ picture, change, transfer, issue, fieldId }) {
+function cardLabel(card, index) {
+  const word = card?.word?.trim()
+  return word ? `Thẻ “${word}”` : `Thẻ ${index + 1}`
+}
+
+function lessonIssueMessage(failure, cards) {
+  const issue = failure.issues?.[0]
+  if (issue?.cardIndex == null) return failure.message
+  const label = cardLabel(cards[issue.cardIndex], issue.cardIndex)
+  return issue.code === 'REQUIRED_PICTURE' ? label + ' chưa có hình.' : label + '. ' + messageFor(issue.code)
+}
+
+function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
   const fileInput = useRef(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
@@ -327,15 +382,15 @@ function PictureEditor({ picture, change, transfer, issue, fieldId }) {
       body.append('image', file)
       pick(await fetchJson(endpoint + '/images', body))
     } catch (failure) {
-      setError(failure.message)
+      setError(label + '. ' + failure.message)
     } finally {
       transfer(-1)
       setUploading(false)
     }
   }
 
-  return <div className="card-picture-field" tabIndex={-1} aria-invalid={Boolean(issue)}
-    aria-describedby={issue ? fieldId : undefined}>
+  return <div className="card-picture-field" id={fieldId} tabIndex={-1} aria-invalid={Boolean(issue)}
+    aria-describedby={issue ? fieldId + '-error' : undefined}>
     <span className="field-label">Hình minh họa</span>
     <div className="picture-editor">
       <div className="picture-thumbnail">
@@ -358,7 +413,7 @@ function PictureEditor({ picture, change, transfer, issue, fieldId }) {
         onClick={() => pick(option)}><Picture picture={option} imageRoot={imageRoot} /></button>)}
     </div>}
     {error && <p className="field-error" role="alert">{error}</p>}
-    <FieldError error={issue} id={fieldId} />
+    <FieldError error={issue} id={fieldId + '-error'} />
   </div>
 }
 
@@ -414,7 +469,8 @@ function CardEditor({ card, index, total, mode, change, move, remove, transfer, 
         {missing.length > 0 && <p className="card-missing"><Icon name="wait" size={16} />{missing.join(' · ')}</p>}
       </div>
       <PictureEditor picture={card.picture} change={picture => change('picture', picture)} transfer={transfer}
-        issue={issue(index, 'picture')} fieldId={'card-' + card.key + '-picture-error'} />
+        label={cardLabel(card, index)}
+        issue={issue(index, 'picture')} fieldId={'card-' + card.key + '-picture'} />
     </div>
     <details ref={detail} className="card-extra">
       <summary>Nghĩa và câu đọc</summary>
@@ -423,20 +479,32 @@ function CardEditor({ card, index, total, mode, change, move, remove, transfer, 
   </li>
 }
 
-function GameSettings({ mode, setMode, choiceCount, setChoiceCount }) {
+function GameSettings({ mode, setMode, choiceCount, setChoiceCount, checks }) {
   const fixedCount = vocabularyModes[mode].fixedChoiceCount
   return <section className="panel vocabulary-panel">
     <fieldset>
       <legend>Kiểu chơi</legend>
-      <div className="game-grid">
-        {Object.entries(vocabularyModes).map(([code, game]) =>
-          <label key={code} className="game-choice">
-            <input type="radio" name="game" checked={mode === code} onChange={() => setMode(code)} aria-label={game.title} />
-            <span className={'step-icon ' + game.color}><Icon name={game.icon} size={23} /></span>
-            <strong>{game.title}</strong>
-            <span className="game-help">{game.help}</span>
-          </label>
-        )}
+      <div className="game-groups">
+        {lessonGameGroups.map(group => <section key={group.id} className="game-group" data-group={group.id} aria-labelledby={'game-group-' + group.id}>
+          <h2 id={'game-group-' + group.id}>{group.label}</h2>
+          <div className="game-grid">{group.modes.map(code => {
+            const game = vocabularyModes[code]
+            const { requirement, missing } = gameReadiness(code, choiceCount, checks)
+            const description = 'game-requirement-' + code
+            return <label key={code} className="game-choice" data-ready={!missing.length}>
+              <input type="radio" name="game" checked={mode === code} onChange={() => setMode(code)}
+                aria-label={game.title} aria-describedby={description} />
+              <span className="step-icon"><Icon name={game.icon} size={23} /></span>
+              <strong>{game.title}</strong>
+              <span className="game-help">{game.help}</span>
+              <span id={description} className="game-requirement">
+                <span>{requirement}</span>
+                {code === 'RELAY' && <span>{messageFor('RELAY_NEEDS_PLAYERS')}</span>}
+                {missing.length > 0 && <span className="game-missing"><Icon name="wait" size={16} /> {missing.join(' · ')}</span>}
+              </span>
+            </label>
+          })}</div>
+        </section>)}
       </div>
     </fieldset>
     <fieldset className="choice-settings" disabled={fixedCount != null}>
@@ -449,6 +517,40 @@ function GameSettings({ mode, setMode, choiceCount, setChoiceCount }) {
   </section>
 }
 
+function ReadinessChecklist({ checks, minimum, lessonName, ready, sentenceFrame }) {
+  const checklist = useRef(null)
+
+  function jumpTo(id) {
+    const target = document.getElementById(id)
+    if (!target) return
+    const details = target.closest('details')
+    if (details) details.open = true
+    checklist.current.open = false
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'center' })
+  }
+
+  const fields = [
+    ['word', checks.words, 'Thiếu từ'], ['picture', checks.pictures, 'Thiếu hình'],
+    ['meaning', checks.meanings, 'Thiếu nghĩa'],
+  ]
+  if (sentenceFrame) fields.push(['readPrompt', checks.blanks, 'Câu chưa có đúng một chỗ trống'])
+  return <details className="editor-checklist" ref={checklist}>
+    <summary><Icon name={ready ? 'check' : 'wait'} size={18} /> Sẵn sàng tạo phòng <span>{checks.count} thẻ</span></summary>
+    <div className="editor-checklist-content">
+      {!lessonName.trim() && <button type="button" className="button quiet" onClick={() => jumpTo('lesson-name')}>Đặt tên bài</button>}
+      {checks.count < minimum && <button type="button" className="button quiet" onClick={() => jumpTo('add-lesson-card')}>
+        Thêm {minimum - checks.count} thẻ
+      </button>}
+      <ul>{fields.map(([field, cards, label]) => <li key={field}>
+        {cards.length ? <button type="button" className="button quiet" onClick={() => jumpTo('card-' + cards[0].key + '-' + field)}>
+          <Icon name="wait" size={17} /> {label} · {cards.length} thẻ
+        </button> : <span><Icon name="check" size={17} /> {label} · 0 thẻ</span>}
+      </li>)}</ul>
+    </div>
+  </details>
+}
+
 function LessonEditor({ lesson }) {
   const hostDialog = useRef(null)
   const [name, setName] = useState(lesson.draft.name)
@@ -457,9 +559,10 @@ function LessonEditor({ lesson }) {
   const [initialSettings] = useState(() => {
     const query = new URLSearchParams(location.search)
     const mode = query.get('mode')
+    const saved = lessonGamePreference(lesson.id)
     return {
-      mode: Object.hasOwn(vocabularyModes, mode) ? mode : lessonDefaults.mode,
-      choiceCount: query.get('choices') === '3' ? 3 : lessonDefaults.choiceCount,
+      mode: Object.hasOwn(vocabularyModes, mode) ? mode : saved.mode,
+      choiceCount: query.has('choices') ? query.get('choices') === '3' ? 3 : 2 : saved.choiceCount,
       check: query.get('check') === '1',
       introduceWords: query.has('intro') ? query.get('intro') === '1' : undefined,
       autoReview: query.has('review') ? query.get('review') === '1' : undefined,
@@ -484,6 +587,8 @@ function LessonEditor({ lesson }) {
   const draftKey = JSON.stringify(draft)
   const [savedKey, setSavedKey] = useState(draftKey)
   const dirty = savedKey !== draftKey
+  const checks = draftChecklist(cards)
+  const { minimum, missing } = gameReadiness(mode, choiceCount, checks)
   const pendingValidation = useRef(null)
   const nextKey = useRef(cards.length)
   const editorRef = useRef(null)
@@ -498,7 +603,7 @@ function LessonEditor({ lesson }) {
     }, controller.signal).catch(failure => {
       if (!controller.signal.aborted) {
         setIssues(failure.issues ?? [])
-        setError(failure.message)
+        setError(lessonIssueMessage(failure, lesson.draft.cards))
       }
     })
     return () => controller.abort()
@@ -553,32 +658,41 @@ function LessonEditor({ lesson }) {
   async function submit(operation, teacherName) {
     setOperation(operation)
     edited()
+    const validation = operation === 'preview' || operation === 'check' ? new AbortController() : null
+    if (validation) pendingValidation.current = validation
     const settings = { mode, choiceCount: vocabularyModes[mode].fixedChoiceCount ?? choiceCount }
     const play = { draft, ...settings }
     try {
       if (operation === 'save') {
         await fetchJson(url, draft)
         setSavedKey(draftKey)
-      } else if (operation === 'preview') {
-        setPreview(await fetchJson(endpoint + '/preview', play))
-        window.scrollTo(0, 0)
+      } else if (validation) {
+        const checked = await fetchJson(endpoint + '/preview', play, validation.signal)
+        if (validation.signal.aborted) return
+        if (operation === 'check') hostDialog.current.showModal()
+        else {
+          setPreview(checked)
+          window.scrollTo(0, 0)
+        }
       } else {
         const view = await fetchJson(url + '/rooms', { ...(dirty ? play : settings), teacherName, ...roomOptions })
         location.assign('/teacher/' + view.room.code)
       }
     } catch (failure) {
+      if (validation?.signal.aborted) return
       if (failure.issues?.length) {
         setPreview(null)
         setIssues(failure.issues)
       }
-      setError(failure.message)
+      setError(lessonIssueMessage(failure, cards))
     } finally {
+      if (pendingValidation.current === validation) pendingValidation.current = null
       setOperation(null)
     }
   }
 
-  const openRoom = () => hostDialog.current.showModal()
-  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} onCreate={teacherName => submit('room', teacherName)}
+  const openRoom = () => preview ? hostDialog.current.showModal() : submit('check')
+  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} mode={mode} onCreate={teacherName => submit('room', teacherName)}
     options={roomOptions} setOption={(option, value) => setRoomOverrides(current => ({ ...current, [option]: value }))} />
   if (preview) return <>
     {nameDialog}
@@ -599,13 +713,16 @@ function LessonEditor({ lesson }) {
         <p className={'saved-status' + (dirty ? ' unsaved' : '')} role="status">
           <Icon name={dirty ? 'wait' : 'check'} /> {saving ? 'Đang lưu…' : dirty ? 'Chưa lưu' : 'Đã lưu'}
         </p>
+        <ReadinessChecklist checks={checks} minimum={minimum} lessonName={name}
+          ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME'} />
         <div className="create-actions">
           <button type="button" className="button secondary" disabled={blocked} onClick={() => submit('save')}>Lưu bài</button>
           <button type="button" className="button secondary" disabled={blocked} onClick={() => submit('preview')}>
             <Icon name="eye" /> Xem trước
           </button>
           <button type="button" className="button primary" disabled={blocked} onClick={openRoom}>
-            {operation === 'room' ? 'Đang mở phòng…' : dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" />
+            {operation === 'check' ? 'Đang kiểm tra bài…' : operation === 'room' ? 'Đang mở phòng…'
+              : dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" />
           </button>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
@@ -626,8 +743,9 @@ function LessonEditor({ lesson }) {
           <FieldError error={issue(null, 'note')} id="note-error" />
         </div>
       </section>
-      <GameSettings mode={mode} choiceCount={choiceCount}
-        setMode={value => { setMode(value); edited() }} setChoiceCount={value => { setChoiceCount(value); edited() }} />
+      <GameSettings mode={mode} choiceCount={choiceCount} checks={checks}
+        setMode={value => { setMode(value); rememberLessonGame(lesson.id, { mode: value, choiceCount }); edited() }}
+        setChoiceCount={value => { setChoiceCount(value); rememberLessonGame(lesson.id, { mode, choiceCount: value }); edited() }} />
       <section className="panel vocabulary-panel lesson-card-panel">
         <div className="lesson-section-heading">
           <h2>Thẻ từ vựng</h2><span>{cards.length} thẻ</span>
@@ -639,7 +757,7 @@ function LessonEditor({ lesson }) {
             change={(field, value) => changeCard(card.key, field, value)}
             move={moveCard} remove={() => removeCard(card.key)} transfer={offset => setUploads(count => count + offset)} />
         )}</ol>
-        <button type="button" className="button secondary" disabled={cards.length >= maxLessonCards} onClick={addCard}>
+        <button type="button" id="add-lesson-card" className="button secondary" disabled={cards.length >= maxLessonCards} onClick={addCard}>
           <Icon name="plus" /> Thêm thẻ
         </button>
       </section>
@@ -684,11 +802,13 @@ function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
   const [selection, setSelection] = useState(null)
   const [starEarned, setStarEarned] = useState(false)
   const revealed = Boolean(selection)
+  const relay = preview.mode === 'RELAY'
+  const mode = relay ? 'LISTEN_PICTURE' : preview.mode
   const view = {
     ...preview, selection, correct: selection ? selection === preview.answer : null,
-    spokenPrompt: preview.mode === 'LISTEN_PICTURE' ? preview.prompt : null,
-    room: { mode: preview.mode, totalRounds: preview.totalRounds, stars: Number(starEarned),
-      state: revealed ? 'ROUND_REVEALED' : 'ROUND_OPEN', showReadingPrompt: false },
+    spokenPrompt: mode === 'LISTEN_PICTURE' ? preview.prompt : null,
+    room: { mode, totalRounds: preview.totalRounds, stars: Number(starEarned),
+      state: revealed ? 'ROUND_REVEALED' : 'ROUND_OPEN', showReadingPrompt: true },
   }
   return <>
     <div className="page-heading lesson-editor-heading"><h1>Xem trước</h1>
@@ -696,7 +816,7 @@ function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
     </div>
     <div className="preview-instructions">
       <strong>{title}</strong>
-      {preview.mode === 'LISTEN_PICTURE' && <p>Câu cô đọc qua Meet <span lang="en">{preview.prompt}</span></p>}
+      {relay && <p>Xem trước bước tìm hình. Mở phòng với hai bé để thử cả bước trao lượt và đặt hình.</p>}
     </div>
     <RoundGame view={view} onSpoken={() => {
       setSelection(preview.answer)

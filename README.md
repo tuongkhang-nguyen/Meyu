@@ -40,29 +40,45 @@ Trong PowerShell, có thể dùng `npm.cmd run dev -- --port 5174` để truyề
 1. Mở **Thư viện bài học**, nhập mã giáo viên nếu server đã cấu hình, rồi bấm **Bài học mới**. Cô có thể mở lại, nhân bản hoặc xóa bài ngay trong thư viện.
 2. Đặt tên bài và thêm ghi chú nếu cần. Bấm **Nhập nhanh từ vựng** để dán một từ hoặc cụm từ trên mỗi dòng. Cô cũng có thể **Thêm thẻ** từng dòng. Trên mỗi thẻ, mở **Nghĩa và câu đọc** để điền các trường tùy chọn. Dùng nút lên/xuống để đổi thứ tự.
 3. Chọn hình hoặc emoji có sẵn, hoặc tải ảnh JPG, PNG hay WebP, tối đa 5 MB và 16 triệu điểm ảnh. Ảnh hiện ngay trong thẻ để cô đổi hoặc gỡ. Một bài lưu tối đa 30 thẻ.
-4. Chọn **Nghe và chạm hình**, **Nhìn hình, chọn từ** hoặc **Đọc nghĩa, chọn từ**. Mặc định là **Nghe và chạm hình** với 2 phương án. Cô có thể chọn 3 phương án nếu bài có đủ thẻ. Hai kiểu dùng hình yêu cầu hình riêng cho mỗi thẻ. Kiểu đọc nghĩa yêu cầu nghĩa tiếng Việt riêng cho mỗi thẻ. Với kiểu nghe, câu đọc có thể để trống để màn cô hiện từ tiếng Anh.
-5. Bấm **Lưu bài** bất kỳ lúc nào, kể cả khi còn thẻ thiếu dữ liệu. **Xem trước** cho cô thử vòng đầu dưới giao diện của bé. Cô có thể **Tạo phòng** ngay trong thư viện hoặc trên màn soạn. Nút **Lưu và tạo phòng** xuất hiện khi bài đang có thay đổi chưa lưu.
+4. Chọn kiểu chơi. Mặc định là **Nghe và chạm hình** với 2 phương án. Cô có thể chọn 3 phương án nếu bài có đủ thẻ. Các kiểu dùng hình yêu cầu hình riêng cho mỗi thẻ. Kiểu đọc nghĩa yêu cầu nghĩa tiếng Việt riêng cho mỗi thẻ. Với kiểu nghe, câu đọc có thể để trống để màn cô hiện từ tiếng Anh. **Tiếp sức thắp đèn** dùng ít nhất 4 thẻ có hình và cần ít nhất 2 bé.
+5. Bấm **Lưu bài** bất kỳ lúc nào, kể cả khi còn thẻ thiếu dữ liệu. **Xem trước** cho cô thử vòng đầu dưới giao diện của bé. Trên màn soạn, **Tạo phòng** kiểm tra nội dung trước khi hỏi tên cô. Nếu một thẻ chưa hợp lệ, màn hình nêu tên thẻ và đưa con trỏ đến mục cần sửa. Nút **Lưu và tạo phòng** xuất hiện khi bài đang có thay đổi chưa lưu.
 
 Server mở một vòng chính cho mỗi thẻ theo thứ tự cô đã sắp xếp và xáo các lựa chọn trong từng vòng. Phòng giữ phiên bản bài tại lúc mở, vì vậy cô có thể tiếp tục sửa bài gốc cho nhóm khác trong thư viện.
 
 ## Giới thiệu, ôn và tổng kết
 
 - Khi cô tạo phòng từ thư viện, **Giới thiệu từ trước khi chơi** bật mặc định với bài có từ 3 thẻ. **Tự chèn vòng ôn** bật mặc định cho phòng bài học. Bài thử Farm và yêu cầu API cũ bỏ qua hai tùy chọn sẽ bắt đầu chơi ngay và chạy số vòng chính.
-- Trong phần giới thiệu, cô chuyển thẻ hoặc bỏ qua để vào chơi. Màn bé phát từ tiếng Anh khi chuyển thẻ sau khi bé đã tương tác với trang.
+- Trong phần giới thiệu, cô chuyển thẻ hoặc bỏ qua để vào chơi. Bé có thể bấm loa trên thẻ để nghe từ tiếng Anh.
 - Một vòng đạt khi ít nhất 50% số bé trong vòng chọn đúng, làm tròn lên. Khi bật tự ôn, mỗi từ chưa đạt được thêm tối đa một vòng sau hai vòng kế tiếp, hoặc ở cuối bài nếu còn ít vòng hơn. Vòng ôn dùng chung quỹ sao và có thể thêm một sao. **Cho cả lớp thử lại** vẫn dùng cùng vòng hiện tại.
 - Màn tổng kết của cô tính lần trả lời **đầu tiên đã gửi** cho mỗi từ. Lượt bỏ qua được tính là chưa trả lời. Chip từ nhầm ghi một từ mỗi bé từng chọn sai. Danh sách từ khó gồm các từ từng chưa đạt, xếp theo số bé khác nhau chọn sai. Cô có thể **Sao chép tóm tắt** hoặc tạo bài ôn chỉ gồm các thẻ khó, với ảnh của thẻ được giữ lại. Bài ôn có một thẻ vẫn lưu được và mở trong trình soạn bài. Cô có thể thêm thẻ trước khi tạo phòng cho bài đó.
-- Lựa chọn, tên bé và kết quả chỉ nằm trong RAM. Màn tổng kết còn xem được đến khi cô đóng phòng hoặc phòng hết hạn. Bài ôn được cô tạo chỉ lưu từ vựng, nghĩa, hình và câu đọc.
+- Lựa chọn, tên bé và kết quả chỉ nằm trong RAM. Sau khi đổi trò, cô mở **Tổng kết các trò trước** để xem, sao chép hoặc tạo bài ôn từ trò đã chơi. Các tổng kết còn đến khi cô đóng phòng hoặc phòng hết hạn. Bài ôn được cô tạo chỉ lưu từ vựng, nghĩa, hình và câu đọc.
+- Khi hoàn thành, mỗi bé xem số câu mình trả lời đúng và các câu có lần trả lời cuối bị sai. Mỗi câu tính lần nộp cuối, và câu bỏ qua vẫn nằm trong tổng số câu. **Về phòng chờ** giữ bé trong phòng để đợi trò tiếp theo. Bé cũng có thể mở lại kết quả trong lúc chờ.
+- Trong **Tiếp sức thắp đèn**, hai thẻ đầu của bài là hai mốc trên bảng. Mỗi thẻ còn lại là một lượt, lần lượt dùng mốc trái rồi mốc phải. Một bé tìm hình qua câu cô đọc. Khi hình vào giỏ, cô bấm **Trao lượt** để bạn thứ hai đặt hình cạnh mốc theo chỉ dẫn. Hình đặt đúng hiện trên bảng của cả lớp. Cô bấm **Lượt tiếp theo** để đổi vai, hoặc **Bỏ qua lượt** khi cần. Tổng kết của trò tiếp sức là bảng chung và số sao của lớp.
 
 ## Thử vai cô và hai bé
 
-1. Trong trình duyệt thường, tạo bài **Colors**. Dùng **Nhập nhanh từ vựng** để dán `red`, `blue` và `yellow` trên ba dòng. Gắn một hình cho mỗi từ và bấm **Lưu bài**. Khi **Tạo phòng**, nhập tên giáo viên rồi **Sao chép link**. **Bài chơi thử** trên trang chủ mở trò nông trại.
-2. Mở link trong hai hồ sơ trình duyệt độc lập, chẳng hạn một cửa sổ riêng tư của Chrome và một cửa sổ khác của Firefox. Hai tab cùng hồ sơ dùng chung phiên. Bé chạm vào con vật để vào ngay với tên như **Bạn Thỏ**. Bé có thể nhập tên khi vào hoặc thêm tên và đổi con vật trong phòng chờ. Cô bấm vào tên của từng bé để sửa hoặc chọn **Mời bạn ra** nếu cần. Bé được mời ra vẫn có thể vào lại bằng link.
-3. Cô bấm **Bắt đầu** và giới thiệu thẻ nếu đã bật tùy chọn. Trong **Nghe và chạm hình**, cô đọc câu trên màn của cô. Bé thấy lựa chọn của mình và các avatar đã chọn, còn cô thấy lựa chọn của từng bé. Đáp án tự mở khi đủ lượt chọn. Cô cũng có thể bấm **Mở đáp án ngay** để cả lớp đi tiếp khi còn bé chưa chọn.
-4. Mỗi vòng được tối đa một sao nếu ít nhất một nửa số bé trong vòng chọn đúng, làm tròn lên. Bé vào giữa vòng được tính vào ngưỡng. Khi mở sớm, bé chưa chọn vẫn xem được đáp án và được ghi nhận là bỏ qua. **Cho cả lớp thử lại** giữ các sao đã nhận và có thể nhận sao của vòng chưa đạt. Bé mất mạng có thể nối lại với cùng tên, avatar và lựa chọn đã gửi. **Hoàn thành bài** hiện màn chúc mừng sau vòng cuối. Khi cô xác nhận **Đóng phòng**, link mời hết hiệu lực và bài vẫn nằm trong thư viện.
-5. Nút loa phát câu đọc hoặc các phương án tiếng Anh, tùy kiểu chơi. Khi đáp án mở, bé có thể nghe từ đúng và xem hình, nghĩa, câu mẫu theo nội dung cô đã nhập. Trong **Nghe và chạm hình**, mục **Hiện câu đọc trên màn bé** mặc định bật. Cô có thể ẩn dòng chữ, bé vẫn bấm loa để nghe câu. Nút **Âm thanh** trên thanh đầu trang tắt cả phát âm và hiệu ứng trên trình duyệt đang dùng.
-6. Trong lúc chơi, tải lại màn cô hoặc một bé đã chọn hình để kiểm tra phiên được giữ. Có thể tạm ngắt mạng ở một bé, cho cô sang câu mới rồi bật mạng để kiểm tra việc nối lại.
+1. Trong trình duyệt thường, tạo bài **Colors**. Dùng **Nhập nhanh từ vựng** để dán `red`, `blue` và `yellow` trên ba dòng. Gắn một hình cho mỗi từ và bấm **Lưu bài**. Khi **Tạo phòng**, nhập tên giáo viên rồi bấm **Sao chép link mời** ở đầu trang. **Bài chơi thử** trên trang chủ mở trò nông trại.
+2. Mở link trong hai hồ sơ trình duyệt độc lập. Hai tab cùng hồ sơ dùng chung phiên. Bé điền tên rồi chạm vào con vật để vào phòng. Hai bé có thể cùng chọn **Thỏ**. Nếu tên hiển thị trùng, màn cô thêm số thứ tự để phân biệt từng bé. Bé có thể đổi tên và con vật trong phòng chờ. Cô bấm vào tên của từng bé để sửa hoặc chọn **Mời bạn ra** nếu cần. Bé được mời ra vẫn có thể vào lại bằng link.
+3. Cô bấm **Bắt đầu** và giới thiệu thẻ nếu đã bật tùy chọn. Con vật bé chọn xuất hiện cạnh câu hỏi. Trong các bài chọn đáp án, câu hỏi hiện lớn trước rồi thu nhỏ khi các thẻ trượt vào. Cả lớp bắt đầu chọn cùng lúc sau khoảng chuẩn bị, mặc định 3 giây và có thể chỉnh bằng `ROUND_PREVIEW_TIME`. Các bé có thể chọn cho tới khi cô bấm **Hiện đáp án** hoặc **Bỏ qua câu**. Trong **Nói theo**, cô công bố kết quả bằng **Xong vòng này**.
+4. Phòng giữ màn đáp án cho đến khi cô bấm **Câu tiếp theo** hoặc **Hoàn thành bài** ở câu cuối. Cô có thể bấm **Bỏ qua câu** khi vòng đang mở. **Hiện đáp án** cho phép công bố sớm và có xác nhận khi còn bé chưa chọn. Mỗi vòng đã công bố được tối đa một sao nếu ít nhất một nửa số bé chọn đúng, làm tròn lên. **Cho cả lớp thử lại** giữ các sao đã nhận. Khi hoàn thành, con vật bé chọn nhảy chúc mừng một lần rồi cả lớp chờ trong cùng phòng. Cô bấm **Chọn trò tiếp theo**, hoặc **Đổi bài hoặc kiểu chơi** trong phòng chờ, để chọn chơi lại nội dung hiện tại, mở Nông trại hoặc chọn một bài trong thư viện. Mã phòng, link mời, tên và avatar của các bé được giữ. Trò mới bắt đầu từ 0 sao khi cô bấm **Bắt đầu**. **Đóng phòng** kết thúc cả buổi và làm link mời hết hiệu lực.
+5. Bé nghe hiệu ứng ngắn khi chọn. Hiệu ứng đúng hoặc sai phát khi cô công bố kết quả. Trong **Nghe và chạm hình**, bé dùng nút **Nghe câu đọc** khi cần. Dấu tick hiện trên hình khi server ghi nhận lựa chọn. Sau công bố, loa dưới mỗi hình đọc từ tiếng Anh của riêng hình đó. Cô có thể ẩn dòng chữ bằng **Hiện câu đọc trên màn bé**. Nút **Âm thanh** bật hoặc tắt cả hiệu ứng và giọng đọc trên trình duyệt đang dùng. Trên màn cô, nút này nằm ở cuối trang cùng khu tùy chọn phòng.
+6. Thu hẹp cửa sổ cô đến khoảng 800 px để thử bố cục cạnh Meet. Câu cần đọc, số bé đã chọn và nút chính nằm trên danh sách bé. Tạm ngắt mạng ở phiên cô và cho một bé chọn đáp án để kiểm tra bảng vẫn hiện câu gần nhất, sau đó cập nhật lựa chọn khi nối lại.
 
 Khi dạy thật, cô gửi **link HTTPS trên domain của lớp** vào Google Meet. Link `127.0.0.1` hoặc `localhost` chỉ mở được trên máy đang chạy app. Trên điện thoại, bé có thể mở link ở trình duyệt rồi dùng bộ chuyển ứng dụng để quay lại Meet khi cần nghe cô. Nếu Meet hỗ trợ thu nhỏ trên thiết bị, bé có thể dùng chế độ đó. Với lớp có hai thiết bị mỗi bé, một thiết bị mở Meet và thiết bị kia mở link trò chơi.
+
+## Hỗ trợ từng bé khi dạy qua Meet
+
+Khi đang chơi, bấm **Quan sát bé** trên thanh điều khiển để mở bản xem, ưu tiên một bé chưa gửi lượt. Cô cũng có thể bấm **Xem màn hình** cạnh tên một bé trong danh sách. Bảng quan sát nằm cạnh khu điều khiển ở cửa sổ rộng. Khi cửa sổ khoảng 800 px hoặc hẹp hơn, bảng nằm dưới danh sách lớp và thanh điều khiển câu vẫn bám theo khi cuộn.
+
+Cô có thể đổi bé trong bảng, bấm **Hiện đáp án** hoặc **Câu tiếp theo** mà vẫn giữ bản xem. Dùng **Thu gọn bản xem** để giữ trạng thái, lựa chọn đã gửi và các nút hỗ trợ.
+
+Bản xem cập nhật khi bé gửi lượt hoặc cô chuyển câu. Trạng thái tab và các bảng bé mở riêng cập nhật sau vài giây. Nhãn cạnh tên cho biết tab trò chơi của bé đang mở, đang ẩn hoặc đã lâu chưa gửi cập nhật.
+
+- **Gửi hướng dẫn** hiện lời nhắc phù hợp với bước của riêng bé.
+- **Đưa bé về màn chơi** đóng bảng sửa tên hoặc đổi con vật trong phòng chờ và trở về phần trò chơi hiện tại.
+- **Đã hiện trên màn bé** xác nhận lời nhắc đã được trang trò chơi hiển thị trong tab đang mở.
+
+Bản xem được dựng từ dữ liệu phòng và chỉ có cô đang điều khiển phòng mới mở được. Trạng thái hiển thị và lời nhắc nằm trong RAM, theo vòng đời phòng chơi.
 
 ## Kiểm thử và đóng gói
 

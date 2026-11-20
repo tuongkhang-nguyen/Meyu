@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(properties = "quest.teacher-access-code=test-access-code")
+@SpringBootTest(properties = {"quest.teacher-access-code=test-access-code", "quest.round-preview-time=0s"})
 @AutoConfigureMockMvc
 class RoomControllerTest {
     @Autowired MockMvc mvc;
@@ -50,7 +50,7 @@ class RoomControllerTest {
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ONLY"));
         mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(child)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"rabbit\",\"name\":\"\\u200b\"}"))
-            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_DISPLAY_NAME"));
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PLAYER_NAME_REQUIRED"));
         mvc.perform(post(root + "/join").header("Origin", "http://localhost").session(child)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"avatar\":\"rabbit\",\"name\":\"  Tú Anh  \"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Tú Anh"));
@@ -74,7 +74,7 @@ class RoomControllerTest {
         mvc.perform(post(root + "/choices").header("Origin", "http://localhost").session(friend)
                 .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"choice\":\"duck\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.selection").value("duck"))
-            .andExpect(jsonPath("$.correct").doesNotExist()).andExpect(jsonPath("$.room.stars").value(0))
+            .andExpect(jsonPath("$.correct").doesNotHaveJsonPath()).andExpect(jsonPath("$.room.stars").value(0))
             .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.answerWord").doesNotExist());
         mvc.perform(get(root).session(child)).andExpect(jsonPath("$.role").value("child"))
             .andExpect(jsonPath("$.name").value("Tú Anh"))
@@ -93,34 +93,43 @@ class RoomControllerTest {
         mvc.perform(post(root + "/choices").header("Origin", "http://localhost").session(child)
                 .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"choice\":\"cow\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.selection").value("cow"))
-            .andExpect(jsonPath("$.correct").value(false)).andExpect(jsonPath("$.players").doesNotExist())
-            .andExpect(jsonPath("$.answer").value("duck")).andExpect(jsonPath("$.answerWord").value("duck"))
-            .andExpect(jsonPath("$.room.state").value("ROUND_REVEALED")).andExpect(jsonPath("$.room.stars").value(1));
+            .andExpect(jsonPath("$.correct").doesNotHaveJsonPath()).andExpect(jsonPath("$.players").doesNotExist())
+            .andExpect(jsonPath("$.answer").doesNotExist()).andExpect(jsonPath("$.answerWord").doesNotExist())
+            .andExpect(jsonPath("$.room.state").value("ROUND_OPEN")).andExpect(jsonPath("$.room.stars").value(0));
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.selection").value("cow"))
+            .andExpect(jsonPath("$.correct").doesNotHaveJsonPath());
+        mvc.perform(get(root).session(friend)).andExpect(jsonPath("$.selection").value("duck"))
+            .andExpect(jsonPath("$.correct").doesNotHaveJsonPath());
+        mvc.perform(post(root + "/commands").header("Origin", "http://localhost").session(teacher)
+                .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"command\":\"REVEAL\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.room.stars").value(1));
         mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.players[0].name").value("Tú Anh"))
             .andExpect(jsonPath("$.players[0].selectedWord").value("cow"))
             .andExpect(jsonPath("$.players[1].name").value("Gia Bảo"))
             .andExpect(jsonPath("$.players[1].selection").value("duck"))
             .andExpect(jsonPath("$.players[1].selectedWord").value("duck"))
             .andExpect(jsonPath("$.players[1].correct").value(true));
-        mvc.perform(post(root + "/commands").header("Origin", "http://localhost").session(teacher)
-                .contentType(MediaType.APPLICATION_JSON).content("{" + attempt + ",\"command\":\"REVEAL\"}"))
-            .andExpect(status().isOk());
         mvc.perform(get(root).session(child)).andExpect(jsonPath("$.answer").value("duck"))
             .andExpect(jsonPath("$.answerWord").value("duck")).andExpect(jsonPath("$.selection").value("cow"))
+            .andExpect(jsonPath("$.correct").value(false))
             .andExpect(jsonPath("$.players").doesNotExist()).andExpect(jsonPath("$.readiness").doesNotExist());
+        mvc.perform(get(root).session(friend)).andExpect(jsonPath("$.correct").value(true));
         mvc.perform(get("/api/rooms/A2345678")).andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("ROOM_NOT_FOUND"));
     }
 
     @Test
-    void acceptsJoinWithoutNameAndAppliesPlayerMutationsToTheRightSessions() throws Exception {
+    void requiresANameBeforeJoinAndAppliesPlayerMutationsToTheRightSessions() throws Exception {
         var teacher = new MockHttpSession();
         var child = new MockHttpSession();
         var created = mvc.perform(roomPost("/api/rooms", teacher, "{\"accessCode\":\"test-access-code\"}"))
             .andExpect(status().isCreated()).andReturn();
         String root = "/api/rooms/" + json.readTree(created.getResponse().getContentAsString()).path("room").path("code").asText();
         mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\"}"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.name").doesNotExist());
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PLAYER_NAME_REQUIRED"));
+        mvc.perform(get(root).session(child)).andExpect(jsonPath("$.role").value("guest"));
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\",\"name\":\" Mai \"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Mai"));
         mvc.perform(roomPost(root + "/avatar", child, "{\"avatar\":\"goat\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.avatar").value("goat"));
         mvc.perform(roomPost(root + "/name", child, "{\"name\":\"Linh\"}"))
@@ -134,8 +143,10 @@ class RoomControllerTest {
         mvc.perform(get(root).session(child)).andExpect(jsonPath("$.role").value("guest"))
             .andExpect(jsonPath("$.reason").value("PLAYER_REMOVED"));
         mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"pig\",\"name\":\"   \"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PLAYER_NAME_REQUIRED"));
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"pig\",\"name\":\"An\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.avatar").value("pig"))
-            .andExpect(jsonPath("$.name").doesNotExist()).andExpect(jsonPath("$.reason").doesNotExist());
+            .andExpect(jsonPath("$.name").value("An")).andExpect(jsonPath("$.reason").doesNotExist());
     }
 
     @Test
@@ -149,7 +160,7 @@ class RoomControllerTest {
         var view = (RoomView.Teacher) rooms.create(teacher.getId(), deck);
         String code = view.room().code();
         String root = "/api/rooms/" + code;
-        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\"}"))
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\",\"name\":\"An\"}"))
             .andExpect(status().isOk());
         var started = (RoomView.Teacher) rooms.command(code, teacher.getId(), RoomService.Command.START, null, null);
         mvc.perform(get(root).session(child)).andExpect(jsonPath("$.room.state").value("ROUND_OPEN"))
@@ -176,7 +187,7 @@ class RoomControllerTest {
         var created = (RoomView.Teacher) rooms.create(teacher.getId(), deck);
         String code = created.room().code();
         String root = "/api/rooms/" + code;
-        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\"}"))
+        mvc.perform(roomPost(root + "/join", child, "{\"avatar\":\"rabbit\",\"name\":\"An\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.room.showReadingPrompt").value(true));
         var started = (RoomView.Teacher) rooms.command(code, teacher.getId(), RoomService.Command.START, null, null);
         String settings = "{\"showReadingPrompt\":false}";
@@ -225,6 +236,31 @@ class RoomControllerTest {
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("TEACHER_ONLY"));
         rooms.command(code, teacher.getId(), RoomService.Command.CLOSE, null, null);
         mvc.perform(get(root).session(teacher)).andExpect(jsonPath("$.report").doesNotExist());
+    }
+
+    @Test
+    void screenEndpointsRequireTheOwnerAndProtectIndividualGuidance() throws Exception {
+        var teacher = new MockHttpSession();
+        var child = new MockHttpSession();
+        var friend = new MockHttpSession();
+        var created = (RoomView.Teacher) rooms.create(teacher.getId(), GameDeck.prepare(GameDeck.Mode.FARM, null));
+        String code = created.room().code();
+        String root = "/api/rooms/" + code;
+        rooms.join(code, child.getId(), "rabbit", "An");
+        rooms.join(code, friend.getId(), "duck", "Bảo");
+        var player = ((RoomView.Teacher) rooms.snapshot(code, teacher.getId())).players().getFirst();
+        String target = root + "/players/" + player.id();
+        String support = "{\"gameId\":\"" + created.room().gameId() + "\",\"action\":\"GUIDE\"}";
+        mvc.perform(get(root + "/screens").session(child)).andExpect(status().isForbidden());
+        mvc.perform(get(target + "/screen").session(friend)).andExpect(status().isForbidden());
+        mvc.perform(roomPost(target + "/support", child, support)).andExpect(status().isForbidden());
+        mvc.perform(post(target + "/support").session(teacher).contentType(MediaType.APPLICATION_JSON).content(support))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ORIGIN_DENIED"));
+        mvc.perform(roomPost(target + "/support", teacher, support)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.screenHelp").doesNotExist());
+        mvc.perform(get(target + "/screen").session(teacher)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.view.name").value("An")).andExpect(jsonPath("$.view.screenHelp.action").value("GUIDE"));
+        mvc.perform(get(root).session(friend)).andExpect(jsonPath("$.screenHelp").doesNotExist());
     }
 
     private static MockHttpServletRequestBuilder roomPost(String url, MockHttpSession session, String body) {

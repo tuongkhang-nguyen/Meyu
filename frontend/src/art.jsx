@@ -9,6 +9,11 @@ export function participantName({ name, avatar }) {
   return name || 'Bạn ' + animalNames[avatar]
 }
 
+export function participantLabels(players) {
+  const names = players.map(participantName)
+  return names.map((name, index) => names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} · Bé ${index + 1}`)
+}
+
 export const animalArt = { rabbit: 'a1', duck: 'a2', cow: 'a3', pig: 'a4', sheep: 'a5', chick: 'a6', horse: 'a7', goat: 'a8' }
 
 export function Animal({ animal, className = '' }) {
@@ -17,10 +22,20 @@ export function Animal({ animal, className = '' }) {
   </svg>
 }
 
+export function GreetingRabbit() {
+  return <svg className="greeting-rabbit" viewBox="0 0 140 120" aria-hidden="true">
+    <use href="/art/animals.svg#a1" width="120" height="120" />
+    <path className="greeting-paw" d="M98 91c-4 1-7-2-6-6l5-19c2-8 6-13 12-12 7 1 10 8 8 15-2 10-11 20-19 22Z"
+      fill="#fff5db" stroke="#594a40" strokeWidth="2.5" />
+  </svg>
+}
+
 const iconPaths = {
   arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
   link: <><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2" /><path d="M14 11a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2" /></>,
   hand: <path d="M8 14V5a2 2 0 0 1 4 0v6-1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2l-4-5a2 2 0 0 1 3-2l1 1Z" />,
+  ear: <path d="M5 10a7 7 0 0 1 14 0c0 3-2 4-4 5-2 1-1 5-4 6-2 1-4-1-4-3m2-8a3 3 0 1 1 5 2c-2 1-2 2-2 3" />,
+  more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
   check: <path d="m5 12 4 4L19 6" />,
   heart: <path d="M12 20 4.7 13a4.7 4.7 0 1 1 7.3-5.8 4.7 4.7 0 1 1 7.3 5.8Z" />,
   picked: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" /></>,
@@ -60,6 +75,7 @@ export function Stars({ count, total = 3, animate = false, compact = false }) {
   const [award, setAward] = useState(null)
   useEffect(() => {
     if (animate && count > previous.current) setAward(count)
+    if (!animate) setAward(null)
     previous.current = count
   }, [count, animate])
 
@@ -71,8 +87,9 @@ export function Stars({ count, total = 3, animate = false, compact = false }) {
   </div>
 }
 
-export function Garden({ avatar, celebrate = false }) {
+export function Garden({ mascot = 'rabbit', celebrate = false }) {
   return <div aria-hidden="true" className={'garden-art' + (celebrate ? ' garden-celebration' : '')}>
+    {celebrate && <span className="garden-rainbow" />}
     <span className="garden-hill distant" />
     <span className="garden-hill near" />
     <span className="garden-spark first"><Star /></span>
@@ -80,8 +97,7 @@ export function Garden({ avatar, celebrate = false }) {
     <span className="garden-spark third"><Star /></span>
     <span className="garden-flower first"><Star /></span>
     <span className="garden-flower second"><Star /></span>
-    <Animal animal="rabbit" className="garden-mascot" />
-    {avatar && <span className={'garden-avatar ' + avatar}><Animal animal={avatar} /></span>}
+    <Animal animal={mascot} className={'garden-mascot' + (celebrate ? ' finish-mascot' : '')} />
   </div>
 }
 

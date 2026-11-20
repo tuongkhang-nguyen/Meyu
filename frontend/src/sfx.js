@@ -14,7 +14,7 @@ export function isSfxSupported() {
   return typeof (globalThis.AudioContext ?? globalThis.webkitAudioContext) === 'function'
 }
 
-export function unlockSfx() {
+export async function unlockSfx() {
   if (!isSfxSupported()) return
   try {
     if (!context) {
@@ -25,7 +25,7 @@ export function unlockSfx() {
       master.connect(audio.destination)
       context = audio
     }
-    if (context.state !== 'running') context.resume().catch(() => {})
+    if (context.state !== 'running') await context.resume()
   } catch {
     // Audio may be unavailable on the current device.
   }

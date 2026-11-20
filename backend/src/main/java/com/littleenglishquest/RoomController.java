@@ -5,6 +5,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.CacheControl;
@@ -32,23 +33,31 @@ class RoomController {
         public String toString() { return "UnlockRequest[accessCode=redacted]"; }
     }
     record JoinRequest(String avatar, String name) {}
-    record CommandRequest(RoomService.Command command, String roundId, UUID attemptId, String avatar, Boolean ok) {}
+    record CommandRequest(RoomService.Command command, String roundId, UUID attemptId, String avatar, Boolean ok,
+                          UUID playerId, UUID gameId) {}
     record ChoiceRequest(String roundId, UUID attemptId, String choice) {}
     record SpokenRequest(String roundId, UUID attemptId) {}
     record AvatarRequest(String avatar) {}
     record NameRequest(String name) {}
     record SettingsRequest(Boolean showReadingPrompt) {}
+    record ScreenRequest(UUID gameId, RoomView.ScreenPanel panel, Boolean visible, Integer width, UUID shownHelpId) {}
+    record SupportRequest(UUID gameId, RoomView.ScreenAction action) {}
+    record ChangeGameRequest(UUID gameId, UUID lessonId, GameDeck.Mode mode, int choiceCount,
+                             boolean introduceWords, boolean autoReview) {}
+    record ReviewRequest(UUID gameId) {}
 
     private final RoomService rooms;
     private final TeacherSessions teachers;
     private final LessonImages images;
     private final LessonStore lessons;
+    private final LessonDecks decks;
 
-    RoomController(RoomService rooms, TeacherSessions teachers, LessonImages images, LessonStore lessons) {
+    RoomController(RoomService rooms, TeacherSessions teachers, LessonImages images, LessonStore lessons, LessonDecks decks) {
         this.rooms = rooms;
         this.teachers = teachers;
         this.images = images;
         this.lessons = lessons;
+        this.decks = decks;
     }
 
     @GetMapping("/teacher-settings")
@@ -78,6 +87,30 @@ class RoomController {
         return ok(rooms.snapshot(code, request.getSession().getId()));
     }
 
+    @GetMapping("/rooms/{code}/screens")
+    ResponseEntity<List<RoomView.Screen>> screens(HttpServletRequest request, @PathVariable String code) {
+        return ok(rooms.screens(code, TeacherSessions.sessionId(request)));
+    }
+
+    @GetMapping("/rooms/{code}/players/{playerId}/screen")
+    ResponseEntity<RoomView.ScreenPreview> screen(HttpServletRequest request, @PathVariable String code, @PathVariable UUID playerId) {
+        return ok(rooms.screen(code, TeacherSessions.sessionId(request), playerId));
+    }
+
+    @PostMapping("/rooms/{code}/screen")
+    ResponseEntity<Map<String, Boolean>> updateScreen(HttpServletRequest request, @PathVariable String code, @RequestBody ScreenRequest body) {
+        OriginPolicy.require(request);
+        rooms.updateScreen(code, TeacherSessions.sessionId(request), body.gameId(), body.panel(), body.visible(), body.width(), body.shownHelpId());
+        return ok(Map.of("accepted", true));
+    }
+
+    @PostMapping("/rooms/{code}/players/{playerId}/support")
+    ResponseEntity<RoomView> support(HttpServletRequest request, @PathVariable String code, @PathVariable UUID playerId,
+                                     @RequestBody SupportRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.support(code, TeacherSessions.sessionId(request), playerId, body.gameId(), body.action()));
+    }
+
     @GetMapping("/rooms/{code}/images/{id}")
     ResponseEntity<FileSystemResource> image(HttpServletRequest request, @PathVariable String code, @PathVariable UUID id) {
         rooms.requireRoundImage(code, TeacherSessions.sessionId(request), id);
@@ -98,7 +131,24 @@ class RoomController {
             throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
         }
         return ok(rooms.command(code, TeacherSessions.sessionId(request), body.command(), body.roundId(), body.attemptId(),
-            body.avatar(), body.ok()));
+            Objects.toString(body.playerId(), body.avatar()), body.ok(), body.gameId()));
+    }
+
+    @PostMapping("/rooms/{code}/game")
+    ResponseEntity<RoomView> changeGame(HttpServletRequest request, @PathVariable String code, @RequestBody ChangeGameRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.changeGame(code, TeacherSessions.sessionId(request), body.gameId(), previous -> {
+            if (body.mode() == GameDeck.Mode.FARM && body.lessonId() == null) {
+                return new RoomService.GameSetup(GameDeck.prepare(GameDeck.Mode.FARM, null), null,
+                    body.introduceWords(), body.autoReview());
+            }
+            Lesson.Draft draft = body.lessonId() == null
+                ? new Lesson.Draft(previous.lessonName() != null ? previous.lessonName()
+                    : previous.deck().mode() == GameDeck.Mode.FARM ? "Farm Animals" : "Bài từ vựng", "", previous.deck().introCards())
+                : lessons.get(body.lessonId()).draft();
+            var game = decks.build(decks.draft(draft), body.mode(), body.choiceCount());
+            return new RoomService.GameSetup(game, draft.name(), body.introduceWords(), body.autoReview());
+        }));
     }
 
     @PostMapping("/rooms/{code}/avatar")
@@ -115,11 +165,11 @@ class RoomController {
         return ok(rooms.setOwnName(code, TeacherSessions.sessionId(request), body.name()));
     }
 
-    @PostMapping("/rooms/{code}/players/{avatar}/name")
-    ResponseEntity<RoomView> rename(HttpServletRequest request, @PathVariable String code, @PathVariable String avatar,
+    @PostMapping("/rooms/{code}/players/{player}/name")
+    ResponseEntity<RoomView> rename(HttpServletRequest request, @PathVariable String code, @PathVariable String player,
                                    @RequestBody NameRequest body) {
         OriginPolicy.require(request);
-        return ok(rooms.rename(code, TeacherSessions.sessionId(request), avatar, body.name()));
+        return ok(rooms.rename(code, TeacherSessions.sessionId(request), player, body.name()));
     }
 
     @PostMapping("/rooms/{code}/choices")
@@ -146,9 +196,10 @@ class RoomController {
     }
 
     @PostMapping("/rooms/{code}/review-lesson")
-    ResponseEntity<Lesson> reviewLesson(HttpServletRequest request, @PathVariable String code) {
+    ResponseEntity<Lesson> reviewLesson(HttpServletRequest request, @PathVariable String code,
+                                        @RequestBody(required = false) ReviewRequest body) {
         OriginPolicy.require(request);
-        var review = rooms.reviewLesson(code, TeacherSessions.sessionId(request));
+        var review = rooms.reviewLesson(code, TeacherSessions.sessionId(request), body == null ? null : body.gameId());
         return created(lessons.createReview(review.id(), review.lessonName(), review.cards()));
     }
 

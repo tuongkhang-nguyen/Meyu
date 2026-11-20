@@ -13,16 +13,17 @@ import java.util.concurrent.ThreadLocalRandom;
 record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Lesson.Card> cards,
                 List<Lesson.Card> introCards, boolean legacy) {
     enum Mode {
-        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE, SAY_IT, SENTENCE_FRAME;
+        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE, SAY_IT, SENTENCE_FRAME, RELAY;
 
         boolean usesPictures() {
-            return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE || this == SAY_IT;
+            return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE || this == SAY_IT || this == RELAY;
         }
 
         int minimumCards(int choiceCount) {
             return switch (this) {
                 case SAY_IT -> 1;
                 case TRUE_FALSE -> 2;
+                case RELAY -> 4;
                 default -> choiceCount;
             };
         }
@@ -35,7 +36,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
                     Lesson.Picture cluePicture, Map<String, String> listenWords,
                     String answerMeaning, String answerPrompt, Lesson.Picture answerPicture) {
         RoomView.Round view(String roundId, UUID attemptId, int number, boolean review) {
-            return new RoomView.Round(roundId, attemptId, number, options, labels, clue, pictures, cluePicture, review);
+            return new RoomView.Round(roundId, attemptId, number, options, labels, clue, pictures, cluePicture,
+                listenWords, review);
         }
 
         String wordForChoice(String choice) {
@@ -74,7 +76,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         if (mode == null || mode == Mode.FARM) {
             return FARM;
         }
-        int minimumCards = mode.minimumCards(3);
+        int choiceCount = mode == Mode.RELAY ? 2 : 3;
+        int minimumCards = mode.minimumCards(choiceCount);
         if (minimumCards < 3 && (entries == null || entries.size() < minimumCards)) {
             throw new RoomError(BAD_REQUEST, "NOT_ENOUGH_CARDS");
         }
@@ -92,8 +95,8 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         }
         try {
             var draft = LessonDecks.normalize(new Lesson.Draft("Bộ từ vựng", "", cards));
-            LessonDecks.validate(draft, mode, 3, Lesson.Picture::value);
-            return build(mode, 3, draft.cards(), true);
+            LessonDecks.validate(draft, mode, choiceCount, Lesson.Picture::value);
+            return build(mode, choiceCount, draft.cards(), true);
         } catch (Lesson.Invalid error) {
             throw new RoomError(BAD_REQUEST, error.issues.getFirst().code());
         }
@@ -106,6 +109,13 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         if (mode == Mode.SAY_IT) {
             return new GameDeck(mode, cards.stream().map(GameDeck::sayItQuestion).toList(),
                 List.copyOf(cards), List.copyOf(cards), legacy);
+        }
+        if (mode == Mode.RELAY) {
+            List<Lesson.Card> targets = List.copyOf(cards.subList(2, cards.size()));
+            var terms = termsFor(targets);
+            return new GameDeck(mode,
+                terms.stream().map(term -> question(mode, 2, terms, term, false, List.of())).toList(),
+                targets, List.copyOf(cards), legacy);
         }
         var terms = termsFor(cards);
         if (legacy) {
@@ -194,7 +204,7 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         var pictures = new HashMap<String, Lesson.Picture>();
         var listenWords = new HashMap<String, String>();
         for (Term option : options) {
-            if (mode == Mode.LISTEN_PICTURE) {
+            if (mode == Mode.LISTEN_PICTURE || mode == Mode.RELAY) {
                 pictures.put(option.id(), option.card().picture());
                 listenWords.put(option.id(), option.card().word());
                 if (legacy) {
@@ -217,6 +227,9 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         }
         String prompt = (mode == Mode.LISTEN_PICTURE || mode == Mode.SENTENCE_FRAME) && answerPrompt != null
             ? answerPrompt : card.word();
+        if (mode == Mode.RELAY) {
+            prompt = "Find “" + card.word() + "”.";
+        }
         Lesson.Picture cluePicture = mode == Mode.PICTURE_WORD ? card.picture() : null;
         if (legacy && cluePicture != null) {
             clue = cluePicture.value();

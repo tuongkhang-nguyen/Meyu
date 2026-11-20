@@ -1,40 +1,30 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useState } from 'react'
 import { Icon } from './art.jsx'
 import { audioPreference, messageFor, saveAudioPreference } from './room.js'
+import { cancelSpeech, isSpeechSupported, speak } from './speech.js'
 import { isSfxSupported, playSfx, setSfxEnabled, unlockSfx } from './sfx.js'
-import { cancelSpeech, isSpeechSupported, prepareSpeech, speak } from './speech.js'
 
 const GameAudio = createContext(null)
 
 export function AudioProvider({ children }) {
-  const [enabled, setEnabled] = useState(audioPreference)
-  const activated = useRef(false)
-
-  const activate = useCallback(() => {
-    if (!activated.current) prepareSpeech()
-    activated.current = true
-    unlockSfx()
-  }, [])
-
-  useEffect(() => {
-    if (!enabled) return
-    function onGesture(event) {
-      if (event.isTrusted && navigator.userActivation?.hasBeenActive !== false) activate()
-    }
-    document.addEventListener('click', onGesture, true)
-    document.addEventListener('keydown', onGesture, true)
-    return () => {
-      document.removeEventListener('click', onGesture, true)
-      document.removeEventListener('keydown', onGesture, true)
-    }
-  }, [activate, enabled])
+  const [enabled, setEnabled] = useState(() => {
+    const preference = audioPreference()
+    setSfxEnabled(preference)
+    return preference
+  })
 
   const hear = useCallback((text, onFinish) => {
-    if (enabled && activated.current) speak(text, { onFinish })
+    if (enabled) speak(text, { onFinish })
   }, [enabled])
 
-  const sound = useCallback((effect, delay) => {
-    if (enabled && activated.current) playSfx(effect, delay)
+  const startEffects = useCallback(async sound => {
+    if (!enabled) return
+    await unlockSfx()
+    if (sound) playSfx(sound)
+  }, [enabled])
+
+  const playEffect = useCallback(sound => {
+    if (enabled) playSfx(sound)
   }, [enabled])
 
   function toggle() {
@@ -42,11 +32,13 @@ export function AudioProvider({ children }) {
     setEnabled(next)
     saveAudioPreference(next)
     setSfxEnabled(next)
-    if (next) activate()
+    if (next) unlockSfx()
     else cancelSpeech()
   }
 
-  return <GameAudio.Provider value={{ enabled, hear, sound, toggle }}>{children}</GameAudio.Provider>
+  return <GameAudio.Provider value={{ enabled, hear, startEffects, playEffect, toggle }}>
+    {children}
+  </GameAudio.Provider>
 }
 
 export function useGameAudio() {

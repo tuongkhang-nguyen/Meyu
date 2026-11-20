@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild } from './room-entry.js'
+import { nameChild, showAnswers } from './room-entry.js'
 
 async function tapPicture(page, api, cue, correct = true) {
   const response = await page.request.get(api)
@@ -94,6 +94,12 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     const introImage = firstCard.locator('img')
     await expect(introImage).toHaveAttribute('src', api.replace(baseURL, '') + '/images/' + picture.value)
     await expect.poll(() => introImage.evaluate(img => img.complete && img.naturalWidth === 16)).toBe(true)
+    expect(await child.evaluate(() => window.wordsSpoken)).toEqual([])
+
+    await child.reload()
+    await expect(firstCard.getByRole('heading', { name: 'rainy' })).toBeVisible()
+    expect(await child.evaluate(() => window.wordsSpoken)).toEqual([])
+    await firstCard.getByRole('button', { name: 'Nghe từ tiếng Anh' }).tap()
     await expect.poll(() => child.evaluate(() => window.wordsSpoken)).toEqual(['rainy'])
     await teacher.getByRole('button', { name: 'Thẻ tiếp theo' }).click()
     await expect(firstCard.getByRole('heading', { name: 'sunny' })).toBeVisible()
@@ -103,7 +109,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     await expect(friend.getByRole('heading', { name: 'sunny', exact: true })).toBeVisible()
     await teacher.getByRole('button', { name: 'Thẻ tiếp theo' }).click()
     await expect(firstCard.getByRole('heading', { name: 'cloudy', exact: true })).toBeVisible()
-    await expect.poll(() => child.evaluate(() => window.wordsSpoken)).toEqual(['rainy', 'sunny', 'cloudy'])
+    expect(await child.evaluate(() => window.wordsSpoken)).toEqual(['rainy'])
     await teacher.getByRole('button', { name: 'Vào chơi' }).click()
 
     await expect(child.getByText('Vòng 1/3', { exact: true })).toBeVisible()
@@ -113,9 +119,13 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     await expect(avatarRow.getByRole('img', { name: 'Gà con đang chờ' })).toBeVisible()
     await expect(child.locator('.waiting-rabbit')).toHaveCSS('animation-name', 'none')
     const beforeReveal = await (await friend.request.get(api)).json()
-    expect(beforeReveal.readiness).toEqual([{ avatar: 'rabbit', submitted: true }, { avatar: 'chick', submitted: false }])
+    expect(beforeReveal.readiness).toEqual([
+      { id: expect.any(String), avatar: 'rabbit', submitted: true },
+      { id: expect.any(String), avatar: 'chick', submitted: false },
+    ])
     for (const field of ['players', 'selection', 'report', 'answer', 'answerWord']) expect(beforeReveal).not.toHaveProperty(field)
     await tapPicture(friend, api, picture.value, false)
+    await showAnswers(teacher, 2)
     await expect(teacher.getByText('Nhiều bé chọn chưa đúng, cô muốn thử lại không?')).toBeVisible()
     await expect(child.getByRole('img', { name: '0 trên 4 sao' })).toBeVisible()
 
@@ -128,6 +138,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
       }
       await tapPicture(child, api, card.picture.value)
       await tapPicture(friend, api, card.picture.value, friendCorrect)
+      await showAnswers(teacher, 2)
       await expect(child.getByRole('heading', { name: 'Đáp án là ' + card.word + '!' })).toBeVisible()
     }
     await teacher.getByRole('button', { name: 'Hoàn thành bài' }).click()

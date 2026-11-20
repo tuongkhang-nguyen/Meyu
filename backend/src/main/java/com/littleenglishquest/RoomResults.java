@@ -10,18 +10,21 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 // Lives with the room and is cleared at close or expiry. Only vocabulary cards may be copied to a lesson.
 final class RoomResults {
-    record Participant(String avatar, String name, Instant joinedAt) {}
-    record Attempt(int roundNumber, int attemptNumber, int cardIndex, String choice, boolean correct) {}
+    record Participant(UUID id, String avatar, String name, Instant joinedAt) {}
+    record Attempt(int roundNumber, int attemptNumber, int cardIndex, String choice, boolean correct,
+                   RoomView.MissedQuestion missedQuestion) {}
     private record History(Participant participant, List<Attempt> attempts) {}
 
     private final Map<String, History> histories = new LinkedHashMap<>();
 
     Participant remember(String sessionId, String avatar, String name, Instant joinedAt) {
         History existing = histories.get(sessionId);
-        var participant = new Participant(avatar, name, existing == null ? joinedAt : existing.participant().joinedAt());
+        var participant = new Participant(existing == null ? UUID.randomUUID() : existing.participant().id(),
+            avatar, name, existing == null ? joinedAt : existing.participant().joinedAt());
         List<Attempt> attempts = existing == null ? new ArrayList<>() : existing.attempts();
         histories.put(sessionId, new History(participant, attempts));
         return participant;
@@ -29,6 +32,15 @@ final class RoomResults {
 
     void record(String sessionId, Attempt attempt) {
         histories.get(sessionId).attempts().add(attempt);
+    }
+
+    RoomView.ChildResult forChild(String sessionId) {
+        var latestAnswers = new LinkedHashMap<Integer, Attempt>();
+        for (Attempt attempt : histories.get(sessionId).attempts()) {
+            latestAnswers.put(attempt.roundNumber(), attempt);
+        }
+        var missed = latestAnswers.values().stream().filter(attempt -> !attempt.correct()).map(Attempt::missedQuestion).toList();
+        return new RoomView.ChildResult(latestAnswers.size() - missed.size(), missed);
     }
 
     RoomView.Report summarize(List<Lesson.Card> cards, Set<Integer> difficultCards) {
@@ -44,7 +56,7 @@ final class RoomResults {
             }
             mistakes.forEach(index -> mistakesByCard.merge(index, 1, Integer::sum));
             var player = history.participant();
-            players.add(new RoomView.PlayerResult(player.avatar(), player.name(), player.joinedAt(), firstCorrect,
+            players.add(new RoomView.PlayerResult(player.id(), player.avatar(), player.name(), player.joinedAt(), firstCorrect,
                 mistakes.stream().map(index -> word(cards.get(index))).toList()));
         }
         var hardWords = difficultCards.stream()
@@ -57,6 +69,11 @@ final class RoomResults {
 
     void clear() {
         histories.clear();
+    }
+
+    void reset(Map<String, Participant> players) {
+        clear();
+        players.forEach((sessionId, player) -> histories.put(sessionId, new History(player, new ArrayList<>())));
     }
 
     private static RoomView.Word word(Lesson.Card card) {

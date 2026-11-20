@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { audioPreference, roundAudioText, saveAudioPreference } from '../src/room.js'
+import { audioPreference, choiceAudioText, saveAudioPreference } from '../src/room.js'
 import { cancelSpeech, isSpeechSupported, speak } from '../src/speech.js'
 import { playSfx, setSfxEnabled, unlockSfx } from '../src/sfx.js'
 
@@ -27,16 +27,16 @@ test('sound preferences default on, persist when available and tolerate blocked 
   assert.doesNotThrow(() => saveAudioPreference(false))
 })
 
-test('audio uses the listening cue or reads all visible words before reveal', () => {
-  const view = {
-    room: { mode: 'LISTEN_PICTURE', state: 'ROUND_OPEN', showReadingPrompt: false },
-    spokenPrompt: 'It is sunny today.',
-    answerWord: 'sunny',
-    round: { options: ['2', '1'], labels: { 1: 'sunny', 2: 'rainy' } },
-  }
-  assert.equal(roundAudioText(view), 'It is sunny today.')
-  assert.equal(roundAudioText({ ...view, room: { ...view.room, mode: 'PICTURE_WORD' } }), 'rainy. sunny')
-  assert.equal(roundAudioText({ ...view, room: { ...view.room, state: 'ROUND_REVEALED' } }), 'sunny')
+test('option audio reads only the word for the requested choice', () => {
+  const words = { 1: 'sunny', 2: 'rainy', 3: 'light blue' }
+  const round = { options: ['3', '1', '2'], labels: words }
+  assert.equal(choiceAudioText(round, 'PICTURE_WORD', '2'), 'rainy')
+  assert.equal(choiceAudioText(round, 'MEANING_WORD', '3'), 'light blue')
+  const pictures = { ...round, labels: { 1: '☀️' }, choiceWords: words }
+  assert.equal(choiceAudioText(pictures, 'LISTEN_PICTURE', '1'), 'sunny')
+  assert.equal(choiceAudioText(pictures, 'LISTEN_PICTURE', '2'), 'rainy')
+  assert.equal(choiceAudioText({ ...pictures, choiceWords: null }, 'LISTEN_PICTURE', '1'), undefined)
+  assert.equal(choiceAudioText({}, 'FARM', 'cow'), 'cow')
 })
 
 function mockSpeech(t, initialVoices = []) {

@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { acceptSnapshot, attemptKey, roomReportText, roomRoute } from '../src/room.js'
+import { acceptSnapshot, attemptKey, isPlayerName, roomReportText, roomRoute, screenRoute } from '../src/room.js'
+
+test('a player name contains a visible name that fits on one line', () => {
+  for (const name of ['', ' \u00a0 ', '\u200b', 'An\nBảo', 'a'.repeat(33)]) assert.equal(isPlayerName(name), false)
+  assert.equal(isPlayerName('  Tú Anh  '), true)
+})
 
 const snap = (revision, state, code = 'ABCD2345') => ({ room: { code, revision, state } })
 
@@ -18,6 +23,13 @@ test('room routes normalize invite codes and reject unrelated paths', () => {
   assert.deepEqual(roomRoute('/teacher/ABCD2345/'), { page: 'teacher', code: 'ABCD2345' })
   assert.equal(roomRoute('/join/00000000'), null)
   assert.equal(roomRoute('/join/ABCD2345/another-path'), null)
+})
+
+test('screen previews have a separate route for the teacher and an individual pupil', () => {
+  const playerId = '2ba217b8-a9eb-4a33-aa02-5307846e2292'
+  assert.deepEqual(screenRoute('/teacher/abcd2345/screen/' + playerId), { code: 'ABCD2345', playerId })
+  assert.equal(screenRoute('/join/abcd2345/screen/' + playerId), null)
+  assert.equal(screenRoute('/teacher/abcd2345/screen/other'), null)
 })
 
 test('in-flight choices are scoped to their attempt', () => {

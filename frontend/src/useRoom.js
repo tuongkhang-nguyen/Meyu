@@ -6,11 +6,23 @@ export function useRoom(code) {
   const [error, setError] = useState(null)
   const [connected, setConnected] = useState(false)
   const [waiting, setWaiting] = useState(false)
+  const [liveReveal, setLiveReveal] = useState(null)
+  const [liveFinish, setLiveFinish] = useState(false)
   const latest = useRef(null)
   const refresh = useRef(null)
-  const accept = useCallback((incoming) => {
-    const next = acceptSnapshot(latest.current, incoming)
-    if (next !== latest.current) {
+  const accept = useCallback((incoming, live = false) => {
+    const previous = latest.current
+    const next = acceptSnapshot(previous, incoming)
+    if (next !== previous) {
+      if (live && previous?.room.state === 'ROUND_OPEN' && next.room.state === 'ROUND_REVEALED' && next.round &&
+          next.round.attemptId === previous.round?.attemptId) {
+        setLiveReveal({ attemptId: next.round.attemptId, earnedStar: next.room.stars > previous.room.stars })
+      } else if (!live || next.round?.attemptId !== previous?.round?.attemptId) {
+        setLiveReveal(null)
+      }
+      if (!live || next.room.state !== 'FINISHED') setLiveFinish(false)
+      else if (previous?.role === 'child' && next.role === 'child' && previous.room.gameId === next.room.gameId &&
+          previous.room.state !== 'FINISHED') setLiveFinish(true)
       latest.current = next
       setView(next)
     }
@@ -36,6 +48,8 @@ export function useRoom(code) {
     function schedule() {
       disconnect()
       setConnected(false)
+      setLiveReveal(null)
+      setLiveFinish(false)
       if (stopped || latest.current?.role === 'ended') return
       setWaiting(true)
       if (!navigator.onLine) return
@@ -72,8 +86,10 @@ export function useRoom(code) {
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       socket = new WebSocket(protocol + '//' + location.host + '/ws/rooms/' + code)
       lastFrame = Date.now()
+      let receivedSnapshot = false
       socket.onmessage = (event) => {
-        const snapshot = accept(JSON.parse(event.data))
+        const snapshot = accept(JSON.parse(event.data), receivedSnapshot)
+        receivedSnapshot = true
         lastFrame = Date.now()
         if (snapshot.role === 'ended') {
           disconnect()
@@ -125,5 +141,5 @@ export function useRoom(code) {
     }
   }
 
-  return { view, error, connected, waiting, send }
+  return { view, error, connected, waiting, liveReveal, liveFinish, send }
 }

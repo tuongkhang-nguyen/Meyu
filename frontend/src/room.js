@@ -4,16 +4,20 @@ const messages = {
   ROOM_CLOSED: 'Cô đã đóng phòng chơi.',
   ROOM_EXPIRED: 'Phòng chơi đã hết hạn.',
   ROOM_FINISHED: 'Lớp đã chơi xong rồi!',
-  AVATAR_TAKEN: 'Bạn khác vừa chọn con vật này. Con chọn hình khác nhé!',
   INVALID_AVATAR: 'Con hãy chọn một con vật trong phòng nhé!',
-  PLAYER_NOT_FOUND: 'Bạn này đã rời phòng hoặc đã đổi con vật.',
+  PLAYER_NOT_FOUND: 'Cô hãy chọn lại bé từ danh sách trong phòng.',
   PLAYER_REMOVED: 'Cô đã mời con ra khỏi phòng, con có thể chọn con vật để vào lại nhé!',
   TEACHER_ONLY: 'Phiên này không có quyền điều khiển phòng.',
   TEACHER_SESSION: 'Đây là phiên giáo viên. Hãy mở link mời trong trình duyệt khác để thử vai bé.',
   CHILD_ONLY: 'Con cần tham gia phòng trước.',
   TEACHER_ACCESS_CODE: 'Mã giáo viên chưa đúng. Cô kiểm tra lại nhé.',
   NO_PLAYERS: 'Cần có ít nhất một bé để bắt đầu.',
+  RELAY_NEEDS_PLAYERS: 'Cần ít nhất hai bé để bắt đầu tiếp sức.',
+  RELAY_NEEDS_CARDS: 'Cần ít nhất bốn thẻ có hình để chơi tiếp sức.',
+  RELAY_WAIT_TURN: 'Chờ đến lượt con nhé!',
+  RELAY_TRY_AGAIN: 'Thử một hình khác nhé!',
   INVALID_DISPLAY_NAME: 'Tên hiển thị cần có từ 1 đến 32 ký tự trên một dòng.',
+  PLAYER_NAME_REQUIRED: 'Con điền tên trước nhé!',
   LIBRARY_TEACHER_ONLY: 'Thư viện bài học dành cho phiên giáo viên.',
   LESSON_NOT_FOUND: 'Bài học này đã được xóa hoặc link đã thay đổi.',
   LESSON_INVALID: 'Cô kiểm tra các ô được đánh dấu nhé.',
@@ -43,6 +47,8 @@ const messages = {
   DUPLICATE_PICTURE: 'Hai từ đang dùng cùng một hình. Cô hãy chọn hình khác.',
   DUPLICATE_MEANING: 'Hai từ đang dùng cùng một nghĩa. Cô hãy chọn nghĩa khác.',
   STALE_ATTEMPT: 'Lượt đã đổi. Hãy chọn ở lượt mới nhé!',
+  STALE_GAME: 'Bài trong phòng vừa thay đổi. Cô mở lại phần chọn bài nhé.',
+  ROUND_NOT_READY: 'Chờ các thẻ sẵn sàng rồi chọn nhé!',
   ALREADY_CHOSEN: 'Con đã chọn hình cho lượt này rồi.',
   WAITING_FOR_CHOICES: 'Cô có thể chờ thêm hoặc mở đáp án ngay.',
   INVALID_STATE: 'Phòng vừa chuyển bước. Hãy thử lại ở màn hình hiện tại.',
@@ -50,9 +56,15 @@ const messages = {
   NETWORK: 'Chưa nhận được xác nhận. Hãy kiểm tra kết nối rồi thử lại.',
   SPEECH_UNAVAILABLE: 'Thiết bị chưa phát được giọng tiếng Anh.',
   NO_HARD_WORDS: 'Bài này chưa có từ cần tạo bài ôn.',
+  REPORT_NOT_FOUND: 'Không tìm thấy tổng kết của trò này.',
 }
 
 export const maxDisplayName = 32
+
+export function isPlayerName(name) {
+  const value = name.trim()
+  return value.length <= maxDisplayName && /[^\p{White_Space}\p{Cf}]/u.test(value) && !/[\p{Cc}\u2028\u2029]/u.test(value)
+}
 const audioKey = 'little-english-quest.audio'
 
 export function audioPreference() {
@@ -71,12 +83,10 @@ export function saveAudioPreference(enabled) {
   }
 }
 
-export function roundAudioText({ room, round, answerWord, spokenPrompt }) {
-  if (room.state === 'ROUND_REVEALED') return answerWord
-  if (room.mode === 'PICTURE_WORD' || room.mode === 'MEANING_WORD') {
-    return round.options.map(choice => round.labels?.[choice]).filter(Boolean).join('. ')
-  }
-  return spokenPrompt
+export function choiceAudioText(round, mode, choice) {
+  if (mode === 'LISTEN_PICTURE') return round.choiceWords?.[choice]
+  if (mode === 'FARM') return choice
+  return round.labels?.[choice]
 }
 
 export function messageFor(code) {
@@ -133,6 +143,11 @@ export function attemptKey(round) {
 export function roomRoute(path) {
   const match = /^\/(join|teacher)\/([A-HJ-NP-Z2-9]{8})\/?$/i.exec(path)
   return match ? { page: match[1].toLowerCase(), code: match[2].toUpperCase() } : null
+}
+
+export function screenRoute(path) {
+  const match = /^\/teacher\/([A-HJ-NP-Z2-9]{8})\/screen\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i.exec(path)
+  return match ? { code: match[1].toUpperCase(), playerId: match[2].toLowerCase() } : null
 }
 
 export function roomReportText({ report, lessonName, nameFor }) {

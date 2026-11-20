@@ -1,3 +1,5 @@
+import { expect } from '@playwright/test'
+
 export async function nameTeacher(page, name = 'Mai', { intro = false, review = false } = {}) {
   const dialog = page.getByRole('dialog', { name: 'Đặt tên giáo viên' })
   await dialog.getByRole('textbox', { name: 'Tên giáo viên' }).fill(name)
@@ -8,4 +10,9 @@ export async function nameTeacher(page, name = 'Mai', { intro = false, review = 
 
 export async function nameChild(page, name) {
   await page.getByRole('textbox', { name: 'Tên của con' }).fill(name)
+}
+
+export async function showAnswers(teacher, players) {
+  await expect(teacher.locator('.roster-count')).toHaveText(`${players}/${players} bé đã chọn`)
+  await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
 }

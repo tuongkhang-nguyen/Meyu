@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animal, Icon, participantName } from './art.jsx'
+import { Animal, Icon, participantLabels } from './art.jsx'
 import { fetchJson, roomReportText } from './room.js'
 
 const joinedTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
@@ -10,7 +10,7 @@ function WordChip({ term }) {
   </span>
 }
 
-export function ClassReport({ report, code, lessonName, connected }) {
+export function ClassReport({ report, code, gameId, lessonName, connected }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
@@ -18,7 +18,10 @@ export function ClassReport({ report, code, lessonName, connected }) {
   const copyField = useRef(null)
   const request = useRef(null)
   const hasHardWords = report.hardWords.length > 0
-  const text = roomReportText({ report, lessonName, nameFor: participantName })
+  const labels = participantLabels(report.players)
+  const names = new Map(report.players.map((player, index) => [player.id, labels[index]]))
+  const text = roomReportText({ report, lessonName, nameFor: player => names.get(player.id) })
+  const titleId = 'report-title-' + gameId
 
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
@@ -35,7 +38,7 @@ export function ClassReport({ report, code, lessonName, connected }) {
     setBusy(true)
     setError('')
     try {
-      const lesson = await fetchJson('/api/rooms/' + code + '/review-lesson', {}, controller.signal)
+      const lesson = await fetchJson('/api/rooms/' + code + '/review-lesson', { gameId }, controller.signal)
       if (!controller.signal.aborted) location.assign('/lessons/' + lesson.id)
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure.message)
@@ -58,19 +61,19 @@ export function ClassReport({ report, code, lessonName, connected }) {
     }
   }
 
-  return <section className="panel class-report" aria-labelledby="report-title">
+  return <section className="panel class-report" aria-labelledby={titleId}>
     <header>
-      <h2 id="report-title">Tổng kết của lớp</h2>
+      <h2 id={titleId}><Icon name="users" size={22} /> Tổng kết của lớp</h2>
       <p>Cô nhớ lưu tóm tắt trước khi đóng phòng.</p>
     </header>
     <table>
       <thead><tr><th scope="col">Tên bé</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th></tr></thead>
-      <tbody>{report.players.map((player, index) => <tr key={index}>
+      <tbody>{report.players.map(player => <tr key={player.id}>
         <th scope="row">
           <div className="report-player">
             <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
             <div>
-              <strong>{participantName(player)}</strong>
+              <strong>{names.get(player.id)}</strong>
               <time dateTime={player.joinedAt}>Vào lúc {joinedTime.format(new Date(player.joinedAt))}</time>
             </div>
           </div>
@@ -88,7 +91,7 @@ export function ClassReport({ report, code, lessonName, connected }) {
       </li>)}</ul> : <p>Cả lớp đã vượt qua mọi từ.</p>}
     </div>
     <div className="create-actions">
-      <button type="button" className="button primary" disabled={!hasHardWords || busy || !connected} onClick={review}>
+      <button type="button" className="button secondary" disabled={!hasHardWords || busy || !connected} onClick={review}>
         <Icon name="book" /> {busy ? 'Đang tạo bài ôn…' : 'Tạo bài ôn từ các từ khó'}
       </button>
       <button type="button" className="button secondary" onClick={copy}><Icon name="link" /> Sao chép tóm tắt</button>
