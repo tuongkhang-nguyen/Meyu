@@ -149,6 +149,8 @@
 .teacher-page .stars .star { width: 23px; height: 23px; }
 .teacher-lobby-guide { display: flex; align-items: center; gap: 14px; padding: 16px; background: var(--line); border-radius: 13px; }
 .teacher-lobby-guide h3 { margin: 0 0 5px; font-size: 1.1rem; }
+.teacher-lobby-guide .teacher-invite { justify-items: start; margin-top: 8px; }
+.teacher-lobby-guide .teacher-invite .button { margin-inline-start: 0; }
 .lobby-game-actions { margin-top: 15px; }
 .teacher-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .teacher-main .intro-card { background: var(--line); }

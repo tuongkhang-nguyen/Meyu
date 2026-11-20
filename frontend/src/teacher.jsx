@@ -8,7 +8,7 @@ import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx
 import { connectionMessages, fetchJson, isPlayerName, maxDisplayName } from './room.js'
 import { ScreenStatus, StudentMonitor, useScreenPolling } from './student-screen.jsx'
 
-function Invite({ code, primary }) {
+function Invite({ code, primary = false, label = 'Sao chép link' }) {
   const url = location.origin + '/join/' + code
   const [status, setStatus] = useState(null)
   const [copying, setCopying] = useState(false)
@@ -37,7 +37,7 @@ function Invite({ code, primary }) {
 
   return <div className="teacher-invite">
     <button type="button" className={'button ' + (primary ? 'primary' : 'secondary')} disabled={copying} onClick={copy}>
-      <Icon name="link" size={18} /> {copying ? 'Đang sao chép…' : primary ? 'Sao chép link mời' : 'Sao chép link'}
+      <Icon name="link" size={18} /> {copying ? 'Đang sao chép…' : label}
     </button>
     {fallback && <input ref={field} aria-label="Link mời" readOnly value={url} onFocus={event => event.target.select()} />}
     <p className="teacher-copy-message" role="status">{fallback ? 'Đã chọn link. Cô có thể sao chép bằng bàn phím.'
@@ -45,7 +45,7 @@ function Invite({ code, primary }) {
   </div>
 }
 
-function TeacherHeader({ room, lessonName, connected, connection, invitePrimary }) {
+function TeacherHeader({ room, lessonName, connected, connection, lobby }) {
   const [openTitle, setOpenTitle] = useState(null)
   const expanded = openTitle === lessonName
   return <header className="teacher-top">
@@ -63,7 +63,7 @@ function TeacherHeader({ room, lessonName, connected, connection, invitePrimary 
         <Icon name="wait" size={16} /> {connectionMessages[connection]}
       </p>}
       <p className="teacher-room-code">Phòng <strong>{room.code}</strong></p>
-      <Invite code={room.code} primary={invitePrimary} />
+      {!lobby && <Invite code={room.code} />}
     </div>
   </header>
 }
@@ -388,8 +388,7 @@ export function Teacher({ view, connected, connection, action, operation, action
   </section>
 
   return <>
-    <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection}
-      invitePrimary={lobby && players.length === 0} />
+    <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection} lobby={lobby} />
     {expiryMinutes != null && <div className="room-expiry teacher-expiry">
       <p role="status"><Icon name="wait" /> {expiryMinutes > 0
         ? 'Phòng còn khoảng ' + expiryMinutes + ' phút.' : 'Phòng sắp hết hạn.'}
@@ -459,8 +458,9 @@ export function Teacher({ view, connected, connection, action, operation, action
                 <span className="teacher-emblem"><Icon name={players.length ? 'users' : 'link'} size={25} /></span>
                 <div>
                   <h3>{players.length ? 'Sẵn sàng bắt đầu' : 'Gửi link qua Google Meet'}</h3>
-                  <p>{players.length ? `${players.length} bé đã vào phòng. Cô vẫn có thể gửi link cho các bé khác.`
-                    : 'Sao chép link mời ở trên và dán vào phần trò chuyện của Meet. Các bé chọn con vật để vào phòng.'}</p>
+                  <p>{players.length ? 'Cô vẫn có thể mời thêm bé qua Meet.'
+                    : 'Dán link vào phần trò chuyện của Meet. Các bé chọn con vật để vào phòng.'}</p>
+                  <Invite code={room.code} primary={players.length === 0} label="Sao chép link mời" />
                 </div>
               </div>
               {room.mode === 'RELAY' && players.length === 1 &&
