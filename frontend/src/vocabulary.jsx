@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { animalArt, animalNames, Icon } from './art.jsx'
+import { ExcelImport } from './excel-import.jsx'
 import { Picture, RoundGame, vocabularyModes } from './play.jsx'
 import { fetchJson, maxDisplayName, messageFor } from './room.js'
 import { draftChecklist, gameReadiness, lessonGameGroups, lessonGamePreference, lessonRoomDefaults,
@@ -164,6 +165,7 @@ function LibraryList() {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const [roomFor, setRoomFor] = useState(null)
+  const [importedDraft, setImportedDraft] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -217,12 +219,20 @@ function LibraryList() {
     }
   }
 
+  if (importedDraft) return <LessonEditor lesson={importedDraft} />
+
   return <>
     <div className="page-heading library-heading">
       <h1>Thư viện bài học</h1>
-      <button type="button" className={'button ' + (roomFor ? 'secondary' : 'primary')} disabled={working} onClick={() => change('create')}>
-        <Icon name="plus" /> Bài học mới
-      </button>
+      <div className="create-actions">
+        <ExcelImport cards={emptyDraft.cards} disabled={working} onImport={(cards, name) => {
+          setImportedDraft({ draft: { ...emptyDraft, name, cards } })
+          window.scrollTo(0, 0)
+        }} />
+        <button type="button" className={'button ' + (roomFor ? 'secondary' : 'primary')} disabled={working} onClick={() => change('create')}>
+          <Icon name="plus" /> Bài học mới
+        </button>
+      </div>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     {!lessons && !error && <p role="status">Đang tải bài học…</p>}
@@ -592,14 +602,15 @@ function LessonEditor({ lesson }) {
   const [error, setError] = useState('')
   const draft = { name, note, cards: cards.map(({ key, ...card }) => card) }
   const draftKey = JSON.stringify(draft)
-  const [savedKey, setSavedKey] = useState(draftKey)
+  const [savedKey, setSavedKey] = useState(lesson.id ? draftKey : null)
+  const [lessonId, setLessonId] = useState(lesson.id)
   const dirty = savedKey !== draftKey
   const checks = draftChecklist(cards)
   const { minimum, missing } = gameReadiness(mode, choiceCount, checks)
   const pendingValidation = useRef(null)
   const nextKey = useRef(cards.length)
   const editorRef = useRef(null)
-  const url = endpoint + '/' + lesson.id
+  const url = lessonId ? endpoint + '/' + lessonId : endpoint
 
   useEffect(() => {
     if (!initialSettings.check) return
@@ -629,11 +640,11 @@ function LessonEditor({ lesson }) {
   }
 
   function addCard() {
-    if (cards.length < maxLessonCards) appendCards([''])
+    if (cards.length < maxLessonCards) appendCards([emptyCard])
   }
 
-  function appendCards(words) {
-    const added = words.map(word => ({ ...emptyCard, word, key: nextKey.current++ }))
+  function appendCards(imported) {
+    const added = imported.map(card => ({ ...emptyCard, ...card, key: nextKey.current++ }))
     setCards(current => [...current, ...added])
     edited()
   }
@@ -671,7 +682,12 @@ function LessonEditor({ lesson }) {
     const play = { draft, ...settings }
     try {
       if (operation === 'save') {
-        await fetchJson(url, draft)
+        const saved = await fetchJson(url, draft)
+        if (!lessonId) {
+          rememberLessonGame(saved.id, { mode, choiceCount })
+          setLessonId(saved.id)
+          history.replaceState(null, '', '/lessons/' + saved.id)
+        }
         setSavedKey(draftKey)
       } else if (validation) {
         const checked = await fetchJson(endpoint + '/preview', play, validation.signal)
@@ -682,7 +698,16 @@ function LessonEditor({ lesson }) {
           window.scrollTo(0, 0)
         }
       } else {
-        const view = await fetchJson(url + '/rooms', { ...(dirty ? play : settings), teacherName, ...roomOptions })
+        let roomEndpoint = url + '/rooms'
+        if (!lessonId) {
+          const saved = await fetchJson(endpoint, draft)
+          rememberLessonGame(saved.id, { mode, choiceCount })
+          setLessonId(saved.id)
+          setSavedKey(draftKey)
+          history.replaceState(null, '', '/lessons/' + saved.id)
+          roomEndpoint = endpoint + '/' + saved.id + '/rooms'
+        }
+        const view = await fetchJson(roomEndpoint, { ...(lessonId && dirty ? play : settings), teacherName, ...roomOptions })
         location.assign('/teacher/' + view.room.code)
       }
     } catch (failure) {
@@ -748,13 +773,14 @@ function LessonEditor({ lesson }) {
         </div>
       </section>
       <GameSettings mode={mode} choiceCount={choiceCount} checks={checks}
-        setMode={value => { setMode(value); rememberLessonGame(lesson.id, { mode: value, choiceCount }); edited() }}
-        setChoiceCount={value => { setChoiceCount(value); rememberLessonGame(lesson.id, { mode, choiceCount: value }); edited() }} />
+        setMode={value => { setMode(value); if (lessonId) rememberLessonGame(lessonId, { mode: value, choiceCount }); edited() }}
+        setChoiceCount={value => { setChoiceCount(value); if (lessonId) rememberLessonGame(lessonId, { mode, choiceCount: value }); edited() }} />
       <section className="panel vocabulary-panel lesson-card-panel">
         <div className="lesson-section-heading">
           <h2>Thẻ từ vựng</h2><span>{cards.length} thẻ</span>
         </div>
         <QuickVocabulary cards={cards} appendCards={appendCards} />
+        <ExcelImport cards={cards} disabled={blocked} onImport={appendCards} />
         {issue(null, 'cards') && <p className="field-error" tabIndex={-1}>{messageFor(issue(null, 'cards').code)}</p>}
         <ol className="lesson-cards">{cards.map((card, index) =>
           <CardEditor key={card.key} card={card} index={index} total={cards.length} mode={mode} issue={issue}
@@ -778,7 +804,7 @@ function QuickVocabulary({ cards, appendCards }) {
     const parsed = quickWords(text, cards.map(card => card.word))
     setResult(parsed)
     if (parsed.words.length) {
-      appendCards(parsed.words)
+      appendCards(parsed.words.map(word => ({ word })))
       setText('')
     }
   }

@@ -168,7 +168,7 @@ class LessonDecks {
         return SPACES.matcher(value).matches() ? "" : value;
     }
 
-    private static String key(String value) {
+    static String key(String value) {
         return SPACES.matcher(value.toLowerCase(Locale.ROOT)).replaceAll(" ").strip();
     }
 

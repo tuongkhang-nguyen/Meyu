@@ -11,7 +11,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -32,13 +35,30 @@ class LessonStore {
     }
 
     synchronized List<Lesson.Summary> list() {
+        return orderedLessons().stream().map(Lesson::summary).toList();
+    }
+
+    synchronized Map<String, Lesson.Picture> pictureSuggestions(List<String> words) {
+        var requested = new HashSet<>(words);
+        Map<String, Lesson.Picture> suggestions = new LinkedHashMap<>();
+        for (Lesson lesson : orderedLessons()) {
+            for (Lesson.Card card : lesson.draft().cards()) {
+                if (card.picture() == null) continue;
+                String word = LessonDecks.key(card.word());
+                if (requested.contains(word)) suggestions.putIfAbsent(word, card.picture());
+            }
+            if (suggestions.size() == requested.size()) break;
+        }
+        return suggestions;
+    }
+
+    private List<Lesson> orderedLessons() {
         try {
             Files.createDirectories(directory);
             try (var paths = Files.list(directory)) {
                 return paths.filter(path -> path.getFileName().toString().endsWith(".json"))
-                    .map(this::read).map(Lesson::summary)
-                    .sorted(Comparator.comparing(Lesson.Summary::updatedAt).reversed()
-                        .thenComparing(Lesson.Summary::id)).toList();
+                    .map(this::read)
+                    .sorted(Comparator.comparing(Lesson::updatedAt).reversed().thenComparing(Lesson::id)).toList();
             }
         } catch (IOException exception) {
             throw storageError();

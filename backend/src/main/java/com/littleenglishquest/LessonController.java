@@ -2,6 +2,7 @@ package com.littleenglishquest;
 
 import static com.littleenglishquest.RoomController.created;
 import static com.littleenglishquest.RoomController.ok;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.file.Path;
@@ -29,6 +30,7 @@ class LessonController {
     record Preview(GameDeck.Mode mode, int totalRounds, RoomView.Round round, String answer,
                    String answerWord, String prompt, String answerMeaning, String answerPrompt,
                    Lesson.Picture answerPicture) {}
+    record PictureRequest(List<String> words) {}
 
     private final TeacherSessions teachers;
     private final LessonStore lessons;
@@ -109,6 +111,22 @@ class LessonController {
     ResponseEntity<Lesson.Picture> upload(HttpServletRequest request, @RequestParam("image") MultipartFile image) {
         requireTeacherMutation(request);
         return created(images.upload(image));
+    }
+
+    @PostMapping("/excel")
+    ResponseEntity<List<LessonExcel.Row>> excel(HttpServletRequest request, @RequestParam("workbook") MultipartFile workbook) {
+        requireTeacherMutation(request);
+        return ok(LessonExcel.read(workbook));
+    }
+
+    @PostMapping("/picture-suggestions")
+    ResponseEntity<Map<String, Lesson.Picture>> suggestPictures(HttpServletRequest request, @RequestBody PictureRequest body) {
+        requireTeacherMutation(request);
+        if (body.words() == null || body.words().size() > 30
+            || body.words().stream().anyMatch(word -> word == null || word.length() > 100)) {
+            throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
+        }
+        return ok(lessons.pictureSuggestions(body.words()));
     }
 
     @GetMapping("/images/{id}")

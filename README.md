@@ -45,6 +45,12 @@ Trong PowerShell, có thể dùng `npm.cmd run dev -- --port 5174` để truyề
 
 Server mở một vòng chính cho mỗi thẻ theo thứ tự cô đã sắp xếp và xáo các lựa chọn trong từng vòng. Phòng giữ phiên bản bài tại lúc mở, vì vậy cô có thể tiếp tục sửa bài gốc cho nhóm khác trong thư viện.
 
+### Nhập từ Excel
+
+Tải [mẫu nhập từ vựng](frontend/public/Mau_nhap_tu_vung_Little_English_Quest.xlsx) từ nút **Tải mẫu Excel**. Trong tab `Tu_vung`, giữ nguyên tiêu đề dòng 1 và điền dữ liệu từ dòng 2. Cột **Từ tiếng Anh** bắt buộc. **Nghĩa tiếng Việt** và **Câu cô đọc qua Meet** có thể để trống. Tab `Vi_du` có sáu dòng Colors để cô chép thử sang `Tu_vung`.
+
+Trong **Thư viện bài học**, bấm **Nhập từ Excel** để tạo bản nháp. Trong **Soạn bài**, dùng cùng nút để thêm thẻ vào bài đang mở. Chọn file `.xlsx`, xem số dòng Excel, sửa hoặc bỏ qua các dòng có lỗi rồi bấm **Thêm vào bản nháp**. Một bài có tối đa 30 thẻ và giữ nguyên các thẻ đã có. Khi thấy **Dùng lại hình**, cô xem hình gợi ý và đánh dấu nếu muốn gắn vào thẻ. Bấm **Lưu bài** khi đã xem lại bản nháp. Có thể mở mục kiểm tra của trình soạn để tìm thẻ còn thiếu hình hoặc nội dung cần cho kiểu chơi.
+
 ## Giới thiệu, ôn và tổng kết
 
 - Khi cô tạo phòng từ thư viện, **Giới thiệu từ trước khi chơi** bật mặc định với bài có từ 3 thẻ. **Tự chèn vòng ôn** bật mặc định cho phòng bài học. Bài thử Farm và yêu cầu API cũ bỏ qua hai tùy chọn sẽ bắt đầu chơi ngay và chạy số vòng chính.

@@ -64,7 +64,7 @@ export function lessonRoomDefaults(cardCount) {
   return { introduceWords: cardCount >= 3, autoReview: true }
 }
 
-function wordKey(word) {
+export function wordKey(word) {
   return word.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase()
 }
 
