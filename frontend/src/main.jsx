@@ -66,12 +66,32 @@ function AvatarChoices({ avatars, disabled, select }) {
   </div>
 }
 
+function RejoinForm({ action, connected, pending }) {
+  const [code, setCode] = useState('')
+  const valid = /^[A-HJ-NP-Z2-9]{6}$/.test(code.trim().toUpperCase())
+  return <details className="child-rejoin">
+    <summary>Con có mã vào lại</summary>
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (valid && connected && !pending) action('rejoin', { code: code.trim().toUpperCase() })
+    }}>
+      <label className="join-name">Mã vào lại
+        <input value={code} maxLength={6} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+          disabled={pending} onChange={event => setCode(event.target.value)} />
+      </label>
+      <button className="button primary" disabled={!valid || !connected || pending}>Vào lại chỗ của con</button>
+    </form>
+  </details>
+}
+
 function Guest({ view, action, connected, pending }) {
   const [name, setName] = useState('')
+  const rejoin = <RejoinForm action={action} connected={connected} pending={pending} />
   if (view.reason === 'ROOM_FINISHED') return <Notice code="ROOM_FINISHED">
     <p>Chờ cô mở trò tiếp theo nhé!</p>
+    {rejoin}
   </Notice>
-  if (view.full) return <Notice code="ROOM_FULL" detail={view.reason} />
+  if (view.full) return <Notice code="ROOM_FULL" detail={view.reason}>{rejoin}</Notice>
   const validName = isPlayerName(name)
   return <section className="child-page guest-welcome">
     <div className="welcome-banner">
@@ -90,6 +110,7 @@ function Guest({ view, action, connected, pending }) {
     <p id="join-name-hint" className="join-name-hint">Con điền tên rồi chọn bạn đồng hành nhé!</p>
     <AvatarChoices avatars={view.avatars} disabled={!validName || !connected || pending}
       select={avatar => action('join', { avatar, name: name.trim() })} />
+    {rejoin}
   </section>
 }
 

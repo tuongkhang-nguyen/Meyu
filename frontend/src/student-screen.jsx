@@ -157,7 +157,7 @@ function StudentSupport({ code, gameId, playerId, name, screen, connected }) {
   </>
 }
 
-export function StudentMonitor({ player, name, players, names, room, screen, connected, roundStatus, onSelect, onClose }) {
+export function StudentMonitor({ player, name, players, names, room, screen, connected, roundStatus, onSelect, onClose, rejoinControl }) {
   const panel = useRef(null)
   const [collapsed, setCollapsed] = useState(false)
   const playerId = player.id
@@ -200,6 +200,7 @@ export function StudentMonitor({ player, name, players, names, room, screen, con
       </div>
       <StudentSupport key={room.gameId + ':' + playerId} code={room.code} gameId={room.gameId} playerId={playerId}
         name={name} screen={screen} connected={connected} />
+      {rejoinControl}
     </div>
     {!collapsed && <div className="student-monitor-body" id="student-monitor-preview">
       <p>{screen?.status === 'STALE' ? 'Màn bé có thể đang ở bước trước. Bản xem dùng trạng thái của phòng.'

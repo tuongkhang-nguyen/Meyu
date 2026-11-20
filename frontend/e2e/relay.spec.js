@@ -15,6 +15,7 @@ test('two pupils take turns finding and placing pictures on the same board', asy
     const lessonName = 'Tiếp sức · Màu sắc'
     await teacher.goto(baseURL + '/lessons')
     await button(teacher, 'Mở thư viện').click()
+    await expect(button(teacher, 'Bài học mới')).toBeVisible()
     const saved = await teacher.request.post(baseURL + '/api/lessons', {
       headers: { Origin: baseURL },
       data: { name: lessonName, cards: [

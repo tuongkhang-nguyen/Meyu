@@ -33,6 +33,10 @@ class RoomController {
         public String toString() { return "UnlockRequest[accessCode=redacted]"; }
     }
     record JoinRequest(String avatar, String name) {}
+    record RejoinRequest(String code) {
+        @Override
+        public String toString() { return "RejoinRequest[code=redacted]"; }
+    }
     record CommandRequest(RoomService.Command command, String roundId, UUID attemptId, String avatar, Boolean ok,
                           UUID playerId, UUID gameId) {}
     record ChoiceRequest(String roundId, UUID attemptId, String choice) {}
@@ -120,7 +124,20 @@ class RoomController {
     @PostMapping("/rooms/{code}/join")
     ResponseEntity<RoomView> join(HttpServletRequest request, @PathVariable String code, @RequestBody JoinRequest body) {
         OriginPolicy.require(request);
-        return ok(teachers.join(request, rooms, code, body.avatar(), body.name()));
+        return ok(teachers.join(request, session -> rooms.join(code, session, body.avatar(), body.name())));
+    }
+
+    @PostMapping("/rooms/{code}/players/{playerId}/rejoin-code")
+    ResponseEntity<RoomView.RejoinCode> issueRejoinCode(HttpServletRequest request, @PathVariable String code,
+                                                       @PathVariable UUID playerId) {
+        OriginPolicy.require(request);
+        return created(rooms.issueRejoinCode(code, TeacherSessions.sessionId(request), playerId));
+    }
+
+    @PostMapping("/rooms/{code}/rejoin")
+    ResponseEntity<RoomView> rejoin(HttpServletRequest request, @PathVariable String code, @RequestBody RejoinRequest body) {
+        OriginPolicy.require(request);
+        return ok(teachers.join(request, session -> rooms.rejoin(code, session, body.code())));
     }
 
     @PostMapping("/rooms/{code}/commands")

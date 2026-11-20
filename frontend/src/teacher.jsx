@@ -5,7 +5,7 @@ import { ChoiceContent, choiceLabel, IntroCard, Picture, RoundClue, vocabularyMo
 import { ClassReport } from './report.jsx'
 import { RoomGameHistory, RoomGamePicker } from './room-games.jsx'
 import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
-import { connectionMessages, isPlayerName, maxDisplayName } from './room.js'
+import { connectionMessages, fetchJson, isPlayerName, maxDisplayName } from './room.js'
 import { ScreenStatus, StudentMonitor, useScreenPolling } from './student-screen.jsx'
 
 function Invite({ code, primary }) {
@@ -103,7 +103,35 @@ function PlayerStatus({ player, round, speaking, revealed, imageRoot }) {
   </div>
 }
 
-function Roster({ players, round, speaking, imageRoot, revealed, block, action, mark, count, screens, observedId, openScreen }) {
+function RejoinCodeButton({ code, playerId, disabled }) {
+  const request = useRef(null)
+  const [result, setResult] = useState(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  async function issue() {
+    if (request.current || disabled) return
+    const controller = new AbortController()
+    request.current = controller
+    setResult({ pending: true })
+    try {
+      const ticket = await fetchJson('/api/rooms/' + code + '/players/' + playerId + '/rejoin-code', {}, controller.signal)
+      if (!controller.signal.aborted) setResult(ticket)
+    } catch (error) {
+      if (!controller.signal.aborted) setResult({ error: error.message })
+    } finally {
+      request.current = null
+    }
+  }
+
+  return <div>
+    <button type="button" className="button secondary" disabled={disabled || result?.pending} onClick={issue}>Tạo mã vào lại</button>
+    {result?.code && <p role="status">Mã vào lại <strong className="teacher-rejoin-code">{result.code}</strong><br />
+      Gửi riêng cho bé. Mã dùng một lần trong tối đa 3 phút.</p>}
+    {result?.error && <p role="alert">{result.error}</p>}
+  </div>
+}
+
+function Roster({ code, players, round, speaking, imageRoot, revealed, block, action, mark, count, screens, observedId, openScreen }) {
   const editDialog = useRef(null)
   const kickDialog = useRef(null)
   const [target, setTarget] = useState(null)
@@ -177,7 +205,7 @@ function Roster({ players, round, speaking, imageRoot, revealed, block, action, 
           </div>}
         </li>
       )}</ul>}
-    <dialog ref={editDialog} className="close-room-dialog" aria-labelledby="edit-player-title">
+    <dialog ref={editDialog} className="close-room-dialog" aria-labelledby="edit-player-title" onClose={() => setTarget(null)}>
       <form onSubmit={event => {
         event.preventDefault()
         if (block || !targetPresent || !isPlayerName(name)) return
@@ -194,6 +222,9 @@ function Roster({ players, round, speaking, imageRoot, revealed, block, action, 
           <button className="button primary" disabled={block || !targetPresent || !isPlayerName(name)}>Lưu tên</button>
         </div>
       </form>
+      {targetPresent && <div className="teacher-rejoin">
+        <RejoinCodeButton key={target.id} code={code} playerId={target.id} disabled={block} />
+      </div>}
     </dialog>
     <dialog ref={kickDialog} className="close-room-dialog" aria-labelledby="kick-player-title">
       <form method="dialog">
@@ -446,7 +477,7 @@ export function Teacher({ view, connected, connection, action, operation, action
             </>}
           </section>
           {liveRound && relay ? <RelayTeacherControls view={view} blocked={block} pendingCommand={pendingCommand} command={command} observe={observe} /> : controls}
-          <Roster players={players} round={relay ? null : round} speaking={speaking} imageRoot={imageRoot} revealed={revealed} block={block}
+          <Roster code={room.code} players={players} round={relay ? null : round} speaking={speaking} imageRoot={imageRoot} revealed={revealed} block={block}
             action={action} mark={(playerId, ok) => command('MARK', { playerId, ok })} count={count}
             screens={screens} observedId={screenPlayerId} openScreen={setScreenPlayerId} />
         </div>}
@@ -454,6 +485,7 @@ export function Teacher({ view, connected, connection, action, operation, action
       </div>
       {observed && <StudentMonitor player={observed} name={names[screenIndex]} players={players} names={names} room={room}
         screen={screens.get(observed.id)} connected={connected} onSelect={setScreenPlayerId} onClose={closeMonitor}
+        rejoinControl={finished && <RejoinCodeButton key={observed.id} code={room.code} playerId={observed.id} disabled={block} />}
         roundStatus={standardRound && <PlayerStatus player={observed} round={round} speaking={speaking}
           revealed={revealed} imageRoot={imageRoot} />} />}
     </div>

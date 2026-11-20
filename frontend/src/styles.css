@@ -274,6 +274,9 @@ textarea { resize: vertical; }
 .guest-welcome .join-name input { min-height: 56px; border: 2px solid var(--control-border); border-radius: 14px; background: var(--surface-raised); }
 .guest-welcome .join-name input[aria-invalid='true'] { border-color: var(--danger); }
 .join-name-hint { margin-bottom: 13px; color: var(--info); font-weight: 700; }
+.child-rejoin { margin: 16px auto 0; max-width: 350px; }
+.child-rejoin summary { padding: 12px 4px; cursor: pointer; font-weight: 800; color: var(--brand); }
+.child-rejoin input { text-transform: uppercase; }
 .guest-welcome .avatar-choice:disabled { opacity: .62; }
 .guest-note { margin: 0 auto 16px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 20%, var(--surface-raised)); max-width: 560px; }
 .child-lobby { max-width: 600px; }

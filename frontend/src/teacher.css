@@ -24,6 +24,8 @@
 .teacher-page .button.secondary { background: var(--brand-soft); border-color: var(--control-border); color: var(--brand); }
 .teacher-page .button.secondary:not(:disabled):hover { background: color-mix(in srgb, var(--brand) 14%, var(--surface-raised)); }
 .teacher-page :focus-visible { outline-color: var(--info); }
+.teacher-rejoin { margin-top: 12px; }
+.teacher-rejoin-code { letter-spacing: .12em; user-select: all; }
 
 .teacher-top {
   display: grid;

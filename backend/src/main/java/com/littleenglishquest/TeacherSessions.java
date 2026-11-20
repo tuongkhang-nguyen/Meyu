@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Objects;
+import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -63,13 +64,13 @@ class TeacherSessions {
         }
     }
 
-    RoomView join(HttpServletRequest request, RoomService rooms, String code, String avatar, String name) {
+    RoomView join(HttpServletRequest request, Function<String, RoomView> joinRoom) {
         HttpSession session = request.getSession();
         synchronized (session) {
             if (session.getAttribute(ROLE) == Role.TEACHER) {
                 throw new RoomError(FORBIDDEN, "TEACHER_SESSION");
             }
-            RoomView joined = rooms.join(code, session.getId(), avatar, name);
+            RoomView joined = joinRoom.apply(session.getId());
             session.setAttribute(ROLE, Role.CHILD);
             return joined;
         }

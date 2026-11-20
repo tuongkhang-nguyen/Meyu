@@ -25,6 +25,64 @@ class RoomServiceTest {
         Duration.ZERO, updates::add);
 
     @Test
+    void rejoinMovesTheSameSeatAndResultsEvenInAFullRoom() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "old", "rabbit", "An");
+        var seat = ((RoomView.Teacher) rooms.snapshot(code, "teacher")).players().getFirst();
+        for (int i = 0; i < 5; i++) rooms.join(code, "p" + i, "duck", "Bé " + i);
+        var round = ((RoomView.Teacher) rooms.command(code, "teacher", START, null, null)).round();
+        rooms.choose(code, "old", round.roundId(), round.attemptId(), "duck");
+        rooms.choose(code, "p0", round.roundId(), round.attemptId(), "duck");
+        rooms.choose(code, "p1", round.roundId(), round.attemptId(), "duck");
+        rooms.command(code, "teacher", REVEAL, round.roundId(), round.attemptId());
+        assertError("TEACHER_ONLY", () -> rooms.issueRejoinCode(code, "old", seat.id()));
+        var ticket = rooms.issueRejoinCode(code, "teacher", seat.id());
+        assertError("REJOIN_ALREADY_JOINED", () -> rooms.rejoin(code, "p2", ticket.code()));
+        var moved = (RoomView.Child) rooms.rejoin(code, "new", ticket.code());
+        assertThat(moved.name()).isEqualTo("An");
+        assertThat(moved.avatar()).isEqualTo("rabbit");
+        assertThat(moved.selection()).isEqualTo("duck");
+        assertThat(moved.room().playerCount()).isEqualTo(6);
+        assertThat(moved.room().stars()).isOne();
+        assertThat(((RoomView.Teacher) rooms.snapshot(code, "teacher")).players().getFirst().id()).isEqualTo(seat.id());
+        assertThat(rooms.snapshot(code, "old")).isInstanceOf(RoomView.Guest.class);
+        assertError("CHILD_ONLY", () -> rooms.choose(code, "old", round.roundId(), round.attemptId(), "duck"));
+        assertError("REJOIN_INVALID", () -> rooms.rejoin(code, "third", ticket.code()));
+
+        var second = ((RoomView.Teacher) rooms.command(code, "teacher", NEXT, round.roundId(), round.attemptId())).round();
+        var third = ((RoomView.Teacher) rooms.command(code, "teacher", SKIP_ROUND, second.roundId(), second.attemptId())).round();
+        rooms.command(code, "teacher", SKIP_ROUND, third.roundId(), third.attemptId());
+        var finished = (RoomView.Child) rooms.snapshot(code, "new");
+        var finishedTicket = rooms.issueRejoinCode(code, "teacher", seat.id());
+        var finishedMoved = (RoomView.Child) rooms.rejoin(code, "last-browser", finishedTicket.code());
+        assertThat(finishedMoved.result()).isEqualTo(finished.result());
+        assertThat(finishedMoved.result().correctCount()).isOne();
+    }
+
+    @Test
+    void rejoinRejectsExpiredReplacedAndRemovedTicketsAndLimitsFailedTries() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM)).room().code();
+        rooms.join(code, "old", "rabbit", "An");
+        UUID player = ((RoomView.Teacher) rooms.snapshot(code, "teacher")).players().getFirst().id();
+        var expired = rooms.issueRejoinCode(code, "teacher", player);
+        clock.advance(Duration.ofMinutes(3));
+        assertError("REJOIN_INVALID", () -> rooms.rejoin(code, "new", expired.code()));
+        var replaced = rooms.issueRejoinCode(code, "teacher", player);
+        var current = rooms.issueRejoinCode(code, "teacher", player);
+        assertError("REJOIN_INVALID", () -> rooms.rejoin(code, "new", replaced.code()));
+        for (int i = 0; i < 13; i++) {
+            String session = "guess-" + i;
+            assertError("REJOIN_INVALID", () -> rooms.rejoin(code, session, "invalid"));
+        }
+        assertError("REJOIN_LIMIT", () -> rooms.rejoin(code, "new", current.code()));
+        clock.advance(Duration.ofMinutes(1));
+        assertThat(rooms.rejoin(code, "new", current.code())).isInstanceOf(RoomView.Child.class);
+        var removed = rooms.issueRejoinCode(code, "teacher", player);
+        rooms.command(code, "teacher", KICK, null, null, player.toString());
+        assertError("REJOIN_INVALID", () -> rooms.rejoin(code, "third", removed.code()));
+    }
+
+    @Test
     void screenPreviewIsPrivateAndGuidanceIsAcknowledgedOnlyWhenShown() {
         var created = (RoomView.Teacher) rooms.create("teacher", FARM);
         String code = created.room().code();

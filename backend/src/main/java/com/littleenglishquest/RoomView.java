@@ -25,6 +25,7 @@ interface RoomView {
     record Screen(UUID playerId, ScreenStatus status, Integer width, ScreenPanel panel,
                   ScreenHelp help, boolean helpShown) {}
     record ScreenPreview(Screen screen, Child view) {}
+    record RejoinCode(String code, Instant expiresAt) {}
     record Intro(int number, int total, UUID stepId, String word, String meaning, Lesson.Picture picture) {}
     record Word(String word, String meaning) {}
     record HardWord(Word term, int mistakenPlayers) {}
