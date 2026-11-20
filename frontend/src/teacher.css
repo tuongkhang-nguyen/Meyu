@@ -55,7 +55,7 @@
   color: var(--teacher-accent);
 }
 .teacher-title { min-width: 0; position: relative; }
-.teacher-identity h1 { font-size: clamp(1.22rem, 2.7vw, 1.95rem); line-height: 1.15; }
+.teacher-identity h1 { font-size: var(--text-xl); line-height: 1.15; }
 .teacher-identity h1 button {
   display: block; width: 100%; min-height: 44px; overflow: hidden; padding: 0 3px; border: 0;
   background: transparent; color: inherit; text-align: start; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
@@ -66,7 +66,7 @@
   background: var(--surface-raised); overflow-wrap: anywhere; box-shadow: 0 3px 8px color-mix(in srgb, var(--ink) 14%, transparent);
 }
 .teacher-top .teacher-emblem { background: color-mix(in srgb, var(--teacher-accent) 15%, var(--surface-raised)); color: var(--teacher-accent); }
-.teacher-room-code, .teacher-host { color: var(--ink-muted); font-size: .84rem; overflow-wrap: anywhere; }
+.teacher-room-code, .teacher-host { color: var(--ink-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .teacher-context { display: flex; flex-wrap: wrap; gap: 3px 12px; }
 .teacher-room-code strong { color: var(--ink); letter-spacing: .1em; }
 .teacher-tools { justify-self: end; display: flex; flex-wrap: wrap; align-items: start; justify-content: end; gap: 8px; }
@@ -78,7 +78,7 @@
   border-radius: 9px;
   background: color-mix(in srgb, var(--accent) 15%, var(--surface-raised));
   color: var(--warning);
-  font-size: .85rem;
+  font-size: var(--text-sm);
   font-weight: 750;
 }
 .teacher-connection svg { flex: none; }
@@ -104,7 +104,7 @@
 }
 .teacher-invite .button { min-height: 44px; padding: 7px 9px; margin-inline-start: auto; }
 .teacher-room-code { white-space: nowrap; }
-.teacher-copy-message { font-size: .87rem; font-weight: 700; color: var(--ink-muted); }
+.teacher-copy-message { font-size: var(--text-sm); font-weight: 700; color: var(--ink-muted); }
 .teacher-copy-message:empty { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 
 .teacher-workspace {
@@ -138,7 +138,7 @@
 .lesson-stages { padding: 0; margin: 0; list-style: none; }
 .lesson-stages li {
   display: flex; gap: 5px; align-items: center; padding: 5px 8px;
-  color: var(--ink-muted); font-size: .85rem; font-weight: 750;
+  color: var(--ink-muted); font-size: var(--text-sm); font-weight: 750;
 }
 .lesson-stages [aria-current='step'] { color: var(--brand-strong); background: var(--brand-soft); border-radius: 8px; font-weight: 900; }
 .teacher-round-meta, .teacher-round-index {
@@ -148,7 +148,7 @@
   gap: 7px 12px;
 }
 .teacher-round-meta { justify-content: space-between; margin-bottom: 12px; }
-.teacher-round-meta h2 { font-size: 1.52rem; }
+.teacher-round-meta h2 { font-size: var(--text-xl); }
 .teacher-round-meta > span, .teacher-round-index span {
   display: inline-flex;
   align-items: center;
@@ -162,14 +162,14 @@
 .teacher-page .stars { flex-wrap: wrap; }
 .teacher-page .stars .star { width: 23px; height: 23px; }
 .teacher-lobby-guide { display: flex; align-items: center; gap: 14px; padding: 16px; background: var(--line); border-radius: 13px; }
-.teacher-lobby-guide h3 { margin: 0 0 5px; font-size: 1.1rem; }
+.teacher-lobby-guide h3 { margin: 0 0 5px; font-size: var(--text-base); }
 .teacher-lobby-guide .teacher-invite { justify-items: start; margin-top: 8px; }
 .teacher-lobby-guide .teacher-invite .button { margin-inline-start: 0; }
 .lobby-game-actions { margin-top: 15px; }
 .teacher-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .teacher-main .intro-card { background: var(--line); }
 .teacher-main .intro-picture { height: clamp(120px, 24vw, 180px); }
-.teacher-main .intro-card h2 { font-size: clamp(1.8rem, 5vw, 2.7rem); }
+.teacher-main .intro-card h2 { font-size: var(--text-2xl); }
 
 .teacher-main .reading-label {
   grid-area: label;
@@ -177,7 +177,7 @@
   align-items: center;
   gap: 7px;
   color: var(--teacher-muted);
-  font-size: .9rem;
+  font-size: var(--text-sm);
   font-weight: 750;
 }
 .teacher-prompt {
@@ -192,13 +192,13 @@
 .teacher-prompt .prompt {
   grid-area: prompt;
   min-width: 0;
-  font-size: clamp(1.65rem, 4.2vw, 3rem);
+  font-size: var(--text-2xl);
   line-height: 1.16;
   overflow-wrap: anywhere;
 }
 .teacher-prompt[data-long-prompt='true'] .prompt {
   max-width: 45ch; max-height: 5.12em; overflow: auto; scrollbar-gutter: stable; padding-inline-end: 4px;
-  font-size: clamp(1.3rem, 2.6vw, 2rem); line-height: 1.28; overscroll-behavior: contain;
+  font-size: var(--text-xl); line-height: 1.28; overscroll-behavior: contain;
 }
 .teacher-prompt .speaker-control { grid-area: audio; max-width: 7rem; }
 .teacher-prompt .speech-status { overflow-wrap: anywhere; }
@@ -213,8 +213,8 @@
   border-radius: 13px;
   background: var(--line);
 }
-.round-control-status { display: grid; gap: 3px; color: var(--brand); font-size: .9rem; }
-.round-control-status strong { color: var(--brand); font-size: 1.04rem; }
+.round-control-status { display: grid; gap: 3px; color: var(--brand); font-size: var(--text-sm); }
+.round-control-status strong { color: var(--brand); font-size: var(--text-base); }
 .teacher-livebar {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
   position: sticky; top: 7px; z-index: 3; align-self: start;
@@ -235,7 +235,7 @@
 .round-control-actions { display: flex; align-items: center; gap: 8px; }
 .observe-live-button { min-height: 49px; }
 .teacher-page .observe-live-button[aria-expanded='true'] { background: color-mix(in srgb, var(--brand) 10%, var(--surface-raised)); border-color: color-mix(in srgb, var(--brand) 30%, var(--surface-raised)); }
-.teacher-main .round-clue { margin: 12px 0 0; padding: 5px 12px; font-size: 1.35rem; }
+.teacher-main .round-clue { margin: 12px 0 0; padding: 5px 12px; font-size: var(--text-lg); }
 .teacher-main .picture-clue :is(.choice-image, .vocabulary-animal) { width: 72px; height: 72px; }
 .teacher-options {
   display: grid;
@@ -258,24 +258,24 @@
 }
 .teacher-option-content { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; }
 .teacher-option-content > :is(svg, img) { flex: none; width: 44px; height: 44px; object-fit: contain; }
-.teacher-option-content .choice-picture { font-size: 1.75rem; line-height: 1.15; }
-.teacher-option-label { color: var(--teacher-muted); font-size: .87rem; }
+.teacher-option-content .choice-picture { font-size: var(--text-xl); line-height: 1.15; }
+.teacher-option-label { color: var(--teacher-muted); font-size: var(--text-sm); }
 .teacher-option[data-correct='true'] { border-color: var(--brand); background: var(--line); }
 .teacher-option-summary {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 8px;
   padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
 }
-.teacher-option-count { color: var(--brand); font-size: .8rem; }
-.teacher-answer { display: flex; align-items: center; gap: 5px; color: var(--brand); font-size: .87rem; }
+.teacher-option-count { color: var(--brand); font-size: var(--text-xs); }
+.teacher-answer { display: flex; align-items: center; gap: 5px; color: var(--brand); font-size: var(--text-sm); }
 .teacher-round-secondary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; border-top: 1px solid var(--line); padding-top: 7px; }
 .teacher-round-secondary .button { min-height: 44px; }
 .teacher-page .danger-action { color: var(--danger); }
 .teacher-page .danger-action:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 9%, var(--surface-raised)); }
 
 .roster-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 15px 14px; }
-.roster-heading h2 { display: flex; align-items: center; gap: 7px; font-size: 1.11rem; }
+.roster-heading h2 { display: flex; align-items: center; gap: 7px; font-size: var(--text-base); }
 .roster-heading h2 svg { flex: none; color: var(--teacher-accent); }
-.roster-count { border-radius: 9px; padding: 5px 8px; color: var(--brand); background: var(--line); font-weight: 800; font-size: .87rem; }
+.roster-count { border-radius: 9px; padding: 5px 8px; color: var(--brand); background: var(--line); font-weight: 800; font-size: var(--text-sm); }
 .roster { min-width: 0; }
 .roster-empty { padding: 22px 12px; text-align: center; border-top: 1px solid var(--teacher-line); color: var(--brand); }
 .roster-empty svg { margin-bottom: 7px; }
@@ -319,7 +319,7 @@
   text-align: left;
   font-weight: 800;
 }
-.roster-menu-toggle { min-width: 44px; justify-content: center; font-size: 1.35rem; }
+.roster-menu-toggle { min-width: 44px; justify-content: center; font-size: var(--text-lg); }
 .roster-player:hover, .roster-player[aria-pressed='true'], .roster-menu-toggle:hover,
 .roster-menu-toggle[aria-expanded='true'] { background: var(--line); }
 .roster-player .animal-disc { flex: none; }
@@ -329,9 +329,9 @@
 .roster-actions .button { min-width: 44px; min-height: 44px; padding-inline: 8px; }
 .player-status, .player-selection, .player-result { display: flex; min-width: 0; align-items: center; gap: 6px; }
 .player-status { min-height: 26px; flex-wrap: wrap; }
-.player-selection { font-size: .85rem; font-weight: 700; }
+.player-selection { font-size: var(--text-sm); font-weight: 700; }
 .player-selection > :last-child { overflow-wrap: anywhere; }
-.player-result { flex: none; gap: 3px; padding: 3px 6px; border-radius: 7px; color: var(--brand); background: var(--line); font-size: .78rem; font-weight: 800; }
+.player-result { flex: none; gap: 3px; padding: 3px 6px; border-radius: 7px; color: var(--brand); background: var(--line); font-size: var(--text-xs); font-weight: 800; }
 .player-result[data-tone='joined'], .player-result[data-tone='right'], .player-result[data-tone='picked'] { background: var(--brand-soft); color: var(--success); }
 .player-result[data-tone='waiting'] { background: color-mix(in srgb, var(--accent) 35%, var(--surface-raised)); color: var(--warning); }
 .player-result[data-tone='wrong'] { background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised)); color: var(--danger); }
@@ -349,13 +349,13 @@
 .room-game-dialog p { margin: 0; }
 .room-game-dialog select, .room-game-history select { width: 100%; min-width: 0; }
 .room-game-dialog .error ul { margin: 0; padding-inline-start: 20px; }
-.room-library-status { color: var(--teacher-muted); font-size: .87rem; }
+.room-library-status { color: var(--teacher-muted); font-size: var(--text-sm); }
 .room-game-history { margin-top: 17px; padding: 13px 17px; }
 .room-game-history summary { cursor: pointer; font-weight: 800; }
 .room-game-history .teacher-name-field { margin-top: 10px; max-width: 440px; }
 .room-game-history .class-report { max-width: none; margin-top: 14px; }
 .student-screen-status {
-  display: inline-flex; align-items: center; gap: 5px; color: var(--brand); font-size: .74rem; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 5px; color: var(--brand); font-size: var(--text-xs); font-weight: 700;
 }
 .student-screen-status::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--ink-muted); }
 .student-screen-status[data-status="VISIBLE"]::before { background: var(--brand); }
@@ -368,7 +368,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 7px 10px 7px 13px; color: var(--surface-raised); background: linear-gradient(110deg, var(--brand), var(--brand));
 }
-.student-monitor-header h2 { display: flex; align-items: center; gap: 7px; font-size: 1.06rem; }
+.student-monitor-header h2 { display: flex; align-items: center; gap: 7px; font-size: var(--text-base); }
 .student-monitor-header h2 svg { color: color-mix(in srgb, var(--brand) 10%, var(--surface-raised)); flex: none; }
 .student-monitor-window-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .student-monitor-window-actions button {
@@ -386,21 +386,21 @@
 }
 .student-monitor-activity { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .student-monitor-activity .player-status { min-height: 0; }
-.student-panel-status { color: var(--brand); font-size: .74rem; font-weight: 750; }
+.student-panel-status { color: var(--brand); font-size: var(--text-xs); font-weight: 750; }
 .student-support-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .student-support-actions .button {
   min-width: 0; min-height: 44px; padding: 5px 7px; gap: 4px; justify-content: center;
-  font-size: .85rem; line-height: 1.18; text-align: center; white-space: normal;
+  font-size: var(--text-sm); line-height: 1.18; text-align: center; white-space: normal;
 }
 .student-support-actions .button svg { flex: none; }
-.student-support-status { font-size: .8rem; }
+.student-support-status { font-size: var(--text-xs); }
 .student-support-status:empty { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .student-monitor-body {
   --student-height: clamp(220px, 44dvh, 425px);
   display: grid; gap: 7px; padding: 8px; min-width: 0;
   background: var(--line); border-top: 1px solid color-mix(in srgb, var(--brand) 15%, var(--surface-raised)); text-align: center;
 }
-.student-monitor-body p { font-size: .81rem; }
+.student-monitor-body p { font-size: var(--text-xs); }
 .student-frame-viewport { display: grid; justify-items: center; min-width: 0; }
 .student-frame-window {
   width: calc(var(--student-width) * var(--student-scale)); max-width: 100%; height: var(--student-height);
@@ -454,23 +454,23 @@
   .teacher-tools { justify-self: stretch; width: 100%; }
   .teacher-emblem { width: 39px; height: 39px; }
   .teacher-identity { gap: 9px; }
-  .teacher-identity h1 { font-size: 1.4rem; }
+  .teacher-identity h1 { font-size: var(--text-lg); }
   .teacher-invite .button { padding-inline: 8px; }
   .teacher-prompt[data-long-prompt='true'] {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'label audio' 'prompt prompt';
     align-items: center;
   }
-  .teacher-prompt[data-long-prompt='true'] .prompt { font-size: 1.25rem; }
+  .teacher-prompt[data-long-prompt='true'] .prompt { font-size: var(--text-lg); }
   .teacher-livebar { padding: 8px 9px; gap: 8px; top: 4px; }
   .observe-live-button { min-height: 45px; }
-  .teacher-livebar .round-primary { width: 8.15rem; min-height: 45px; padding-inline: 6px; gap: 5px; font-size: .88rem; }
+  .teacher-livebar .round-primary { width: 8.15rem; min-height: 45px; padding-inline: 6px; gap: 5px; font-size: var(--text-sm); }
   .teacher-livebar .round-primary svg { width: 16px; }
-  .teacher-livebar .round-control-status { font-size: .78rem; }
-  .teacher-livebar .round-control-status strong { font-size: .9rem; }
+  .teacher-livebar .round-control-status { font-size: var(--text-xs); }
+  .teacher-livebar .round-control-status strong { font-size: var(--text-sm); }
   .teacher-livebar .round-control-progress { gap: 5px; }
   .teacher-round-secondary { gap: 8px; }
-  .teacher-round-secondary .button { gap: 6px; padding-inline: 9px; font-size: .88rem; }
+  .teacher-round-secondary .button { gap: 6px; padding-inline: 9px; font-size: var(--text-sm); }
 }
 @media (max-width: 340px) {
   .teacher-livebar { grid-template-columns: minmax(0, 1fr); }
