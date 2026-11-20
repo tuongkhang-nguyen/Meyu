@@ -133,6 +133,7 @@ Sao lưu cả hai thư mục con. Ảnh được đặt tên bằng ID ngẫu nh
 ## Chạy trên một domain
 
 1. Đóng gói backend và build frontend theo hướng dẫn trên. Đặt `TEACHER_ACCESS_CODE` trong môi trường server và cấp mã riêng cho giáo viên. Bản cục bộ cho phép để trống. Link mời chỉ mang mã phòng.
+   Nếu nhập sai nhiều lần liên tiếp, cô chờ một phút rồi thử lại. Nhiều cô có thể dùng cùng mạng và sửa lỗi gõ thông thường.
 2. Khi reverse proxy kết thúc TLS, đặt `SESSION_COOKIE_SECURE=true` và `FORWARD_HEADERS_STRATEGY=framework`. Giữ backend ở loopback nếu proxy chạy cùng máy. Proxy cần loại bỏ header `Forwarded` do client gửi và tự đặt các header `X-Forwarded-*` từ request thực để Spring xác định đúng origin.
 3. Đặt `QUEST_DATA_DIR` tới volume bền vững rồi chạy một tiến trình backend bằng `java -jar backend/target/little-english-quest-1.0.0.jar`. Dùng cùng một domain HTTPS để phục vụ `frontend/dist/` và chuyển nguyên đường dẫn `/api/*`, `/ws/*` tới backend. Cần bật WebSocket upgrade và fallback `index.html` cho `/lessons`, `/lessons/{id}`, `/join/{roomCode}` và `/teacher/{roomCode}`.
 

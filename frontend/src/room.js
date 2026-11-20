@@ -15,6 +15,7 @@ const messages = {
   TEACHER_SESSION: 'Đây là phiên giáo viên. Hãy mở link mời trong trình duyệt khác để thử vai bé.',
   CHILD_ONLY: 'Con cần tham gia phòng trước.',
   TEACHER_ACCESS_CODE: 'Mã giáo viên chưa đúng. Cô kiểm tra lại nhé.',
+  TEACHER_ACCESS_LIMIT: 'Cô chờ một phút rồi nhập lại mã giáo viên nhé.',
   NO_PLAYERS: 'Cần có ít nhất một bé để bắt đầu.',
   RELAY_NEEDS_PLAYERS: 'Cần ít nhất hai bé để bắt đầu tiếp sức.',
   RELAY_NEEDS_CARDS: 'Cần ít nhất bốn thẻ có hình để chơi tiếp sức.',

@@ -1,8 +1,14 @@
 package com.littleenglishquest;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -11,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
@@ -22,6 +29,51 @@ class RoomControllerTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired RoomService rooms;
+
+    @Test
+    void bothTeacherRoutesShareTheBrowserLimitAndAllowColleaguesOnTheSameNetwork() throws Exception {
+        String wrong = "{\"accessCode\":\"typo\"}";
+        String right = "{\"accessCode\":\"test-access-code\"}";
+        for (int i = 0; i < 8; i++) {
+            var colleague = new MockHttpSession();
+            mvc.perform(teacherPost("/api/teacher-session", colleague, wrong)).andExpect(status().isForbidden());
+            mvc.perform(teacherPost("/api/rooms", colleague, wrong)).andExpect(status().isForbidden());
+            mvc.perform(teacherPost("/api/teacher-session", colleague, right)).andExpect(status().isOk());
+        }
+        var repeated = new MockHttpSession();
+        for (int i = 0; i < 5; i++) {
+            String route = i % 2 == 0 ? "/api/rooms" : "/api/teacher-session";
+            mvc.perform(teacherPost(route, repeated, wrong)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("TEACHER_ACCESS_CODE"));
+        }
+        for (String route : List.of("/api/rooms", "/api/teacher-session")) {
+            mvc.perform(teacherPost(route, repeated, right)).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TEACHER_ACCESS_LIMIT"));
+        }
+        mvc.perform(teacherPost("/api/teacher-session", new MockHttpSession(), right)).andExpect(status().isOk());
+    }
+
+    @Test
+    void networkLimitExpiresForFreshAndExistingBrowsers() {
+        var clock = mock(Clock.class);
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        when(clock.instant()).thenReturn(start);
+        var sessions = new TeacherSessions("test-access-code", clock);
+        var repeated = new MockHttpServletRequest();
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> sessions.unlock(repeated, "typo")).hasMessage("TEACHER_ACCESS_CODE");
+        }
+        assertThatThrownBy(() -> sessions.unlock(repeated, "test-access-code")).hasMessage("TEACHER_ACCESS_LIMIT");
+        for (int i = 0; i < 55; i++) {
+            var request = new MockHttpServletRequest();
+            assertThatThrownBy(() -> sessions.unlock(request, "typo")).hasMessage("TEACHER_ACCESS_CODE");
+        }
+        var fresh = new MockHttpServletRequest();
+        assertThatThrownBy(() -> sessions.unlock(fresh, "test-access-code")).hasMessage("TEACHER_ACCESS_LIMIT");
+        when(clock.instant()).thenReturn(start.plus(Duration.ofMinutes(1)));
+        sessions.unlock(fresh, "test-access-code");
+        sessions.unlock(repeated, "test-access-code");
+    }
 
     @Test
     void protectsCreationRoomCommandsAndRoleSpecificPayloads() throws Exception {
@@ -266,5 +318,12 @@ class RoomControllerTest {
     private static MockHttpServletRequestBuilder roomPost(String url, MockHttpSession session, String body) {
         return post(url).header("Origin", "http://localhost").session(session)
             .contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private static MockHttpServletRequestBuilder teacherPost(String url, MockHttpSession session, String body) {
+        return roomPost(url, session, body).with(request -> {
+            request.setRemoteAddr("192.0.2.18");
+            return request;
+        });
     }
 }
