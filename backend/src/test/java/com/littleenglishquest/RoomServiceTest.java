@@ -83,6 +83,33 @@ class RoomServiceTest {
     }
 
     @Test
+    void teacherCanExtendJustBeforeExpiryUpToTwoMoreHours() {
+        var initial = ((RoomView.Teacher) rooms.create("teacher", FARM)).room();
+        String code = initial.code();
+        Instant expiresAt = initial.expiresAt();
+        rooms.join(code, "child", "rabbit", "An");
+        assertError("TEACHER_ONLY", () -> rooms.extend(code, "child", expiresAt));
+        assertThat(((RoomView.Child) rooms.snapshot(code, "child")).room().expiresAt()).isEqualTo(expiresAt);
+
+        clock.advance(Duration.ofHours(2).minusMillis(1));
+        var first = ((RoomView.Teacher) rooms.extend(code, "teacher", expiresAt)).room();
+        assertThat(first.expiresAt()).isEqualTo(expiresAt.plus(Duration.ofHours(1)));
+        assertThat(((RoomView.Teacher) rooms.extend(code, "teacher", expiresAt)).room()).isEqualTo(first);
+        clock.advance(Duration.ofHours(1));
+        var second = ((RoomView.Teacher) rooms.extend(code, "teacher", first.expiresAt())).room();
+        assertThat(second.expiresAt()).isEqualTo(expiresAt.plus(Duration.ofHours(2)));
+        assertThat(second.canExtend()).isFalse();
+        assertError("ROOM_EXTENSION_LIMIT", () -> rooms.extend(code, "teacher", second.expiresAt()));
+        assertThat(rooms.snapshot(code, "child")).isInstanceOf(RoomView.Child.class);
+
+        clock.advance(Duration.ofHours(1).plusMillis(1));
+        rooms.tickRooms();
+        var ended = (RoomView.Ended) rooms.snapshot(code, "child");
+        assertThat(ended.reason()).isEqualTo("ROOM_EXPIRED");
+        assertError("ROOM_EXPIRED", () -> rooms.extend(code, "teacher", second.expiresAt()));
+    }
+
+    @Test
     void screenPreviewIsPrivateAndGuidanceIsAcknowledgedOnlyWhenShown() {
         var created = (RoomView.Teacher) rooms.create("teacher", FARM);
         String code = created.room().code();

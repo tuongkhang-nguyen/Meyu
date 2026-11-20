@@ -37,6 +37,8 @@ class RoomService {
     private static final int ROUNDS_BEFORE_REVIEW = 2;
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Duration RETAIN_CLOSED = Duration.ofHours(2);
+    private static final Duration EXTENSION = Duration.ofHours(1);
+    private static final Duration MAX_EXTENSION = Duration.ofHours(2);
     private static final List<String> AVATARS = List.of(
         "rabbit", "duck", "cow", "pig", "sheep", "chick", "horse", "goat");
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
@@ -84,6 +86,20 @@ class RoomService {
 
     RoomView snapshot(String code, String sessionId) {
         return access(code, room -> room.view(sessionId));
+    }
+
+    RoomView extend(String code, String sessionId, Instant expectedExpiry) {
+        return access(code, room -> {
+            room.requireActive();
+            room.requireTeacher(sessionId);
+            if (expectedExpiry == null) throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
+            if (!room.expiresAt.equals(expectedExpiry)) return room.view(sessionId);
+            if (!room.canExtend()) throw new RoomError(CONFLICT, "ROOM_EXTENSION_LIMIT");
+            Instant next = room.expiresAt.plus(EXTENSION);
+            room.expiresAt = next.isAfter(room.maxExpiresAt) ? room.maxExpiresAt : next;
+            room.revision++;
+            return room.view(sessionId);
+        });
     }
 
     void requireRoundImage(String code, String sessionId, UUID imageId) {
@@ -502,7 +518,8 @@ class RoomService {
 
     private static final class Room {
         final String code;
-        final Instant expiresAt;
+        Instant expiresAt;
+        final Instant maxExpiresAt;
         // Room state is keyed by seat. Changing browsers only updates this session binding.
         final Map<String, String> playerKeys = new LinkedHashMap<>();
         final Map<String, Participant> players = new LinkedHashMap<>();
@@ -547,6 +564,7 @@ class RoomService {
             this.code = code;
             this.teacher = teacher;
             this.expiresAt = expiresAt;
+            this.maxExpiresAt = expiresAt.plus(MAX_EXTENSION);
             this.clock = clock;
             this.previewTime = previewTime;
             this.teacherName = teacherName;
@@ -753,6 +771,10 @@ class RoomService {
             }
         }
 
+        boolean canExtend() {
+            return state != CLOSED && expiresAt.isBefore(maxExpiresAt);
+        }
+
         void end(String reason, Instant now) {
             state = CLOSED;
             endReason = reason;
@@ -813,7 +835,8 @@ class RoomService {
                 ? new RoomView.RoundTiming(clock.millis(), choicesOpenAt.toEpochMilli())
                 : null;
             RoomView.RoomInfo info = new RoomView.RoomInfo(code, gameId, state, revision, starredRounds.size(), mode, totalRounds,
-                teacherName, speaking ? spokenReady.size() : choices.size(), players.size(), showReadingPrompt, autoReview, timing);
+                teacherName, speaking ? spokenReady.size() : choices.size(), players.size(), showReadingPrompt, autoReview, timing,
+                expiresAt, canExtend());
             if (state == CLOSED) {
                 return new RoomView.Ended(info, endReason);
             }

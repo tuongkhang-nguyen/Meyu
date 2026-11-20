@@ -233,6 +233,11 @@ textarea { resize: vertical; }
   overflow-wrap: anywhere;
 }
 .connection { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.room-expiry {
+  margin-block: 0 10px; padding: 9px 12px; border-radius: 12px; color: var(--warning);
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface-raised)); font-weight: 750;
+}
+.teacher-expiry { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
 .action-error { margin-block: 12px; }
 .loading { margin-top: 48px; text-align: center; color: var(--ink-muted); }
 

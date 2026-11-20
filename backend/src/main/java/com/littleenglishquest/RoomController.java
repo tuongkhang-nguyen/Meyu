@@ -3,6 +3,7 @@ package com.littleenglishquest;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,6 +45,7 @@ class RoomController {
     record AvatarRequest(String avatar) {}
     record NameRequest(String name) {}
     record SettingsRequest(Boolean showReadingPrompt) {}
+    record ExtendRequest(Instant expiresAt) {}
     record ScreenRequest(UUID gameId, RoomView.ScreenPanel panel, Boolean visible, Integer width, UUID shownHelpId) {}
     record SupportRequest(UUID gameId, RoomView.ScreenAction action) {}
     record ChangeGameRequest(UUID gameId, UUID lessonId, GameDeck.Mode mode, int choiceCount,
@@ -89,6 +91,12 @@ class RoomController {
     @GetMapping("/rooms/{code}")
     ResponseEntity<RoomView> snapshot(HttpServletRequest request, @PathVariable String code) {
         return ok(rooms.snapshot(code, request.getSession().getId()));
+    }
+
+    @PostMapping("/rooms/{code}/extend")
+    ResponseEntity<RoomView> extend(HttpServletRequest request, @PathVariable String code, @RequestBody ExtendRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.extend(code, TeacherSessions.sessionId(request), body.expiresAt()));
     }
 
     @GetMapping("/rooms/{code}/screens")

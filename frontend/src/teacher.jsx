@@ -262,7 +262,7 @@ function QuestionOptions({ view, imageRoot, revealed }) {
   </ul>
 }
 
-export function Teacher({ view, connected, connection, action, operation, actionError }) {
+export function Teacher({ view, connected, connection, action, operation, actionError, expiryMinutes }) {
   const { room, round, players, intro, relay } = view
   const closeDialog = useRef(null)
   const revealDialog = useRef(null)
@@ -370,6 +370,15 @@ export function Teacher({ view, connected, connection, action, operation, action
   return <>
     <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection}
       invitePrimary={lobby && players.length === 0} />
+    {expiryMinutes != null && <div className="room-expiry teacher-expiry">
+      <p role="status"><Icon name="wait" /> {expiryMinutes > 0
+        ? 'Phòng còn khoảng ' + expiryMinutes + ' phút.' : 'Phòng sắp hết hạn.'}
+        {!room.canExtend && ' Phòng đã đạt thời gian tối đa.'}</p>
+      {room.canExtend && <button type="button" className="button secondary" disabled={block}
+        onClick={() => action('extend', { expiresAt: room.expiresAt })}>
+        {operation?.endpoint === 'extend' ? 'Đang gia hạn…' : 'Gia hạn'}
+      </button>}
+    </div>}
     <LessonStages current={stage} />
     {actionError && <p className="error action-error" role="alert">{actionError}</p>}
     <dialog ref={closeDialog} className="close-room-dialog" aria-labelledby="close-room-title" aria-describedby="close-room-description">

@@ -265,11 +265,37 @@ function Notice({ code, teacher, detail, children }) {
   </section>
 }
 
+function useExpiryWarning(expiresAt) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!expiresAt) return
+    let timer
+    function update() {
+      clearTimeout(timer)
+      const current = Date.now()
+      setNow(current)
+      const remaining = Date.parse(expiresAt) - current
+      if (remaining <= 0) return
+      const delay = remaining > 600_000 ? remaining - 600_000 : remaining % 60_000 || 60_000
+      timer = setTimeout(update, Math.min(delay, 3_600_000))
+    }
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [expiresAt])
+  const minutes = Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60_000))
+  return minutes <= 10 ? minutes : null
+}
+
 function Room({ route }) {
   const { view, error, connection, connected, liveReveal, liveFinish, send } = useRoom(route.code)
   const activeAction = useRef(null)
   const [operation, setOperation] = useState(null)
   const [recovery, setRecovery] = useState(null)
+  const expiryMinutes = useExpiryWarning(view?.room.expiresAt)
   const roundKey = view?.intro?.stepId ?? view?.round?.attemptId ?? view?.room.gameId
   const currentAction = operation?.roundKey === roundKey ? operation : null
   const teacherPage = route.page === 'teacher'
@@ -327,7 +353,7 @@ function Room({ route }) {
 
   if (teacherPage && view?.role === 'teacher' && !notice) {
     return <main className="teacher-page">
-      <Teacher view={view} connected={connected} connection={connection} action={action}
+      <Teacher view={view} connected={connected} connection={connection} action={action} expiryMinutes={expiryMinutes}
         operation={operation?.pending ? operation : null} actionError={actionError} />
     </main>
   }
@@ -338,6 +364,8 @@ function Room({ route }) {
       {notice ? <Notice code={notice} teacher={teacherPage} /> : <>
         {(connection === 'checking' || connection === 'reconnecting') &&
           <p className="connection" role="status"><Icon name="wait" /> {connectionMessages[connection]}</p>}
+        {view?.role === 'child' && expiryMinutes != null &&
+          <p role="status" className="room-expiry"><Icon name="wait" /> Phòng sắp đóng. Con cứ chơi cùng cô nhé!</p>}
         {actionError && <p className="error action-error" role="alert">{actionError}</p>}
         {!view && connection === 'connecting' && <p className="loading" role="status">Đang mở phòng…</p>}
         {view?.role === 'guest' && <Guest view={view} connected={connected} action={action} pending={currentAction?.pending} />}

@@ -145,4 +145,4 @@ quest.example.com {
 }
 ```
 
-Phòng và lựa chọn nằm trong RAM của một instance backend. Khởi động lại server làm mất phòng và yêu cầu cô mở lại phiên thư viện. Bài và ảnh đã lưu vẫn nằm trong thư mục dữ liệu. Mỗi phòng mặc định hết hạn sau hai giờ kể từ lúc tạo.
+Phòng và lựa chọn nằm trong RAM của một instance backend. Khởi động lại server làm mất phòng và yêu cầu cô mở lại phiên thư viện. Bài và ảnh đã lưu vẫn nằm trong thư mục dữ liệu. Mỗi phòng mặc định hết hạn sau hai giờ kể từ lúc tạo. Khi còn 10 phút, cô thấy nút **Gia hạn** và bé thấy lời nhắc nhẹ. Mỗi lần bấm thêm một giờ, tối đa hai giờ gia hạn cho một phòng.

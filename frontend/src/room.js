@@ -3,6 +3,7 @@ const messages = {
   ROOM_FULL: 'Phòng đã đủ 6 bé. Hãy báo cô nhé!',
   ROOM_CLOSED: 'Cô đã đóng phòng chơi.',
   ROOM_EXPIRED: 'Phòng chơi đã hết hạn.',
+  ROOM_EXTENSION_LIMIT: 'Phòng đã đạt thời gian tối đa. Cô có thể mở phòng mới.',
   ROOM_FINISHED: 'Lớp đã chơi xong rồi!',
   INVALID_AVATAR: 'Con hãy chọn một con vật trong phòng nhé!',
   PLAYER_NOT_FOUND: 'Cô hãy chọn lại bé từ danh sách trong phòng.',

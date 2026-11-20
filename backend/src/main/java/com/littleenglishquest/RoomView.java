@@ -10,7 +10,7 @@ interface RoomView {
 
     record RoomInfo(String code, UUID gameId, State state, long revision, int stars, GameDeck.Mode mode, int totalRounds,
                     String teacherName, int submittedCount, int playerCount, boolean showReadingPrompt, boolean autoReview,
-                    RoundTiming timing) {}
+                    RoundTiming timing, Instant expiresAt, boolean canExtend) {}
     record RoundTiming(long serverTime, long choicesOpenAt) {}
     record Round(String roundId, UUID attemptId, int number, List<String> options,
                  Map<String, String> labels, String clue, Map<String, Lesson.Picture> pictures,
