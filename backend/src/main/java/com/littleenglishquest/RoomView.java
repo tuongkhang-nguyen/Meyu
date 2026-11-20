@@ -29,8 +29,9 @@ interface RoomView {
     record Intro(int number, int total, UUID stepId, String word, String meaning, Lesson.Picture picture) {}
     record Word(String word, String meaning) {}
     record HardWord(Word term, int mistakenPlayers) {}
-    record PlayerResult(UUID id, String avatar, String name, Instant joinedAt, int firstCorrect, List<Word> mistakes) {}
-    record Report(int totalWords, List<PlayerResult> players, List<HardWord> hardWords) {}
+    record PlayerResult(UUID id, String avatar, String name, Instant joinedAt, int firstCorrect,
+                        int participatedRounds, List<Word> mistakes) {}
+    record Report(int totalWords, int totalRounds, List<PlayerResult> players, List<HardWord> hardWords) {}
     record FinishedGame(UUID gameId, String lessonName, Instant finishedAt, Report report) {}
     record MissedQuestion(int number, String prompt, Lesson.Picture picture, String choice, String answer) {}
     record ChildResult(int correctCount, List<MissedQuestion> missedQuestions) {}

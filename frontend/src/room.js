@@ -166,8 +166,9 @@ export function roomReportText({ report, lessonName, nameFor }) {
   const lines = ['Tổng kết · ' + lessonName]
   for (const player of report.players) {
     const score = player.firstCorrect + '/' + report.totalWords + ' từ đúng ngay lần đầu'
+    const participation = player.participatedRounds + '/' + report.totalRounds + ' câu đã tham gia'
     const mistakes = player.mistakes.length ? ' · Từ nhầm: ' + player.mistakes.map(termText).join(', ') : ''
-    lines.push(nameFor(player) + ' · ' + score + mistakes)
+    lines.push(nameFor(player) + ' · ' + score + ' · ' + participation + mistakes)
   }
   if (report.hardWords.length) {
     lines.push('Từ khó của cả lớp: ' + report.hardWords.map(item => termText(item.term)).join(', '))

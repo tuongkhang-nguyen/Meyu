@@ -102,11 +102,13 @@ svg { vertical-align: middle; }
 .report-player { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .report-player time { display: block; color: var(--ink-muted); font-size: .78rem; font-weight: 500; }
 .report-score { color: var(--brand); font-weight: 800; white-space: nowrap; }
+.report-participation { color: var(--teacher-accent); font-weight: 800; }
 .report-score svg { margin-left: 2px; }
 .report-chips, .report-hard ul { display: flex; flex-wrap: wrap; gap: 6px; }
 .report-chip { padding: 4px 8px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 30%, var(--surface-raised)); color: var(--warning); overflow-wrap: anywhere; }
 .report-hard { padding: 10px 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .report-hard h3 { font-size: 1rem; margin: 0 0 6px; }
+.report-hard .button { margin-top: 10px; }
 .report-hard ul { list-style: none; padding: 0; margin: 0; }
 .report-hard li {
   display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 4px;
@@ -1032,7 +1034,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   .editor-toolbar .create-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .editor-toolbar .create-actions .primary { grid-column: 1 / -1; }
   .class-report .report-player { flex-wrap: wrap; }
-  .class-report .report-score { white-space: normal; min-width: 60px; }
+  .class-report .report-score { white-space: normal; }
   .finish-hero .finish-scene { aspect-ratio: 2.7; }
   .finish-hero .finish-body { padding: 12px; }
 }

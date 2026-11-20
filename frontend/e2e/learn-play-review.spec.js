@@ -143,6 +143,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     }
     await teacher.getByRole('button', { name: 'Hoàn thành bài' }).click()
     const report = teacher.getByRole('region', { name: 'Tổng kết của lớp' })
+    await expect(report.getByRole('row', { name: /An/ })).toContainText('4/4 câu')
     await expect(report.getByRole('row', { name: /An/ })).toContainText('2/3 từ')
     await expect(report.getByRole('row', { name: /Bảo/ })).toContainText('1/3 từ')
     await expect(report.getByRole('row', { name: /Bảo/ })).toContainText('sunny')
@@ -161,6 +162,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     await expect(report.getByText('Đã sao chép tóm tắt.')).toBeVisible()
     const summary = await teacher.evaluate(() => navigator.clipboard.readText())
     expect(summary).toContain('An · 2/3 từ đúng ngay lần đầu')
+    expect(summary).toContain('4/4 câu đã tham gia')
     expect(summary).toContain('Từ khó của cả lớp: rainy (Có mưa)')
     await report.getByRole('button', { name: 'Tạo bài ôn từ các từ khó' }).click()
     await expect(teacher.getByRole('heading', { name: 'Soạn bài', exact: true })).toBeVisible()
@@ -179,5 +181,45 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     expect((await teacher.request.get(baseURL + '/api/lessons/' + reviewId)).ok()).toBe(true)
   } finally {
     await Promise.all([desktop.close(), mobile.close(), other.close()])
+  }
+})
+
+test('the report highlights the three hardest words before the individual scores', async ({ page, playwright, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  const headers = { Origin: baseURL }
+  const child = await playwright.request.newContext({ extraHTTPHeaders: headers })
+  try {
+    const created = await page.request.post('/api/rooms', { headers, data: {
+      mode: 'PICTURE_WORD', entries: [
+        { word: 'apple', picture: '🍎' }, { word: 'pear', picture: '🍐' },
+        { word: 'peach', picture: '🍑' }, { word: 'pineapple', picture: '🍍' },
+      ],
+    } })
+    expect(created.ok()).toBeTruthy()
+    const { room } = await created.json()
+    const api = '/api/rooms/' + room.code
+    expect((await child.post(baseURL + api + '/join', { data: { name: 'An', avatar: 'rabbit' } })).ok()).toBeTruthy()
+    async function send(command, round) {
+      const response = await page.request.post(api + '/commands', { headers, data: {
+        command, roundId: round?.roundId, attemptId: round?.attemptId,
+      } })
+      expect(response.ok()).toBeTruthy()
+      return response.json()
+    }
+    let view = await send('START')
+    for (let i = 0; i < 4; i++) {
+      await send('REVEAL', view.round)
+      view = await send('NEXT', view.round)
+    }
+    expect(view.report.hardWords).toHaveLength(4)
+    await page.goto('/teacher/' + room.code)
+    const report = page.getByRole('region', { name: 'Tổng kết của lớp' })
+    await expect(report.locator('.report-hard .report-chip strong'))
+      .toHaveText(view.report.hardWords.slice(0, 3).map(word => word.term.word))
+    await expect(report.getByRole('row', { name: /An/ })).toContainText('0/4 câu')
+    await expect(report.locator('.report-hard').getByRole('button', { name: 'Tạo bài ôn từ các từ khó' })).toBeEnabled()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  } finally {
+    await child.dispose()
   }
 })

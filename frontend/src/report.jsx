@@ -66,8 +66,18 @@ export function ClassReport({ report, code, gameId, lessonName, connected }) {
       <h2 id={titleId}><Icon name="users" size={22} /> Tổng kết của lớp</h2>
       <p>Cô nhớ lưu tóm tắt trước khi đóng phòng.</p>
     </header>
+    <div className="report-hard">
+      <h3>Từ khó của cả lớp</h3>
+      {hasHardWords ? <ul>{report.hardWords.slice(0, 3).map(({ term, mistakenPlayers }) => <li key={term.word}>
+        <WordChip term={term} /><span>{mistakenPlayers > 0 ? mistakenPlayers + ' bé nhầm' : 'Cần thêm lượt luyện'}</span>
+      </li>)}</ul> : <p>Cả lớp đã vượt qua mọi từ.</p>}
+      {hasHardWords && <button type="button" className="button primary" disabled={busy || !connected} onClick={review}>
+        <Icon name="book" /> {busy ? 'Đang tạo bài ôn…' : 'Tạo bài ôn từ các từ khó'}
+      </button>}
+    </div>
+    {error && <p className="error" role="alert">{error}</p>}
     <table>
-      <thead><tr><th scope="col">Tên bé</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th></tr></thead>
+      <thead><tr><th scope="col">Tên bé</th><th scope="col">Đã tham gia</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th></tr></thead>
       <tbody>{report.players.map(player => <tr key={player.id}>
         <th scope="row">
           <div className="report-player">
@@ -78,25 +88,16 @@ export function ClassReport({ report, code, gameId, lessonName, connected }) {
             </div>
           </div>
         </th>
+        <td className="report-participation">{player.participatedRounds}/{report.totalRounds} câu</td>
         <td className="report-score">{player.firstCorrect}/{report.totalWords} từ <Icon name="check" size={16} /></td>
         <td>{player.mistakes.length
           ? <div className="report-chips">{player.mistakes.map(term => <WordChip key={term.word} term={term} />)}</div>
           : <span className="report-empty">Chưa ghi nhận</span>}</td>
       </tr>)}</tbody>
     </table>
-    <div className="report-hard">
-      <h3>Từ khó của cả lớp</h3>
-      {hasHardWords ? <ul>{report.hardWords.map(({ term, mistakenPlayers }) => <li key={term.word}>
-        <WordChip term={term} /><span>{mistakenPlayers > 0 ? mistakenPlayers + ' bé nhầm' : 'Cần thêm lượt luyện'}</span>
-      </li>)}</ul> : <p>Cả lớp đã vượt qua mọi từ.</p>}
-    </div>
     <div className="create-actions">
-      <button type="button" className="button secondary" disabled={!hasHardWords || busy || !connected} onClick={review}>
-        <Icon name="book" /> {busy ? 'Đang tạo bài ôn…' : 'Tạo bài ôn từ các từ khó'}
-      </button>
       <button type="button" className="button secondary" onClick={copy}><Icon name="link" /> Sao chép tóm tắt</button>
     </div>
-    {error && <p className="error" role="alert">{error}</p>}
     {copyStatus && <p role="status">{copyStatus}</p>}
     {manualCopy && <textarea ref={copyField} aria-label="Tóm tắt để sao chép" rows={7} readOnly value={text} />}
   </section>

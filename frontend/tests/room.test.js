@@ -39,11 +39,14 @@ test('in-flight choices are scoped to their attempt', () => {
 test('the plain-text report includes first answers and meanings of difficult words', () => {
   const red = { word: 'red', meaning: 'Màu đỏ' }
   const report = {
-    totalWords: 3,
-    players: [{ name: 'An', firstCorrect: 2, mistakes: [red] }, { avatar: 'duck', firstCorrect: 3, mistakes: [] }],
+    totalWords: 3, totalRounds: 4,
+    players: [
+      { name: 'An', firstCorrect: 2, participatedRounds: 4, mistakes: [red] },
+      { avatar: 'duck', firstCorrect: 3, participatedRounds: 3, mistakes: [] },
+    ],
     hardWords: [{ term: red, mistakenPlayers: 1 }],
   }
   const text = roomReportText({ report, lessonName: 'Colors', nameFor: player => player.name || 'Bạn Vịt' })
-  assert.equal(text, 'Tổng kết · Colors\nAn · 2/3 từ đúng ngay lần đầu · Từ nhầm: red (Màu đỏ)\n' +
-    'Bạn Vịt · 3/3 từ đúng ngay lần đầu\nTừ khó của cả lớp: red (Màu đỏ)')
+  assert.equal(text, 'Tổng kết · Colors\nAn · 2/3 từ đúng ngay lần đầu · 4/4 câu đã tham gia · Từ nhầm: red (Màu đỏ)\n' +
+    'Bạn Vịt · 3/3 từ đúng ngay lần đầu · 3/4 câu đã tham gia\nTừ khó của cả lớp: red (Màu đỏ)')
 })

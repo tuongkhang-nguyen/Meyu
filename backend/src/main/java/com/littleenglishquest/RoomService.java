@@ -362,6 +362,7 @@ class RoomService {
                     String target = room.keyForPlayer(player);
                     String mark = ok ? GameDeck.SPEAKING_SUCCESS : "spoken-try";
                     if (mark.equals(room.choices.put(target, mark))) return room.view(sessionId);
+                    room.results.participate(target, room.questionIndex + 1);
                 }
                 case REVEAL -> {
                     room.requireStandardRound();
@@ -452,7 +453,10 @@ class RoomService {
             room.requireActive();
             String player = room.requireChildKey(sessionId);
             room.requireSpeakingRound(roundId, attemptId);
-            if (room.spokenReady.add(player)) room.revision++;
+            if (room.spokenReady.add(player)) {
+                room.results.participate(player, room.questionIndex + 1);
+                room.revision++;
+            }
             return room.view(sessionId);
         });
     }
@@ -732,7 +736,7 @@ class RoomService {
                 choicesOpenAt = null;
                 state = FINISHED;
                 if (relay != null) return;
-                report = results.summarize(game.cards(), difficultCards);
+                report = results.summarize(game.cards(), difficultCards, totalRounds);
                 String title = lessonName != null ? lessonName : mode == GameDeck.Mode.FARM ? "Farm Animals" : "Bài từ vựng";
                 var cardsByWord = new LinkedHashMap<String, Lesson.Card>();
                 game.cards().forEach(card -> cardsByWord.put(card.word(), card));

@@ -480,7 +480,9 @@ class RoomServiceTest {
         assertThat(finished.room().state()).isEqualTo(FINISHED);
         var report = finished.report();
         assertThat(report.totalWords()).isEqualTo(3);
+        assertThat(report.totalRounds()).isEqualTo(3);
         assertThat(report.players()).extracting(RoomView.PlayerResult::firstCorrect).containsExactly(2, 0, 1);
+        assertThat(report.players()).extracting(RoomView.PlayerResult::participatedRounds).containsExactly(3, 2, 2);
         assertThat(report.players()).extracting(RoomView.PlayerResult::joinedAt)
             .containsExactly(firstJoined, firstJoined, clock.instant());
         var rejoined = report.players().get(1);
