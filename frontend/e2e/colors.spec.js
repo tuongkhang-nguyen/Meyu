@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
 
 const right = 'Đúng rồi!'
 const wrong = 'Cố lên, mình thử tiếp nhé!'
@@ -232,7 +232,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     expect(revealed).toMatchObject({ correct: false, answer: options[answerIndex], selection: options[1 - answerIndex] })
     await friend.screenshot({ path: testInfo.outputPath('colors-result-360.png') })
 
-    await teacher.getByRole('button', { name: 'Cho cả lớp thử lại' }).click()
+    await retryRound(teacher)
     await expect(child.locator('.choice-status')).toBeEmpty()
     await expect(teacher.locator('.round-control-status strong')).toHaveText('0/2 bé đã chọn')
     await child.route('**/choices', route => route.abort('failed'), { times: 1 })

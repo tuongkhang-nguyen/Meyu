@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openTeacherMenu } from './room-entry.js'
 
 test('the full title fits at 280px and starting by keyboard focuses the next stage', async ({ page, playwright, baseURL }) => {
   await page.setViewportSize({ width: 280, height: 640 })
@@ -81,8 +82,13 @@ test('the teacher keeps the round action in view and sees unanswered pupils firs
     const roster = page.getByRole('list', { name: 'Các bé trong phòng' })
     const meter = page.getByRole('progressbar', { name: 'Tiến độ chọn đáp án' })
     const controls = page.getByRole('region', { name: 'Điều khiển câu hiện tại' })
+    await expect(controls.getByRole('button', { name: 'Cô đang nói' })).toBeVisible()
+    await expect(controls.getByRole('button', { name: 'Quan sát bé' })).toBeVisible()
+    await expect(controls.getByRole('button', { name: 'Bỏ qua câu', exact: true })).toHaveCount(0)
+    const more = await openTeacherMenu(page, 'Thêm')
     await expect(controls.getByRole('button', { name: 'Bỏ qua câu', exact: true })).toBeVisible()
     await expect(controls.getByRole('button', { name: 'Cho cả lớp thử lại', exact: true })).toBeVisible()
+    await more.locator('summary').press('Escape')
     await expect(page.getByRole('list', { name: 'Giai đoạn buổi học' }).locator('[aria-current="step"]')).toHaveText('Chơi')
     await expect(page.getByRole('img', { name: '0 trên 3 sao' })).toHaveText('0 sao')
     await expect(meter).toHaveAttribute('aria-valuenow', '0')
@@ -139,6 +145,7 @@ test('the teacher keeps the round action in view and sees unanswered pupils firs
     await expect(rows.first()).toContainText('Đã bỏ qua')
     const retry = page.getByRole('button', { name: 'Cho cả lớp thử lại' })
     await expect(retry).toBeVisible()
+    await expect(retry).toHaveText('Thử lại')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
   } finally {
     await Promise.all(seats.map(seat => seat.dispose()))

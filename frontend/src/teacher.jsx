@@ -425,16 +425,23 @@ export function Teacher({ view, connected, connection, action, operation, action
     <Icon name="ear" size={18} /> Cô đang nói{room.teacherSpeaking && ' · Đang bật'}
   </button>
 
+  const retrySuggested = view.roundPassed === false
+  const retryButton = <button type="button" className={'button ' + (retrySuggested ? 'secondary' : 'quiet')}
+    aria-label="Cho cả lớp thử lại" disabled={block} onClick={event => {
+      event.currentTarget.closest('details')?.removeAttribute('open')
+      command('RETRY')
+    }}>
+    <Icon name="retry" size={18} /> {pendingCommand === 'RETRY' ? 'Đang mở lượt thử lại…'
+      : retrySuggested ? 'Thử lại' : 'Cho cả lớp thử lại'}
+  </button>
+
   const controls = standardRound && <section className="round-control teacher-livebar" aria-label="Điều khiển câu hiện tại"
     data-round-status={revealed ? 'revealed' : allSubmitted ? 'ready' : 'waiting'}>
     <div className="round-control-progress">
       <div className="round-control-status" role="status">
         <strong>{count}</strong>
-        {connected && <span>{revealed ? speaking ? 'Đã chốt đánh giá luyện nói' : 'Đã hiện đáp án'
-          : room.teacherSpeaking ? 'Cả lớp đang nghe cô.'
-            : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
-            : speaking ? 'Cô đánh giá từng bé.' : allSubmitted ? null
-              : `Còn ${remaining} bé chưa chọn · Chờ thêm hoặc nhắc`}</span>}
+        {connected && !revealed && !room.teacherSpeaking && !speaking && remaining > 0 &&
+          <span>{`Còn ${remaining} bé chưa chọn · Chờ thêm hoặc nhắc`}</span>}
       </div>
       {room.playerCount > 0 && <div className="round-meter" role="progressbar"
         aria-label={speaking ? 'Tiến độ luyện nói' : 'Tiến độ chọn đáp án'}
@@ -450,13 +457,16 @@ export function Teacher({ view, connected, connection, action, operation, action
     </div>
     <div className="teacher-round-secondary">
       {!revealed && !speaking && pauseButton}
-      {!revealed && <button type="button" className="button quiet danger-action" disabled={block} onClick={() => command('SKIP_ROUND')}>
-        <Icon name="arrow" size={18} /> {pendingCommand === 'SKIP_ROUND' ? 'Đang bỏ qua câu…' : 'Bỏ qua câu'}
-      </button>}
-      <button type="button" className="button quiet" disabled={block} onClick={() => command('RETRY')}>
-        <Icon name="retry" size={18} /> {pendingCommand === 'RETRY' ? 'Đang mở lượt thử lại…' : 'Cho cả lớp thử lại'}
-      </button>
-      {view.roundPassed === false && <p className="teacher-retry-hint">Nhiều bé chọn chưa đúng, cô muốn thử lại không?</p>}
+      {retrySuggested && retryButton}
+      {(!revealed || !retrySuggested) && <TeacherMenu label="Thêm">
+        {!revealed && <button type="button" className="button quiet danger-action" disabled={block} onClick={event => {
+          event.currentTarget.closest('details').open = false
+          command('SKIP_ROUND')
+        }}>
+          <Icon name="arrow" size={18} /> {pendingCommand === 'SKIP_ROUND' ? 'Đang bỏ qua câu…' : 'Bỏ qua câu'}
+        </button>}
+        {!retrySuggested && retryButton}
+      </TeacherMenu>}
     </div>
   </section>
 

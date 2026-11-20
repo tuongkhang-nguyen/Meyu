@@ -269,8 +269,6 @@
 .teacher-answer { display: flex; align-items: center; gap: 5px; color: var(--brand); font-size: .87rem; }
 .teacher-round-secondary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; border-top: 1px solid var(--line); padding-top: 7px; }
 .teacher-round-secondary .button { min-height: 44px; }
-.teacher-round-secondary .danger-action { margin-inline-end: auto; }
-.teacher-retry-hint { flex-basis: 100%; text-align: end; color: var(--warning); font-size: .88rem; }
 .teacher-page .danger-action { color: var(--danger); }
 .teacher-page .danger-action:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 9%, var(--surface-raised)); }
 

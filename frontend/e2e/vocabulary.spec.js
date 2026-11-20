@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
 
 const weather = [
   { word: 'sunny', meaning: 'Có nắng', picture: '☀️' },
@@ -248,7 +248,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await expect(friendRow.locator('.player-result')).toHaveText('Chưa đúng')
     await expect(child.getByText('Đúng rồi!')).toBeVisible()
     await expect(friend.getByText('Cố lên, mình thử tiếp nhé!')).toBeVisible()
-    await teacher.getByRole('button', { name: 'Thử lại' }).click()
+    await retryRound(teacher)
     await expect(child.getByRole('button', { name: childChoice, exact: true })).toBeEnabled()
     await child.getByRole('button', { name: childChoice, exact: true }).tap()
     await friend.getByRole('button', { name: friendChoice, exact: true }).tap()

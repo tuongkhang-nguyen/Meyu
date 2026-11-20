@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
 
 test('two children share an avatar and play another lesson in the same room', async ({ browser, baseURL }) => {
   test.setTimeout(75_000)
@@ -61,6 +61,7 @@ test('two children share an avatar and play another lesson in the same room', as
     expect(readiness.map(player => player.id)).toEqual(original.players.map(player => player.id))
     await showAnswers(teacher, 2)
     await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
+    await openTeacherMenu(teacher, 'Thêm')
     await teacher.getByRole('button', { name: 'Bỏ qua câu' }).click()
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     await teacher.getByRole('dialog', { name: 'Hiện đáp án ngay?' }).getByRole('button', { name: 'Hiện đáp án' }).click()

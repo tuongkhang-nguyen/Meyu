@@ -126,7 +126,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     for (const field of ['players', 'selection', 'report', 'answer', 'answerWord']) expect(beforeReveal).not.toHaveProperty(field)
     await tapPicture(friend, api, picture.value, false)
     await showAnswers(teacher, 2)
-    await expect(teacher.getByText('Nhiều bé chọn chưa đúng, cô muốn thử lại không?')).toBeVisible()
+    await expect(teacher.getByRole('button', { name: 'Cho cả lớp thử lại' })).toHaveText('Thử lại')
     await expect(child.getByRole('img', { name: '0 trên 4 sao' })).toBeVisible()
 
     for (const [number, card, friendCorrect] of [[2, cards[1], false], [3, cards[2], true], [4, cards[0], true]]) {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, openTeacherMenu } from './room-entry.js'
 
 test('choices enter together and a slower pupil can choose until the teacher reveals', async ({ browser, baseURL }, testInfo) => {
   test.setTimeout(100_000)
@@ -93,6 +93,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
       await expect(page.getByText('Vòng 2/3', { exact: true })).toBeVisible({ timeout: 15_000 })
       await expect(page.locator('.question-mascot')).toBeVisible()
     }
+    await openTeacherMenu(teacher, 'Thêm')
     await teacher.getByRole('button', { name: 'Bỏ qua câu', exact: true }).click()
     for (const page of [child, friend]) {
       await expect(page.getByText('Vòng 3/3', { exact: true })).toBeVisible()

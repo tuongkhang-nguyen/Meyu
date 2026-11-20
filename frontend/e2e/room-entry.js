@@ -23,6 +23,12 @@ export async function openTeacherMenu(teacher, name = 'Phòng') {
   return menu
 }
 
+export async function retryRound(teacher) {
+  const retry = teacher.getByRole('button', { name: 'Cho cả lớp thử lại', exact: true })
+  if (!(await retry.isVisible())) await openTeacherMenu(teacher, 'Thêm')
+  await retry.click()
+}
+
 export async function showAnswers(teacher, players) {
   await expect(teacher.locator('.round-control-status strong')).toHaveText(`${players}/${players} bé đã chọn`)
   await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()

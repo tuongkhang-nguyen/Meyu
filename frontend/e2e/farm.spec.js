@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
 
 function collectSnapshots(page) {
   const frames = []
@@ -252,7 +252,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.getByRole('button', { name: 'Câu tiếp theo' })).toBeEnabled()
     await expect(child.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
     await expect(friend.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
-    await teacher.getByRole('button', { name: 'Thử lại' }).click()
+    await retryRound(teacher)
     for (const page of [child, friend]) {
       await expect(page.locator('.choice-status')).toBeEmpty()
       await expect(page.getByRole('button', { name: 'Vịt', exact: true })).toBeEnabled()

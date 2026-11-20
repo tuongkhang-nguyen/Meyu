@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { nameChild } from './room-entry.js'
+import { nameChild, openTeacherMenu } from './room-entry.js'
 
 const checking = 'Đang kiểm tra kết nối…'
 const reconnecting = 'Mất kết nối · Đang nối lại…'
@@ -65,6 +65,7 @@ test('an attempt rejected on a silent socket fetches the current round over REST
   let silent = false
   await classroom(browser, baseURL, child => holdFrames(child, () => silent), async (teacher, child, api) => {
     silent = true
+    await openTeacherMenu(teacher, 'Thêm')
     await button(teacher, 'Bỏ qua câu').click()
     await expect(teacher.getByText('Câu 2/3', { exact: true })).toBeVisible()
     const refresh = child.waitForResponse(response => response.url() === api && response.request().method() === 'GET')
@@ -114,6 +115,7 @@ test('slow heartbeat stays usable and a resumed tab checks the latest attempt', 
     await expect(button(child, 'Vịt')).toBeEnabled()
     expect(await child.evaluate(() => window.connectionChecks)).toBe(0)
     await socket.send('Page.setWebLifecycleState', { state: 'frozen' })
+    await openTeacherMenu(teacher, 'Thêm')
     await button(teacher, 'Bỏ qua câu').click()
     const refreshed = child.waitForResponse(response => response.url() === api && response.request().method() === 'GET',
       { timeout: 8000 })
