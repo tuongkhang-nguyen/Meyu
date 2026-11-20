@@ -6,6 +6,8 @@ test('the editor explains missing content and the library remembers the display 
   const session = await page.request.post(baseURL + '/api/teacher-session', { headers, data: {} })
   expect(session.ok()).toBeTruthy()
   const name = 'Bài nháp kiểm tra điều kiện'
+  const existing = await (await page.request.get(baseURL + '/api/lessons')).json()
+  expect(existing.some(lesson => lesson.name === name)).toBe(false)
   const saved = await page.request.post(baseURL + '/api/lessons', { headers, data: {
     name, cards: [
       { word: 'apple', picture: { kind: 'EMOJI', value: '🍎' }, meaning: 'Quả táo' },

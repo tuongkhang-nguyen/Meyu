@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { acceptSnapshot, attemptKey, isPlayerName, roomReportText, roomRoute, screenRoute } from '../src/room.js'
+import { acceptSnapshot, attemptKey, isPlayerName, messageFor, roomReportText, roomRoute, screenRoute } from '../src/room.js'
+
+test('room errors tell the teacher what to try next', () => {
+  assert.match(messageFor('ORIGIN_DENIED'), /mở lại link trên địa chỉ web của lớp/)
+  assert.match(messageFor('STORAGE_ERROR'), /thử mở hoặc lưu bài lại/)
+  assert.match(messageFor('NETWORK'), /Kiểm tra mạng/)
+  assert.match(messageFor('UNRECOGNIZED'), /Tải lại trang/)
+})
 
 test('a player name contains a visible name that fits on one line', () => {
   for (const name of ['', ' \u00a0 ', '\u200b', 'An\nBảo', 'a'.repeat(33)]) assert.equal(isPlayerName(name), false)

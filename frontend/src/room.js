@@ -11,20 +11,21 @@ const messages = {
   REJOIN_INVALID: 'Mã vào lại đã hết hạn hoặc chưa đúng. Con nhờ cô cấp mã mới nhé!',
   REJOIN_LIMIT: 'Phòng đã thử nhiều mã. Con chờ một phút rồi nhờ cô thử lại nhé!',
   REJOIN_ALREADY_JOINED: 'Trình duyệt này đã có một chỗ trong phòng.',
-  TEACHER_ONLY: 'Phiên này không có quyền điều khiển phòng.',
+  TEACHER_ONLY: 'Cô mở link điều khiển trong trình duyệt đã dùng để tạo phòng nhé.',
+  ORIGIN_DENIED: 'Cô mở lại link trên địa chỉ web của lớp rồi thử thao tác lại nhé.',
   TEACHER_SESSION: 'Đây là phiên giáo viên. Hãy mở link mời trong trình duyệt khác để thử vai bé.',
   CHILD_ONLY: 'Con cần tham gia phòng trước.',
   TEACHER_ACCESS_CODE: 'Mã giáo viên chưa đúng. Cô kiểm tra lại nhé.',
   TEACHER_ACCESS_LIMIT: 'Cô chờ một phút rồi nhập lại mã giáo viên nhé.',
-  NO_PLAYERS: 'Cần có ít nhất một bé để bắt đầu.',
+  NO_PLAYERS: 'Cô mời ít nhất một bé vào phòng rồi bấm Bắt đầu nhé.',
   RELAY_NEEDS_PLAYERS: 'Cần ít nhất hai bé để bắt đầu tiếp sức.',
   RELAY_NEEDS_CARDS: 'Cần ít nhất bốn thẻ có hình để chơi tiếp sức.',
   RELAY_WAIT_TURN: 'Chờ đến lượt con nhé!',
   RELAY_TRY_AGAIN: 'Thử một hình khác nhé!',
   INVALID_DISPLAY_NAME: 'Tên hiển thị cần có từ 1 đến 32 ký tự trên một dòng.',
   PLAYER_NAME_REQUIRED: 'Con điền tên trước nhé!',
-  LIBRARY_TEACHER_ONLY: 'Thư viện bài học dành cho phiên giáo viên.',
-  LESSON_NOT_FOUND: 'Bài học này đã được xóa hoặc link đã thay đổi.',
+  LIBRARY_TEACHER_ONLY: 'Cô mở thư viện bằng trình duyệt của mình rồi vào phiên giáo viên nhé.',
+  LESSON_NOT_FOUND: 'Cô về Thư viện bài học và chọn lại bài cần mở nhé.',
   LESSON_INVALID: 'Cô kiểm tra các ô được đánh dấu nhé.',
   LESSON_SIZE: 'Một bài có thể lưu tối đa 30 thẻ.',
   LESSON_NAME: 'Tên bài dài tối đa 100 ký tự.',
@@ -42,8 +43,8 @@ const messages = {
   IMAGE_SIZE: 'Ảnh tải lên cần nhỏ hơn hoặc bằng 5 MB.',
   IMAGE_DIMENSIONS: 'Ảnh vượt quá 16 triệu điểm ảnh. Cô hãy giảm kích thước ảnh.',
   IMAGE_NOT_FOUND: 'Ảnh này không còn trong thư viện. Cô hãy chọn ảnh khác.',
-  STORAGE_ERROR: 'Máy chủ gặp lỗi khi mở hoặc lưu dữ liệu. Cô có thể thử lại.',
-  VOCABULARY_UNAVAILABLE: 'Hãy khởi động lại backend để tải tính năng soạn bộ từ vựng.',
+  STORAGE_ERROR: 'Cô thử mở hoặc lưu bài lại. Nếu vẫn lỗi, báo người quản trị kiểm tra thư mục dữ liệu.',
+  VOCABULARY_UNAVAILABLE: 'Cô tải lại trang. Nếu vẫn chưa mở được thư viện, báo người quản trị.',
   VOCABULARY_SIZE: 'Cô hãy nhập từ 3 đến 10 từ cho bộ từ vựng.',
   VOCABULARY_WORD: 'Từ tiếng Anh cần nằm trên một dòng và dài tối đa 100 ký tự.',
   VOCABULARY_MEANING: 'Nghĩa tiếng Việt cần nằm trên một dòng và dài tối đa 160 ký tự.',
@@ -54,11 +55,12 @@ const messages = {
   STALE_ATTEMPT: 'Cô vừa sang lượt mới. Mình tiếp tục ở màn hiện tại nhé!',
   STALE_GAME: 'Bài trong phòng vừa thay đổi. Cô mở lại phần chọn bài nhé.',
   ROUND_NOT_READY: 'Chờ các thẻ sẵn sàng rồi chọn nhé!',
+  INVALID_CHOICE: 'Con nhìn lại các thẻ đang hiện rồi chạm một đáp án nhé!',
   ALREADY_CHOSEN: 'Con đã chọn hình cho lượt này rồi.',
   WAITING_FOR_CHOICES: 'Cô có thể chờ thêm hoặc mở đáp án ngay.',
   INVALID_STATE: 'Phòng vừa chuyển bước. Hãy thử lại ở màn hình hiện tại.',
-  INVALID_REQUEST: 'Cô hãy thử lại thao tác này.',
-  NETWORK: 'Chưa nhận được xác nhận. Hãy kiểm tra kết nối rồi thử lại.',
+  INVALID_REQUEST: 'Tải lại trang rồi thử thao tác một lần nữa nhé.',
+  NETWORK: 'Chưa nhận được xác nhận. Kiểm tra mạng và chờ phòng nối lại rồi thử tiếp nhé.',
   SPEECH_UNAVAILABLE: 'Thiết bị chưa phát được giọng tiếng Anh.',
   NO_HARD_WORDS: 'Bài này chưa có từ cần tạo bài ôn.',
   REPORT_NOT_FOUND: 'Không tìm thấy tổng kết của trò này.',
@@ -102,7 +104,7 @@ export function choiceAudioText(round, mode, choice) {
 }
 
 export function messageFor(code) {
-  return messages[code] || 'Có lỗi xảy ra. Hãy thử lại nhé.'
+  return messages[code] || 'Tải lại trang rồi thử lại nhé. Nếu vẫn lỗi, báo người hỗ trợ kiểm tra.'
 }
 
 export class RequestError extends Error {

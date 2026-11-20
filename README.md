@@ -115,7 +115,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright dùng JAR đã đóng gói trong `backend/target/`. Bộ kiểm thử tự chạy server và Vite ở các cổng riêng 18080 và 15173. Có thể đặt `QUEST_BROWSER_PATH` thành đường dẫn đến Chromium hoặc Google Chrome đã sẵn có để dùng trình duyệt đó cho bài kiểm thử.
+Playwright dùng JAR đã đóng gói trong `backend/target/`. Bộ kiểm thử tự chạy server và Vite ở các cổng riêng 18080 và 15173. Mỗi lượt kiểm thử dùng thư mục dữ liệu bài học riêng bên dưới `frontend/test-results/`. Có thể đặt `QUEST_BROWSER_PATH` thành đường dẫn đến Chromium hoặc Google Chrome đã sẵn có để dùng trình duyệt đó cho bài kiểm thử.
 
 Nếu Windows đang giữ JAR của phiên dạy, có thể đóng gói riêng bằng `.\mvnw.cmd '-Dquest.build-directory=target/test-build' package` trong `backend/` và đặt `QUEST_TEST_BACKEND_JAR` thành đường dẫn tuyệt đối đến JAR mới trước khi chạy Playwright.
 
@@ -135,7 +135,7 @@ Sao lưu cả hai thư mục con. Ảnh được đặt tên bằng ID ngẫu nh
 1. Đóng gói backend và build frontend theo hướng dẫn trên. Đặt `TEACHER_ACCESS_CODE` trong môi trường server và cấp mã riêng cho giáo viên. Bản cục bộ cho phép để trống. Link mời chỉ mang mã phòng.
    Nếu nhập sai nhiều lần liên tiếp, cô chờ một phút rồi thử lại. Nhiều cô có thể dùng cùng mạng và sửa lỗi gõ thông thường.
 2. Khi reverse proxy kết thúc TLS, đặt `SESSION_COOKIE_SECURE=true` và `FORWARD_HEADERS_STRATEGY=framework`. Giữ backend ở loopback nếu proxy chạy cùng máy. Proxy cần loại bỏ header `Forwarded` do client gửi và tự đặt các header `X-Forwarded-*` từ request thực để Spring xác định đúng origin.
-3. Đặt `QUEST_DATA_DIR` tới volume bền vững rồi chạy một tiến trình backend bằng `java -jar backend/target/little-english-quest-1.0.0.jar`. Dùng cùng một domain HTTPS để phục vụ `frontend/dist/` và chuyển nguyên đường dẫn `/api/*`, `/ws/*` tới backend. Cần bật WebSocket upgrade và fallback `index.html` cho `/lessons`, `/lessons/{id}`, `/join/{roomCode}` và `/teacher/{roomCode}`.
+3. Đặt `QUEST_DATA_DIR` tới volume bền vững rồi chạy một tiến trình backend bằng `java -jar backend/target/little-english-quest-1.0.0.jar`. Dùng cùng một domain HTTPS để phục vụ `frontend/dist/` và chuyển nguyên đường dẫn `/api/*`, `/ws/*` tới backend. Cần bật WebSocket upgrade và fallback `index.html` cho `/lessons`, `/lessons/{id}`, `/join/{roomCode}`, `/teacher/{roomCode}` và bản xem **Quan sát bé** tại `/teacher/{roomCode}/screen/{playerId}`.
 
 Ví dụ với Caddy chạy cùng máy. Thay domain và đường dẫn bằng giá trị của máy chủ. [Tài liệu Caddy về reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 

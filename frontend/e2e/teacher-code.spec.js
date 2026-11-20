@@ -12,3 +12,21 @@ test('the teacher sees when to retry a temporarily limited access code', async (
   await page.getByRole('button', { name: 'Mở thư viện', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText('Cô chờ một phút rồi nhập lại mã giáo viên nhé.')
 })
+
+test('opening a teacher link from another browser explains how to resume control', async ({ page, browser, baseURL }) => {
+  const other = await browser.newPage({ viewport: { width: 360, height: 720 } })
+  try {
+    const created = await page.request.post('/api/rooms', {
+      headers: { Origin: baseURL }, data: { teacherName: 'Mai' },
+    })
+    expect(created.ok()).toBeTruthy()
+    const { room } = await created.json()
+    await other.goto(baseURL + '/teacher/' + room.code)
+    await expect(other.getByRole('heading', {
+      name: 'Cô mở link điều khiển trong trình duyệt đã dùng để tạo phòng nhé.',
+    })).toBeVisible()
+    await expect(other.getByRole('link', { name: 'Về thư viện bài học' })).toBeVisible()
+  } finally {
+    await other.close()
+  }
+})

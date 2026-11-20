@@ -1,9 +1,11 @@
 import { defineConfig } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const backend = fileURLToPath(new URL('../backend/', import.meta.url))
 const api = 'http://127.0.0.1:18080'
 const baseURL = 'http://127.0.0.1:15173'
+const lessonData = new URL('./test-results/.lesson-data-' + randomUUID() + '/', import.meta.url)
 const backendJar = process.env.QUEST_TEST_BACKEND_JAR ||
   fileURLToPath(new URL('../backend/target/little-english-quest-1.0.0.jar', import.meta.url))
 
@@ -22,7 +24,7 @@ export default defineConfig({
         SERVER_PORT: '18080',
         QUEST_TEST_BACKEND_JAR: backendJar,
         TEACHER_ACCESS_CODE: '',
-        QUEST_DATA_DIR: fileURLToPath(new URL('./test-results/.lesson-data/', import.meta.url)),
+        QUEST_DATA_DIR: fileURLToPath(lessonData),
         SESSION_COOKIE_SECURE: 'false',
         ROOM_LIFETIME: '2h',
       },

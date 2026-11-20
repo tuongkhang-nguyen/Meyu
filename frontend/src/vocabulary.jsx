@@ -145,7 +145,7 @@ export function TeacherLibrary({ lessonId }) {
       <div className="page-heading"><h1>Thư viện bài học</h1><a className="button quiet" href="/">Về trang chủ</a></div>
       {error && <p className="error" role="alert">{error}</p>}
       {!settings && !error && <p role="status">Đang mở thư viện…</p>}
-      {settings && !settings.supportsLibrary && <p className="error" role="alert">Khởi động lại backend để mở thư viện bài học.</p>}
+      {settings && !settings.supportsLibrary && <p className="error" role="alert">{messageFor('VOCABULARY_UNAVAILABLE')}</p>}
       {settings?.child && <p className="error" role="alert">{messageFor('LIBRARY_TEACHER_ONLY')}</p>}
       {settings?.supportsLibrary && !settings.child && <form className="panel library-unlock" onSubmit={unlock}>
         <h2>Phiên giáo viên</h2>
