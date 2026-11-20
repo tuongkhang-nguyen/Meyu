@@ -104,7 +104,7 @@ test('the teacher keeps the round action in view and sees unanswered pupils firs
     await roster.focus()
     await page.keyboard.press('End')
     await expect.poll(() => roster.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
-    await expect(roster.getByRole('button', { name: 'Sửa tên Nguyễn Ngọc Anh sheep' })).toBeInViewport()
+    await expect(roster.getByRole('button', { name: 'Xem màn hình Nguyễn Ngọc Anh sheep' })).toBeInViewport()
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
     await expect(reveal).toBeInViewport({ ratio: 1 })
 

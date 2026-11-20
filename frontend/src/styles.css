@@ -944,8 +944,8 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
   width: clamp(140px, 50vw, 240px); height: clamp(140px, 50vw, 240px);
 }
 .speaking-actions { display: grid; justify-items: center; gap: 10px; }
-.speaking-marks { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
-.speaking-marks .button { padding: 5px 8px; font-size: .88rem; }
+.speaking-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.speaking-marks .button { min-height: 44px; padding: 5px 8px; font-size: .88rem; }
 .speaking-marks .button[aria-pressed="true"] { background: var(--brand); color: var(--white); }
 .word-clue { font-size: clamp(1.3rem, 4vw, 2.15rem); }
 .sentence-blank { display: inline-block; color: var(--teacher-accent); background: color-mix(in srgb, var(--teacher-accent) 10%, var(--surface-raised)); border-radius: 6px; padding-inline: .4em; }

@@ -43,6 +43,7 @@ test('two children share an avatar and play another lesson in the same room', as
 
     for (const [index, name] of ['An', 'Bảo'].entries()) {
       const label = index === 0 ? 'Học viên · Bé 1' : 'Học viên'
+      await teacher.getByRole('button', { name: 'Tùy chọn của ' + label, exact: true }).click()
       await teacher.getByRole('button', { name: 'Sửa tên ' + label, exact: true }).click()
       const edit = teacher.getByRole('dialog', { name: 'Đổi tên hiển thị' })
       await edit.getByRole('textbox', { name: 'Tên hiển thị' }).fill(name)
@@ -121,9 +122,9 @@ test('two children share an avatar and play another lesson in the same room', as
       await page.getByRole('button', { name: 'Con nói xong rồi!' }).click()
     }
     const roster = teacher.getByRole('list', { name: 'Các bé trong phòng' })
-    await roster.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Sửa tên An', exact: true }) })
+    await roster.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình An', exact: true }) })
       .getByRole('button', { name: 'Đã nói được' }).click()
-    await roster.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Sửa tên Bảo', exact: true }) })
+    await roster.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình Bảo', exact: true }) })
       .getByRole('button', { name: 'Thử thêm' }).click()
     await teacher.getByRole('button', { name: 'Xong vòng này' }).click()
     await expect(child.locator('.choice-status')).toHaveText('Đúng rồi!')

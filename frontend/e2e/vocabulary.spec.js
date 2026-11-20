@@ -188,8 +188,8 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     }
     await child.screenshot({ path: testInfo.outputPath('round-mobile.png') })
     await child.getByRole('button', { name: childChoice, exact: true }).tap()
-    const childRow = teacher.locator('.roster li').filter({ has: teacher.getByRole('button', { name: 'Sửa tên An' }) })
-    const friendRow = teacher.locator('.roster li').filter({ has: teacher.getByRole('button', { name: 'Sửa tên Bảo' }) })
+    const childRow = teacher.locator('.roster li').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình An' }) })
+    const friendRow = teacher.locator('.roster li').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình Bảo' }) })
     await expect(childRow.locator('.player-selection')).toContainText(childChoice)
     await expect(childRow.locator('.player-result')).toHaveText('Đã chọn')
     await expect(child.locator('.choice-status')).toHaveText('Con đã chọn!')

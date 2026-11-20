@@ -39,7 +39,7 @@ test('the teacher observes and supports one pupil while running the game', async
     const editor = child.locator('#lobby-name-options input')
     await editor.fill('Tên đang gõ')
     await child.evaluate(() => window.setGameVisibility('hidden'))
-    const row = teacher.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Sửa tên An' }) })
+    const row = teacher.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình An' }) })
     await expect(row.getByText('Tab ẩn', { exact: true })).toBeVisible()
     const screenings = link.replace('/join/', '/api/rooms/') + '/screens'
     await teacher.route(screenings, async route => {
@@ -143,7 +143,7 @@ test('the teacher observes and supports one pupil while running the game', async
     const quickObserve = teacher.getByRole('button', { name: 'Quan sát bé' })
     await monitor.getByRole('button', { name: 'Đóng xem màn hình' }).click()
     await expect(monitor).toHaveCount(0)
-    await expect(quickObserve).toBeFocused()
+    await expect(row.getByRole('button', { name: 'Xem màn hình An' })).toBeFocused()
     await quickObserve.click()
     await expect(monitor).toBeInViewport()
     await expect(reveal).toBeInViewport({ ratio: 1 })

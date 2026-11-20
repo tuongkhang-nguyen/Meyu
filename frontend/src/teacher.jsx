@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Animal, EarnedStars, Icon, participantLabels, participantName } from './art.jsx'
 import { AudioToggle, SpeakerButton } from './audio.jsx'
 import { ChoiceContent, choiceLabel, IntroCard, Picture, RoundClue, vocabularyModes } from './play.jsx'
@@ -91,22 +91,28 @@ function PlayerStatus({ player, round, speaking, revealed, imageRoot }) {
   const picture = selection && round.pictures?.[selection]
   const word = picture && player.selectedWord !== label ? player.selectedWord : null
 
-  return <div className="player-status">
+  return <span className="player-status">
     {selection && <span className="player-selection" title={word ? `${label} · ${word}` : label}>
       {picture && <span className="roster-picture"><Picture picture={picture} imageRoot={imageRoot} /></span>}
       <span>{label}{word && <> · <span className="player-word" lang="en">{word}</span></>}</span>
     </span>}
     <span className="player-result" data-tone={status[2]}><Icon name={status[0]} size={15} /> {status[1]}</span>
-  </div>
+  </span>
 }
 
-function RejoinCodeButton({ code, playerId, disabled }) {
+function useRejoinCode(code) {
   const request = useRef(null)
   const [result, setResult] = useState(null)
   useEffect(() => () => request.current?.abort(), [])
 
-  async function issue() {
-    if (request.current || disabled) return
+  function clear() {
+    request.current?.abort()
+    request.current = null
+    setResult(null)
+  }
+
+  async function issue(playerId) {
+    if (request.current) return
     const controller = new AbortController()
     request.current = controller
     setResult({ pending: true })
@@ -116,21 +122,38 @@ function RejoinCodeButton({ code, playerId, disabled }) {
     } catch (error) {
       if (!controller.signal.aborted) setResult({ error: error.message })
     } finally {
-      request.current = null
+      if (request.current === controller) request.current = null
     }
   }
 
-  return <div>
-    <button type="button" className="button secondary" disabled={disabled || result?.pending} onClick={issue}>Tạo mã vào lại</button>
+  return { result, issue, clear }
+}
+
+function RejoinCodeResult({ result }) {
+  return <>
+    {result?.pending && <p role="status">Đang tạo mã…</p>}
     {result?.code && <p role="status">Mã vào lại <strong className="teacher-rejoin-code">{result.code}</strong><br />
       Gửi riêng cho bé. Mã dùng một lần trong tối đa 3 phút.</p>}
     {result?.error && <p role="alert">{result.error}</p>}
+  </>
+}
+
+function RejoinCodeButton({ code, playerId, disabled }) {
+  const { result, issue } = useRejoinCode(code)
+  return <div>
+    <button type="button" className="button secondary" disabled={disabled || result?.pending}
+      onClick={() => issue(playerId)}>Tạo mã vào lại</button>
+    <RejoinCodeResult result={result} />
   </div>
 }
 
 function Roster({ code, players, round, speaking, imageRoot, revealed, block, action, mark, count, screens, observedId, openScreen }) {
+  const focusedControl = useRef(null)
   const editDialog = useRef(null)
   const kickDialog = useRef(null)
+  const rejoinDialog = useRef(null)
+  const [menuId, setMenuId] = useState(null)
+  const rejoin = useRejoinCode(code)
   const [target, setTarget] = useState(null)
   const [name, setName] = useState('')
   const targetPresent = players.some(player => player.id === target?.id)
@@ -139,6 +162,27 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
     const submitted = Boolean(round && (speaking ? (revealed ? player.speakingMark != null : player.spokenReady) : player.selection))
     return { player, displayName: labels[index], submitted }
   }).sort((a, b) => Number(a.submitted) - Number(b.submitted))
+  const playerOrder = entries.map(({ player }) => player.id).join(',')
+
+  useLayoutEffect(() => {
+    if (focusedControl.current?.isConnected && document.activeElement === document.body) {
+      focusedControl.current.focus({ preventScroll: true })
+    }
+  }, [playerOrder])
+
+  function openPlayerDialog(player, dialog) {
+    setTarget(player)
+    if (dialog === editDialog) setName(player.name ?? '')
+    if (dialog === rejoinDialog) rejoin.issue(player.id)
+    dialog.current.showModal()
+  }
+
+  function closePlayerDialog() {
+    setTarget(null)
+    rejoin.clear()
+    setMenuId(null)
+    if (menuId) document.getElementById('player-menu-' + menuId)?.focus()
+  }
 
   return <section className="panel roster" aria-labelledby="roster-title">
     <div className="roster-heading">
@@ -147,30 +191,44 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
     </div>
     {players.length === 0 ? <div className="roster-empty"><Icon name="users" size={29} />
       <p>Đang chờ các bé tham gia…</p></div> :
-      <ul aria-labelledby="roster-title" tabIndex={0}>{entries.map(({ player, displayName, submitted }) =>
+      <ul aria-labelledby="roster-title" tabIndex={0} onFocus={event => { focusedControl.current = event.target }}
+        onBlur={event => {
+          const control = event.target
+          queueMicrotask(() => {
+            if (focusedControl.current === control && document.activeElement !== control) focusedControl.current = null
+          })
+        }}>{entries.map(({ player, displayName, submitted }) =>
         <li key={player.id} data-submitted={submitted} data-screen={screens.get(player.id)?.status}>
-          <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
-          <div className="roster-player">
-            <button type="button" className="player-name" disabled={block}
-              aria-label={'Sửa tên ' + displayName} onClick={() => {
-                setTarget(player)
-                setName(player.name ?? '')
-                editDialog.current.showModal()
-              }}><span>{displayName}</span><Icon name="edit" size={15} /></button>
-            <PlayerStatus player={player} round={round} speaking={speaking} revealed={revealed} imageRoot={imageRoot} />
-          </div>
-          <button type="button" className="roster-remove" disabled={block}
-            aria-label={'Mời bạn ra · ' + displayName} title="Mời bạn ra" onClick={() => {
-              setTarget(player)
-              kickDialog.current.showModal()
-            }}><Icon name="leave" size={18} /></button>
-          <div className="roster-screen-tools">
-            <ScreenStatus screen={screens.get(player.id)} />
-            <button type="button" aria-label={'Xem màn hình ' + displayName} aria-pressed={observedId === player.id}
-              onClick={() => openScreen(player.id)}>
-              <Icon name="eye" size={16} /> {observedId === player.id ? 'Đang xem' : 'Xem màn hình'}
-            </button>
-          </div>
+          <button type="button" className="roster-player" aria-label={'Xem màn hình ' + displayName}
+            aria-describedby={'player-status-' + player.id} aria-pressed={observedId === player.id}
+            onClick={event => { setMenuId(null); openScreen(player.id, event.currentTarget) }}>
+            <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
+            <span className="player-name">
+              {displayName}
+              <span id={'player-status-' + player.id} className="roster-status">
+                {round && <PlayerStatus player={player} round={round} speaking={speaking} revealed={revealed} imageRoot={imageRoot} />}
+                <ScreenStatus screen={screens.get(player.id)} />
+              </span>
+            </span>
+          </button>
+          <button id={'player-menu-' + player.id} type="button" className="roster-menu-toggle"
+            aria-label={'Tùy chọn của ' + displayName} aria-expanded={menuId === player.id}
+            aria-controls={menuId === player.id ? 'player-actions-' + player.id : undefined}
+            onClick={() => setMenuId(menuId === player.id ? null : player.id)}>⋯</button>
+          {menuId === player.id && <div id={'player-actions-' + player.id} className="roster-actions"
+            onKeyDown={event => {
+              if (event.key === 'Escape') {
+                setMenuId(null)
+                document.getElementById('player-menu-' + player.id)?.focus()
+              }
+            }}>
+            <button type="button" className="button quiet" disabled={block} aria-label={'Sửa tên ' + displayName}
+              onClick={() => openPlayerDialog(player, editDialog)}>Đổi tên</button>
+            <button type="button" className="button quiet" disabled={block}
+              onClick={() => openPlayerDialog(player, rejoinDialog)}>Tạo mã vào lại</button>
+            <button type="button" className="button quiet danger-action" disabled={block} aria-label={'Mời bạn ra · ' + displayName}
+              onClick={() => openPlayerDialog(player, kickDialog)}>Mời bạn ra</button>
+          </div>}
           {speaking && round && !revealed && <div className="speaking-marks">
             <button type="button" className="button secondary" disabled={block} aria-pressed={player.speakingMark === true}
               onClick={() => mark(player.id, true)}>Đã nói được</button>
@@ -179,7 +237,7 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
           </div>}
         </li>
       )}</ul>}
-    <dialog ref={editDialog} className="close-room-dialog" aria-labelledby="edit-player-title" onClose={() => setTarget(null)}>
+    <dialog ref={editDialog} className="close-room-dialog" aria-labelledby="edit-player-title" onClose={closePlayerDialog}>
       <form onSubmit={event => {
         event.preventDefault()
         if (block || !targetPresent || !isPlayerName(name)) return
@@ -196,11 +254,15 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
           <button className="button primary" disabled={block || !targetPresent || !isPlayerName(name)}>Lưu tên</button>
         </div>
       </form>
-      {targetPresent && <div className="teacher-rejoin">
-        <RejoinCodeButton key={target.id} code={code} playerId={target.id} disabled={block} />
-      </div>}
     </dialog>
-    <dialog ref={kickDialog} className="close-room-dialog" aria-labelledby="kick-player-title">
+    <dialog ref={rejoinDialog} className="close-room-dialog" aria-labelledby="rejoin-player-title" onClose={closePlayerDialog}>
+      <form method="dialog">
+        <h2 id="rejoin-player-title">Mã vào lại</h2>
+        <RejoinCodeResult result={rejoin.result} />
+        <div className="create-actions"><button className="button secondary" autoFocus>Đóng</button></div>
+      </form>
+    </dialog>
+    <dialog ref={kickDialog} className="close-room-dialog" aria-labelledby="kick-player-title" onClose={closePlayerDialog}>
       <form method="dialog">
         <h2 id="kick-player-title">Mời bạn ra khỏi phòng?</h2>
         <p>{target && participantName(target)} có thể dùng link mời để vào lại.</p>
@@ -247,6 +309,7 @@ export function Teacher({ view, connected, connection, action, operation, action
   const observed = players[screenIndex]
   const names = participantLabels(players)
   const observeButton = useRef(null)
+  const observedFrom = useRef(null)
   const stageTitle = useRef(null)
   const focusAfterStart = useRef(false)
   const game = vocabularyModes[room.mode]
@@ -305,14 +368,21 @@ export function Teacher({ view, connected, connection, action, operation, action
 
   function closeMonitor() {
     setScreenPlayerId(null)
-    observeButton.current?.focus({ preventScroll: true })
+    const trigger = observedFrom.current?.isConnected ? observedFrom.current : observeButton.current
+    trigger?.focus({ preventScroll: true })
+    observedFrom.current = null
+  }
+
+  function openMonitor(playerId, trigger) {
+    observedFrom.current = trigger
+    setScreenPlayerId(playerId)
   }
 
   function toggleMonitor() {
     if (observed) closeMonitor()
     else {
       const waitingPlayer = !revealed && players.find(player => !(speaking ? player.spokenReady : player.selection))
-      setScreenPlayerId((waitingPlayer || players[0]).id)
+      openMonitor((waitingPlayer || players[0]).id, observeButton.current)
     }
   }
 
@@ -486,7 +556,7 @@ export function Teacher({ view, connected, connection, action, operation, action
           {liveRound && relay ? <RelayTeacherControls view={view} blocked={block} pendingCommand={pendingCommand} command={command} observe={observe} /> : controls}
           <Roster code={room.code} players={players} round={relay ? null : round} speaking={speaking} imageRoot={imageRoot} revealed={revealed} block={block}
             action={action} mark={(playerId, ok) => command('MARK', { playerId, ok })} count={count}
-            screens={screens} observedId={screenPlayerId} openScreen={setScreenPlayerId} />
+            screens={screens} observedId={screenPlayerId} openScreen={openMonitor} />
         </div>}
         <RoomGameHistory games={view.pastGames} code={room.code} connected={connected} />
       </div>

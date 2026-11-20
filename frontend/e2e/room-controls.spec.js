@@ -137,6 +137,7 @@ test('children enter a name, customize the new lobby and can rejoin after being 
     await child.getByLabel('Đặt tên của con', { exact: true }).click()
     await child.getByRole('textbox', { name: 'Tên của con' }).fill('Minh')
     await child.getByRole('button', { name: 'Lưu tên', exact: true }).click()
+    await teacher.getByRole('button', { name: 'Tùy chọn của Minh' }).click()
     await teacher.getByRole('button', { name: 'Sửa tên Minh', exact: true }).click()
     const edit = teacher.getByRole('dialog', { name: 'Đổi tên hiển thị' })
     await edit.getByRole('textbox', { name: 'Tên hiển thị' }).fill('Minh An')
@@ -145,6 +146,7 @@ test('children enter a name, customize the new lobby and can rejoin after being 
     await teacher.getByRole('button', { name: 'Bắt đầu' }).click()
     await child.getByRole('button', { name: 'Vịt', exact: true }).click()
     await expect(teacher.locator('.round-control-status strong')).toHaveText('1/2 bé đã chọn')
+    await teacher.getByRole('button', { name: 'Tùy chọn của Bảo' }).click()
     await teacher.getByRole('button', { name: 'Mời bạn ra · Bảo', exact: true }).click()
     await teacher.getByRole('dialog', { name: 'Mời bạn ra khỏi phòng?' })
       .getByRole('button', { name: 'Mời bạn ra', exact: true }).click()
@@ -158,7 +160,7 @@ test('children enter a name, customize the new lobby and can rejoin after being 
     await nameChild(friend, 'Bảo')
     await friend.getByRole('button', { name: 'Chọn Heo', exact: true }).click()
     await expect(friend.locator('.avatar-tag')).toHaveText('Bảo')
-    await expect(teacher.getByRole('button', { name: 'Sửa tên Bảo', exact: true })).toBeVisible()
+    await expect(teacher.getByRole('button', { name: 'Xem màn hình Bảo', exact: true })).toBeVisible()
   } finally {
     await Promise.all(contexts.map(context => context.close()))
   }
