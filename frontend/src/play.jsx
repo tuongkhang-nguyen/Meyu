@@ -70,7 +70,13 @@ export function Picture({ picture, imageRoot, label = '', lamp = false }) {
   return <span className="choice-picture">{picture.value}</span>
 }
 
-export function IntroCard({ card, imageRoot, teacher = false, meetFallback = false }) {
+export function TeacherSpeakingCue() {
+  return <p className="round-stage round-instruction" role="status" data-waiting="true">
+    <Icon name="ear" size={22} /> Cô đang nói, các con nghe cô nhé
+  </p>
+}
+
+export function IntroCard({ card, imageRoot, teacher = false, meetFallback = false, teacherSpeaking = false }) {
   const { stepId, number, total, picture, word, meaning } = card
   useEffect(() => () => cancelSpeech(), [stepId])
 
@@ -79,7 +85,7 @@ export function IntroCard({ card, imageRoot, teacher = false, meetFallback = fal
     {picture && <div className="intro-picture"><Picture picture={picture} imageRoot={imageRoot} /></div>}
     <h2 lang="en">{word}</h2>
     {meaning && <p className="intro-meaning">{meaning}</p>}
-    <SpeakerButton text={word} label="Nghe từ tiếng Anh" meetFallback={meetFallback} />
+    <SpeakerButton text={word} label="Nghe từ tiếng Anh" meetFallback={meetFallback} disabled={teacherSpeaking} />
     {teacher && <p className="intro-hint"><Icon name="users" /> Cho cả lớp đọc theo</p>}
   </section>
 }
@@ -162,6 +168,8 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   const imageRoot = room.code ? '/api/rooms/' + room.code + '/images/' : '/api/lessons/images/'
   const binary = room.mode === 'TRUE_FALSE'
   const speaking = room.mode === 'SAY_IT'
+  const teacherSpeaking = room.teacherSpeaking
+  const inputLocked = !connected || teacherSpeaking
   const focusPictures = !revealed && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM')
   const meetFallback = Boolean(room.code && !readOnly && !revealed)
   const previewingQuestion = !room.code && !revealed && !speaking
@@ -211,14 +219,14 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       <div className="round-question-content">
         <h1>{game?.title ?? 'Nghe và chạm hình'}</h1>
         {spokenPrompt && <div className="round-listening">
-          <SpeakerButton text={spokenPrompt} label="Nghe câu đọc" meetFallback={meetFallback} />
+          <SpeakerButton text={spokenPrompt} label="Nghe câu đọc" meetFallback={meetFallback} disabled={teacherSpeaking} />
           {showPrompt && <p className="child-prompt" data-long={Boolean(longPrompt)}><span>Câu cô đọc</span>{' '}
             <strong lang="en" tabIndex={longPrompt ? 0 : undefined}>{spokenPrompt}</strong></p>}
         </div>}
         <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
       </div>
     </div>}
-    {!revealed && !speaking && (room.timing || previewTiming) && <p className="round-stage round-instruction" role="status"
+    {teacherSpeaking ? <TeacherSpeakingCue /> : !revealed && !speaking && (room.timing || previewTiming) && <p className="round-stage round-instruction" role="status"
       data-waiting={Boolean(!connected || selection || phase === 'entrance')}>
       <Icon name={!connected ? 'wait' : phase === 'question' ? 'ear' : selection || phase === 'entrance' ? 'wait' : 'hand'} size={22} />
       {!connected ? 'Mình chờ một chút nhé!' : phase === 'question' ? 'Nhìn câu hỏi nhé!' : phase === 'entrance' ? 'Chuẩn bị chọn…'
@@ -228,7 +236,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       <SpeakerButton text={round.clue} label="Nghe mẫu" meetFallback={meetFallback} />
       {!revealed && (spokenReady
         ? <p role="status">Con đã báo cô. Mình chờ cô nhé!</p>
-        : <button type="button" className="button primary" disabled={!connected || pendingSpoken} onClick={() => {
+        : <button type="button" className="button primary" disabled={inputLocked || pendingSpoken} onClick={() => {
           startEffects()
           onSpoken()
         }}>
@@ -260,7 +268,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
           {revealed
             ? <div className={cardClass + ' revealed-option'} role="img" aria-label={label}>{content}</div>
             : <button className={cardClass} type="button" aria-label={label} aria-pressed={selected}
-              disabled={!connected || phase !== 'choosing' || Boolean(pendingChoice || selection)}
+              disabled={inputLocked || phase !== 'choosing' || Boolean(pendingChoice || selection)}
               onClick={() => {
                 startEffects('tap')
                 choose(choice)

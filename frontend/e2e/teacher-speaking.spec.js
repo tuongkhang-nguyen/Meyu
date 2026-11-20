@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const listening = page => page.getByRole('heading', { name: 'Cô đang nói, các con nghe cô nhé', exact: true })
+const listening = page => page.getByText('Cô đang nói, các con nghe cô nhé', { exact: true })
 
 async function classroom(teacher, child, baseURL, introduceWords = false) {
   const created = await teacher.request.post(baseURL + '/api/rooms', {
@@ -24,8 +24,22 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
   const replacement = await browser.newPage({ viewport: { width: 360, height: 720 } })
   let releaseChoice
   try {
+    await child.addInitScript(() => {
+      window.questSpeechActive = false
+      Object.defineProperty(window, 'speechSynthesis', { value: {
+        getVoices: () => [{ lang: 'en-US', localService: true }],
+        speak() { window.questSpeechActive = true },
+        cancel() { window.questSpeechActive = false },
+      } })
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {
+        constructor(text) { this.text = text }
+      } })
+    })
     const { invite, api } = await classroom(teacher, child, baseURL)
     const pause = button(teacher, 'Cô đang nói')
+    const speaker = button(child, 'Nghe câu đọc')
+    await speaker.click()
+    expect(await child.evaluate(() => window.questSpeechActive)).toBe(true)
     const delayed = new Promise(resolve => { releaseChoice = resolve })
     await child.route(api + '/choices', async route => {
       await delayed
@@ -37,9 +51,18 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
     await sent
     await pause.click()
     await expect(pause).toHaveAttribute('aria-pressed', 'true')
-    await expect(listening(child)).toBeVisible()
-    await expect(child.locator('.teacher-speaking-cover use')).toHaveAttribute('href', /#a1$/)
-    await expect(child.locator('.round-question, .option-grid, .answer-card')).toHaveCount(0)
+    await expect(listening(child)).toBeInViewport()
+    await expect(child.locator('.child-prompt')).toContainText('Touch the duck!')
+    await expect(child.locator('.question-mascot use')).toHaveAttribute('href', /#a1$/)
+    const choices = child.locator('.option-grid button')
+    await expect(choices).toHaveCount(3)
+    for (const choice of await choices.all()) {
+      await expect(choice).toBeVisible()
+      await expect(choice).toBeDisabled()
+    }
+    await expect(child.locator('.answer-card, .answer-revealed')).toHaveCount(0)
+    await expect(speaker).toBeDisabled()
+    await expect.poll(() => child.evaluate(() => window.questSpeechActive)).toBe(false)
     const sound = button(child, 'Âm thanh')
     await sound.click()
     await expect(sound).toHaveAttribute('aria-pressed', 'false')
@@ -54,6 +77,7 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
     await child.context().setOffline(false)
     await expect(child.locator('.connection')).toHaveCount(0)
     await expect(listening(child)).toBeVisible()
+    await expect(button(child, 'Vịt')).toBeDisabled()
 
     await button(teacher, 'Sửa tên An').click()
     const dialog = teacher.getByRole('dialog', { name: 'Đổi tên hiển thị' })
@@ -68,10 +92,12 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
     await button(replacement, 'Vào lại chỗ của con').click()
     await expect(replacement.locator('.avatar-tag')).toHaveText('An')
     await expect(listening(replacement)).toBeVisible()
+    await expect(button(replacement, 'Vịt')).toBeDisabled()
     await expect(child.getByText(/Cô đã mời con ra khỏi phòng/)).toBeVisible()
 
     await pause.click()
     await expect(button(replacement, 'Vịt')).toBeEnabled()
+    await expect(button(replacement, 'Nghe câu đọc')).toBeEnabled()
     await button(replacement, 'Vịt').click()
     await expect(teacher.locator('.roster-count')).toHaveText('1/1 bé đã chọn')
     await pause.click()
@@ -113,10 +139,13 @@ test('two teacher tabs can request the same pause and the next intro card clears
     const after = await (await teacher.request.get(api)).json()
     expect(after.room.revision).toBe(before.room.revision + 1)
     await expect(listening(child)).toBeVisible()
-    await expect(child.locator('.intro-card')).toHaveCount(0)
+    const intro = child.getByRole('region', { name: 'Thẻ giới thiệu' })
+    await expect(intro.getByRole('heading', { name: 'duck', exact: true })).toBeVisible()
+    await expect(button(intro, 'Nghe từ tiếng Anh')).toBeDisabled()
     await button(second, 'Thẻ tiếp theo').click()
     await expect(listening(child)).toHaveCount(0)
-    await expect(child.locator('.intro-card')).toBeVisible()
+    await expect(intro.getByRole('heading', { name: 'cow', exact: true })).toBeVisible()
+    await expect(button(intro, 'Nghe từ tiếng Anh')).toBeEnabled()
     await expect(buttons[0]).toHaveAttribute('aria-pressed', 'false')
   } finally {
     release?.()

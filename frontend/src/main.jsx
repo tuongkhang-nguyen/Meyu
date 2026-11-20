@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { Animal, animalNames, Farm, Garden, GreetingRabbit, Icon, participantName, Star } from './art.jsx'
 import { AudioProvider, AudioToggle } from './audio.jsx'
 import { ChildResults } from './child-results.jsx'
-import { IntroCard, RoundGame, vocabularyModes } from './play.jsx'
+import { IntroCard, RoundGame, TeacherSpeakingCue, vocabularyModes } from './play.jsx'
 import { RelayChild } from './relay.jsx'
+import { cancelSpeech } from './speech.js'
 import { connectionMessages, isPlayerName, maxDisplayName, messageFor, roomRoute, screenRoute } from './room.js'
 import { ChildGuidance, useScreenPolling, useScreenSignal } from './student-screen.jsx'
 import { Teacher } from './teacher.jsx'
@@ -191,6 +192,10 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   })
 
   useEffect(() => {
+    if (room.teacherSpeaking && !preview) cancelSpeech()
+  }, [room.teacherSpeaking, preview])
+
+  useEffect(() => {
     if (!help) return
     if (help.action === 'RETURN' && handledReturn.current !== help.id) {
       handledReturn.current = help.id
@@ -203,12 +208,7 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   }, [help?.id, help?.action, help?.expiresAt, room.gameId])
 
   let stage
-  if (room.teacherSpeaking) {
-    stage = <section className="child-page play-board teacher-speaking-cover" role="status">
-      <div className={'lobby-avatar ' + view.avatar}><Animal animal={view.avatar} /></div>
-      <h1>Cô đang nói, các con nghe cô nhé</h1>
-    </section>
-  } else if (room.state === 'FINISHED') {
+  if (room.state === 'FINISHED') {
     const openPage = waiting => setFinishedPage({ gameId: room.gameId, waiting })
     stage = panel === 'WAITING' ? <ChildLobby view={view} showResults={() => openPage(false)} />
       : <ChildResults view={view} animate={liveFinish && !returned} onLobby={() => openPage(true)} />
@@ -218,13 +218,15 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   } else if (room.state === 'INTRO') {
     stage = <section className="child-page play-board">
       <h1>Mình học từ mới nhé!</h1>
-      <IntroCard card={view.intro} imageRoot={'/api/rooms/' + room.code + '/images/'} meetFallback={!preview} />
+      {room.teacherSpeaking && <TeacherSpeakingCue />}
+      <IntroCard card={view.intro} imageRoot={'/api/rooms/' + room.code + '/images/'} meetFallback={!preview}
+        teacherSpeaking={room.teacherSpeaking} />
     </section>
   } else {
     const choose = choice => action('choices', { roundId: round.roundId, attemptId: round.attemptId, choice })
     stage = view.relay
       ? <RelayChild view={view} choose={choose} connected={connected} pendingChoice={pendingChoice} liveReveal={liveReveal} />
-      : <RoundGame view={view} connected={connected} pendingChoice={pendingChoice} liveReveal={liveReveal} choose={choose}
+      : <RoundGame view={view} connected={connected} pendingChoice={room.teacherSpeaking ? null : pendingChoice} liveReveal={liveReveal} choose={choose}
         readOnly={preview} pendingSpoken={pending} onSpoken={() => action('spoken', { roundId: round.roundId, attemptId: round.attemptId })} />
   }
 

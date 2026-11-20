@@ -74,7 +74,7 @@ Khi dạy thật, cô gửi **link HTTPS trên domain của lớp** vào Google 
 - Gửi link mời cho một bé thử vào, chọn một hình và kiểm tra dấu tick trên cả hai màn.
 - Cho bé chạm loa để thử giọng tiếng Anh. Nếu bé thấy **Nghe cô đọc qua Meet**, cô đọc trực tiếp qua Meet. Với bài nghe và chạm hình, cô có thể bật **Hiện câu đọc trên màn bé** để hiện câu bằng chữ lớn.
 
-Khi cần cả lớp nghe hướng dẫn qua Meet, cô bấm **Cô đang nói** trong phần giới thiệu từ hoặc ở vòng chọn đang mở. Màn bé hiện con vật và lời nhắc, còn nút **Âm thanh** vẫn dùng được. Bấm lại hoặc chuyển bước để mở màn chơi. Phòng cũng tự mở lại sau hai phút, hoặc sau 30 giây không nhận tín hiệu từ tab điều khiển của cô. Nhịp mở thẻ của vòng tiếp tục theo thời gian đã định. Trong lượt **Nói theo** và **Tiếp sức thắp đèn**, cô tiếp tục điều phối qua Meet bằng các nút của lượt đó.
+Khi cần cả lớp nghe hướng dẫn qua Meet, cô bấm **Cô đang nói** trong phần giới thiệu từ hoặc ở vòng chọn đang mở. Màn bé vẫn hiện bài và có lời nhắc **Cô đang nói, các con nghe cô nhé**. Các nút chọn và loa đọc trong bài tạm khóa, còn nút **Âm thanh** vẫn dùng được. Bấm lại hoặc chuyển bước để mở màn chơi. Phòng cũng tự mở lại sau hai phút, hoặc sau 30 giây không nhận tín hiệu từ tab điều khiển của cô. Nhịp mở thẻ của vòng tiếp tục theo thời gian đã định. Trong lượt **Nói theo** và **Tiếp sức thắp đèn**, cô tiếp tục điều phối qua Meet bằng các nút của lượt đó.
 
 ## Hỗ trợ từng bé khi dạy qua Meet
 

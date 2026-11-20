@@ -57,15 +57,16 @@ export function AudioToggle({ showText = false }) {
   </button>
 }
 
-export function SpeakerButton({ text, label, meetFallback = false }) {
+export function SpeakerButton({ text, label, meetFallback = false, disabled = false }) {
   const { enabled, englishVoice, hear } = useGameAudio()
   const [failedText, setFailedText] = useState(null)
   if (!text) return null
   const supported = isSpeechSupported()
-  const fallback = meetFallback && (!supported || englishVoice === false || enabled && failedText === text)
+  const speechFailed = enabled && !disabled && failedText === text
+  const fallback = meetFallback && !disabled && (!supported || englishVoice === false || speechFailed)
   if (!supported && !fallback) return null
   return <div className="speaker-control">
-    {supported && <button type="button" className="speaker-button" disabled={!enabled}
+    {supported && <button type="button" className="speaker-button" disabled={!enabled || disabled}
       aria-label={label} title={label} onClick={() => {
         setFailedText(null)
         hear(text, result => {
@@ -75,6 +76,6 @@ export function SpeakerButton({ text, label, meetFallback = false }) {
       <Icon name="speaker" size={28} />
     </button>}
     {fallback ? <span className="speech-status" role="status">Nghe cô đọc qua Meet</span>
-      : enabled && failedText === text && <span className="speech-status" role="status">{messageFor('SPEECH_UNAVAILABLE')}</span>}
+      : speechFailed && <span className="speech-status" role="status">{messageFor('SPEECH_UNAVAILABLE')}</span>}
   </div>
 }
