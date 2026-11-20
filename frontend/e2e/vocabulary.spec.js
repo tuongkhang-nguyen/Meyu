@@ -270,7 +270,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await teacher.getByRole('button', { name: 'Hoàn thành' }).click()
     await expect(teacher.getByRole('heading', { name: 'Đã hoàn thành bài' })).toBeVisible()
     for (const page of [child, friend]) {
-      await expect(page.getByRole('heading', { name: 'Vườn sao đã bừng sáng!' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
       await expect(page.getByRole('img', { name: '3 trên 3 sao' })).toBeVisible()
     }
   } finally {

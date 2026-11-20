@@ -7,7 +7,7 @@ import './relay.css'
 
 export function RelayBoard({ relay, imageRoot, place, disabled, pendingChoice }) {
   const Slot = place ? 'button' : 'div'
-  return <div className="relay-board" role="group" aria-label="Vườn đèn chung">
+  return <div className="relay-board" role="group" aria-label="Bảng hình chung">
     {relay.slots.map(({ id, anchor, placed }) => <Slot className={'relay-slot' + (place ? ' relay-target' : '')} key={id}
       {...(place && { type: 'button', disabled, 'aria-label': 'Đặt cạnh ' + anchor.word, onClick: () => place(id) })}>
       <span className="relay-anchor" role="img" aria-label={anchor.word}>
@@ -41,7 +41,7 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
     FIND: canAct ? unlocked ? 'Con tìm hình nhé!' : 'Nghe cô nhé!' : 'Đến lượt bạn tìm hình',
     READY: 'Hình đã vào giỏ!',
     PLACE: canAct ? 'Con đặt hình nhé!' : 'Đến lượt bạn đặt hình',
-    PLACED: 'Hai bạn thắp đèn rồi!',
+    PLACED: 'Hai bạn đã xong lượt!',
   }[stage]
   const wrongHere = mistake?.stage === stage && mistake.attempt === round.attemptId
   const blocked = !connected || Boolean(pendingChoice)
@@ -93,7 +93,7 @@ export function RelayTeacherRound({ view, imageRoot, stageTitle, stage: lessonSt
   const { stage, finder, receiver } = relay
   return <>
     <div className="teacher-round-meta">
-      <h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Tiếp sức thắp đèn</h2>
+      <h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Tìm hình tiếp sức</h2>
       <div className="teacher-round-index"><span>Câu {round.number}/{room.totalRounds}</span>{lessonStage}</div>
       <EarnedStars count={room.stars} total={room.totalRounds} />
     </div>
@@ -115,7 +115,7 @@ export function RelayTeacherControls({ view, blocked, pendingCommand, command, o
     FIND: finder?.name + ' đang tìm hình.',
     READY: finder?.name + ' đã tìm đúng. Trao lượt cho ' + receiver?.name + '.',
     PLACE: receiver?.name + ' đang đặt hình.',
-    PLACED: 'Hai bé đã thắp thêm một đèn.',
+    PLACED: 'Hai bé đã hoàn thành lượt.',
   }[stage]
   return <section className="round-control teacher-livebar relay-control" aria-label="Điều khiển lượt tiếp sức">
       <strong className="round-control-status" role="status">{status}</strong>

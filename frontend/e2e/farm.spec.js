@@ -63,7 +63,7 @@ test('one teacher and two children finish the three rounds against the real serv
     const friendNetwork = collectSnapshots(friend)
 
     await teacher.goto(baseURL)
-    await expect(teacher.getByRole('heading', { name: 'Cùng trồng vườn sao!' })).toBeVisible()
+    await expect(teacher.getByRole('heading', { name: 'Học tiếng Anh cùng lớp' })).toBeVisible()
     await expect(teacher.locator('.hero .primary:visible')).toHaveText('Bắt đầu buổi học')
     await expect(teacher.getByRole('list', { name: 'Cách chơi' })).toHaveCount(0)
     await teacher.screenshot({ path: testInfo.outputPath('home-desktop.png') })
@@ -103,8 +103,8 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(friend.getByRole('button', { name: 'Chọn Thỏ' })).toBeEnabled()
     await friend.getByRole('button', { name: 'Chọn Gà con' }).tap()
     await expect(teacher.locator('.roster-count')).toHaveText('2/6 bé')
-    await expect(child.getByRole('heading', { name: 'Chào An!' })).toBeVisible()
-    await expect(friend.getByRole('heading', { name: 'Chào Bảo!' })).toBeVisible()
+    await expect(child.getByRole('heading', { name: 'Phòng học của cô Mai' })).toBeVisible()
+    await expect(friend.getByRole('heading', { name: 'Phòng học của cô Mai' })).toBeVisible()
 
     const api = invite.replace('/join/', '/api/rooms/')
     const forbidden = await friend.request.post(api + '/commands', {
@@ -300,7 +300,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.getByRole('heading', { name: 'Đã hoàn thành bài' })).toBeVisible()
     await library.close()
     for (const page of [child, friend]) {
-      await expect(page.getByRole('heading', { name: 'Cổng nông trại đã mở!' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
       await expect(page.getByRole('img', { name: '3 trên 3 sao' })).toBeVisible()
     }
     await child.screenshot({ path: testInfo.outputPath('finished-mobile.png') })

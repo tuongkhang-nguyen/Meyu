@@ -18,6 +18,8 @@ interface RoomView {
     record Player(UUID id, String avatar, String name, String selection, String selectedWord, Boolean correct,
                   Boolean spokenReady, Boolean speakingMark) {}
     record AvatarStatus(UUID id, String avatar, boolean submitted) {}
+    record Classmate(UUID id, String avatar, String name) {}
+    record Classroom(UUID selfId, List<Classmate> members) {}
     enum ScreenPanel { MAIN, AVATAR, NAME, WAITING }
     enum ScreenStatus { UNKNOWN, VISIBLE, BACKGROUND, STALE }
     enum ScreenAction { GUIDE, RETURN }
@@ -56,7 +58,7 @@ interface RoomView {
                  String answer, String answerMeaning, String answerPrompt, Lesson.Picture answerPicture,
                  String answerWord, Boolean correct, List<String> avatars, Intro intro,
                  List<AvatarStatus> readiness, Boolean spokenReady, ChildResult result, Relay relay,
-                 ScreenHelp screenHelp) implements RoomView {
+                 ScreenHelp screenHelp, Classroom classroom) implements RoomView {
         public String getRole() { return "child"; }
     }
 

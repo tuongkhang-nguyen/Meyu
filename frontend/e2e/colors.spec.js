@@ -183,7 +183,15 @@ test('Colors confirms choices without grading them until the teacher reveals', a
       expect(rest.name).toBe(name)
       for (const view of [...frames, rest]) {
         for (const field of ['answer', 'answerWord', 'players', 'prompt', 'lessonName']) expect(view).not.toHaveProperty(field)
-        expect(JSON.stringify(view)).not.toContain(other)
+        if (view.room.state === 'LOBBY' && view.role === 'child') {
+          for (const member of view.classroom.members) {
+            expect(Object.keys(member).sort()).toEqual(['avatar', 'id', 'name'])
+            expect([name, other]).toContain(member.name)
+          }
+        } else {
+          expect(view).not.toHaveProperty('classroom')
+          expect(JSON.stringify(view)).not.toContain(other)
+        }
         expect(view.round ?? {}).not.toHaveProperty('listenWords')
         expect(view).not.toHaveProperty('correct')
         if (view.selection) expect(view.selection).toBe(selection)
@@ -264,7 +272,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
       await expect(friend.getByRole('heading', { name: 'Đáp án là ' + word + '!' })).toBeVisible()
     }
     await teacher.getByRole('button', { name: 'Hoàn thành bài' }).click()
-    await expect(child.getByRole('heading', { name: 'Vườn sao đã sáng thêm rồi!' })).toBeVisible()
+    await expect(child.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
     await expect(friend.getByRole('img', { name: '2 trên 3 sao' })).toBeVisible()
     await expect(child.locator('.garden-celebration .garden-rainbow')).toBeVisible()
     await expect(friend.locator('.finish-mascot use')).toHaveAttribute('href', '/art/animals.svg#a6')

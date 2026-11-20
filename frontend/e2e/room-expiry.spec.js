@@ -24,7 +24,7 @@ test('the teacher extends a room in one click and the warning clears for both sc
     await expect(reminder).toHaveCount(0)
     const snapshot = await (await child.request.get(baseURL + '/api/rooms/' + room.code)).json()
     expect(Date.parse(snapshot.room.expiresAt) - Date.parse(room.expiresAt)).toBe(3_600_000)
-    await expect(child.getByText('Chào An!', { exact: true })).toBeVisible()
+    await expect(child.getByRole('list', { name: 'Các bạn trong phòng' })).toBeVisible()
   } finally {
     await child.close()
   }

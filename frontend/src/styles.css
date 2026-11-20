@@ -156,7 +156,6 @@ svg { vertical-align: middle; }
   color: var(--brand);
 }
 .hero h1 { font-size: var(--text-2xl); margin-top: 14px; line-height: 1.065; }
-.hero h1 em { font-weight: 600; color: var(--danger); }
 .hero-description { color: var(--ink-muted); max-width: 370px; line-height: 1.65; font-size: var(--text-base); margin-top: 22px; }
 .home-actions { margin-top: 25px; display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .farm-room-form { display: grid; justify-items: start; gap: 10px; }
@@ -279,11 +278,19 @@ textarea { resize: vertical; }
 .lobby-ticket { overflow: hidden; border: 1px solid color-mix(in srgb, var(--teacher-accent) 15%, var(--surface-raised)); border-radius: 27px; background: var(--surface-raised); box-shadow: 0 5px 0 color-mix(in srgb, var(--line) 50%, transparent); }
 .lobby-entry { display: grid; justify-items: center; gap: 9px; padding: clamp(14px, 3vw, 24px); }
 .child-lobby .lobby-entry h1 { margin: 0; font-size: var(--text-2xl); color: var(--teacher-accent); }
-.lobby-wait {
-  color: var(--brand); font-weight: 750; overflow-wrap: anywhere;
+.lobby-classmates {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 90px), 1fr));
+  gap: 9px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none;
 }
-.lobby-count { color: var(--teacher-accent); font-size: var(--text-sm); font-weight: 750; }
-.lobby-count svg { margin-inline-end: 3px; }
+.lobby-classmates li {
+  display: grid; align-content: start; justify-items: center; gap: 5px; min-width: 0;
+  padding: 9px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.lobby-classmates li[data-self='true'] { border-color: var(--brand); background: var(--brand-soft); }
+.lobby-classmates .animal-disc { width: min(100%, 68px); height: auto; aspect-ratio: 1; }
+.lobby-classmates .animal-disc svg { width: 80%; }
+.lobby-self { padding: 2px 8px; border-radius: 8px; color: var(--surface-raised); background: var(--brand); font-size: var(--text-sm); }
 .lobby-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 17px; }
 .lobby-actions .button.secondary {
   min-width: 0; min-height: 56px; padding-inline: 8px; border-radius: 16px;
@@ -920,6 +927,7 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 }
 .child-topbar .avatar-tag { min-height: 48px; max-width: min(54%, 270px); }
 .child-topbar .avatar-tag svg { width: 42px; }
+.child-topbar:has(+ .child-room-content .child-lobby) .avatar-tag span { display: none; }
 .child-topbar .audio-toggle {
   width: 72px; height: 56px; border-color: var(--control-border); align-content: center; gap: 1px; white-space: nowrap;
   font-size: var(--text-xs); font-weight: 800; line-height: 1.1;

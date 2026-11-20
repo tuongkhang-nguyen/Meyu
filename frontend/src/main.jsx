@@ -37,7 +37,7 @@ function Home() {
     <main className="home shell">
       <section className="hero">
         <div className="hero-copy">
-          <h1>Cùng trồng<br /><em>vườn sao!</em></h1>
+          <h1>Học tiếng Anh cùng lớp</h1>
           <p className="hero-description">Học từ vựng tiếng Anh qua Meet.</p>
           <div className="home-actions">
             <a className="button primary hero-button" href="/lessons"><Icon name="book" /> Bắt đầu buổi học</a>
@@ -121,10 +121,15 @@ function ChildLobby({ view, action, disabled, showResults, panel, setPanel }) {
   return <section className="child-page child-lobby">
     <div className="lobby-ticket">
       <div className="lobby-entry">
-        <h1>{showResults ? 'Phòng chờ' : `Chào ${participantName(view)}!`}</h1>
-        <p className="lobby-wait">{showResults ? 'Chờ cô mở trò tiếp theo nhé!'
-          : room.teacherName ? `Chờ cô ${room.teacherName} nhé` : 'Chờ cô bắt đầu nhé'}</p>
-        <p className="lobby-count"><Icon name="users" size={18} /> {room.playerCount} bạn trong phòng</p>
+        <h1>{room.teacherName ? `Phòng học của cô ${room.teacherName}` : 'Phòng học'}</h1>
+        {view.classroom?.members.length === 1 && <p>Con vào phòng rồi. Mình đợi các bạn nhé!</p>}
+        {view.classroom && <ul className="lobby-classmates" role="list" aria-label="Các bạn trong phòng">
+          {view.classroom.members.map(member => <li key={member.id} data-self={member.id === view.classroom.selfId}>
+            <span className={'animal-disc ' + member.avatar}><Animal animal={member.avatar} /></span>
+            <strong>{participantName(member)}</strong>
+            {member.id === view.classroom.selfId && <span className="lobby-self">Con</span>}
+          </li>)}
+        </ul>}
       </div>
     </div>
     {showResults ? <button type="button" className="button secondary lobby-results-link" onClick={showResults}>
@@ -342,10 +347,10 @@ function Room({ route }) {
     ?? (teacherPage && view && view.role !== 'teacher' ? 'TEACHER_ONLY' : null)
     ?? (!teacherPage && view?.role === 'teacher' ? 'TEACHER_SESSION' : null)
 
-  const roomMode = view?.room.mode
+  const roomTitle = teacherPage ? view?.lessonName || 'Phòng giáo viên' : 'Phòng học'
   useEffect(() => {
-    document.title = (teacherPage ? 'Phòng giáo viên' : roomMode === 'FARM' ? 'Nông trại' : 'Khu vườn ngôi sao') + ' · ' + title
-  }, [teacherPage, roomMode])
+    document.title = roomTitle + ' · ' + title
+  }, [roomTitle])
 
   if (teacherPage && view?.role === 'teacher' && !notice) {
     return <main className="teacher-page">

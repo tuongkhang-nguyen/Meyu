@@ -14,8 +14,8 @@ export const vocabularyModes = {
     teacherPromptLabel: 'Câu cô đọc qua Meet',
   },
   RELAY: {
-    title: 'Tiếp sức thắp đèn',
-    help: 'Tìm hình, trao lượt, thắp đèn.',
+    title: 'Tìm hình tiếp sức',
+    help: 'Tìm hình rồi trao lượt cho bạn.',
     icon: 'users',
     color: 'honey',
     fixedChoiceCount: 2,

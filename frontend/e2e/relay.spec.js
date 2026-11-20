@@ -11,7 +11,7 @@ test('two pupils take turns finding and placing pictures on the same board', asy
     const [teacher, an, bao] = await Promise.all(sessions.map(context => context.newPage()))
     const button = (page, name) => page.getByRole('button', { name, exact: true })
     const heading = (page, name) => page.getByRole('heading', { name, exact: true })
-    const board = page => page.getByRole('group', { name: 'Vườn đèn chung' })
+    const board = page => page.getByRole('group', { name: 'Bảng hình chung' })
     const lessonName = 'Tiếp sức · Màu sắc'
     await teacher.goto(baseURL + '/lessons')
     await button(teacher, 'Mở thư viện').click()
@@ -90,7 +90,7 @@ test('two pupils take turns finding and placing pictures on the same board', asy
     await expect(report.getByRole('button', { name: 'Xem màn hình An' })).toBeVisible()
     await expect(report.getByRole('button', { name: 'Xem màn hình Bảo' })).toBeVisible()
     for (const pupil of [an, bao]) {
-      await expect(heading(pupil, 'Vườn đèn của chúng mình!')).toBeVisible()
+      await expect(heading(pupil, 'Cả lớp đã học xong!')).toBeVisible()
       await expect(board(pupil).getByRole('img', { name: 'red', exact: true })).toBeVisible()
       await expect(board(pupil).getByRole('img', { name: 'green', exact: true })).toBeVisible()
       await button(pupil, 'Về phòng chờ').tap()

@@ -45,9 +45,7 @@ export function ChildResults({ view, animate, onLobby }) {
         {animate && <div className="finish-sparks" aria-hidden="true"><Star /><Star /><Star /><Star /><Star /></div>}
       </div>
       <div className="finish-body">
-        <h1>{relay ? 'Vườn đèn của chúng mình!' : garden
-          ? fullGarden ? 'Vườn sao đã bừng sáng!' : 'Vườn sao đã sáng thêm rồi!'
-          : 'Cổng nông trại đã mở!'}</h1>
+        <h1>Cả lớp đã học xong!</h1>
         <p className="finish-praise">{fullGarden ? 'Tuyệt vời' : 'Con đã cố gắng rồi'}, <strong>{participantName(view)}</strong>!</p>
         <div className="finish-scores">
           {result && <div className="finish-score personal-score">

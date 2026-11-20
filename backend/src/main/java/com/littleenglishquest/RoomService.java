@@ -934,6 +934,10 @@ class RoomService {
                     .map(entry -> new RoomView.AvatarStatus(entry.getValue().id(), entry.getValue().avatar(),
                         speaking ? spokenReady.contains(entry.getKey()) : choices.containsKey(entry.getKey())))
                     .toList() : null;
+                RoomView.Classroom classroom = state == LOBBY || state == FINISHED
+                    ? new RoomView.Classroom(participant.id(), players.values().stream()
+                        .map(member -> new RoomView.Classmate(member.id(), member.avatar(), member.name())).toList())
+                    : null;
                 return new RoomView.Child(info, round, participant.avatar(), participant.name(), speaking ? null : selection,
                     spokenPrompt, showAnswer && !speaking ? question.answer() : null,
                     showAnswer ? question.answerMeaning() : null,
@@ -944,7 +948,7 @@ class RoomService {
                     intro, readiness,
                     speaking && playing ? spokenReady.contains(playerKey) : null,
                     state == FINISHED && relay == null ? results.forChild(playerKey) : null, relayView,
-                    screens.pendingHelp(playerKey, clock.millis()));
+                    screens.pendingHelp(playerKey, clock.millis()), classroom);
             }
             if (state == FINISHED) {
                 return new RoomView.Guest(info, List.of(), players.size() >= CAPACITY, "ROOM_FINISHED");

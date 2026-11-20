@@ -17,7 +17,7 @@ test('the editor explains missing content and the library remembers the display 
   expect(saved.ok()).toBeTruthy()
   const lesson = await saved.json()
   await page.goto(baseURL + '/lessons/' + lesson.id)
-  const relay = page.locator('.game-choice').filter({ has: page.getByRole('radio', { name: 'Tiếp sức thắp đèn' }) })
+  const relay = page.locator('.game-choice').filter({ has: page.getByRole('radio', { name: 'Tìm hình tiếp sức' }) })
   await expect(relay).toHaveAttribute('data-ready', 'false')
   await expect(relay).toContainText('Thiếu 2 thẻ')
   await expect(relay).toContainText('Cần ít nhất hai bé để bắt đầu tiếp sức.')
