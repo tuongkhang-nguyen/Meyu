@@ -82,7 +82,7 @@ Cô có thể đổi bé trong bảng, bấm **Hiện đáp án** hoặc **Câu 
 
 Khi dùng bàn phím, nhấn Enter ở **Bắt đầu** sẽ đưa focus tới tiêu đề của bước mới. Cô có thể bấm tiêu đề bài để đọc đầy đủ trên màn hẹp.
 
-Bản xem cập nhật khi bé gửi lượt hoặc cô chuyển câu. Trạng thái tab và các bảng bé mở riêng cập nhật sau vài giây. Nhãn cạnh tên cho biết tab trò chơi của bé đang mở, đang ẩn hoặc đã lâu chưa gửi cập nhật.
+Bản xem cập nhật khi bé gửi lượt hoặc cô chuyển câu. Trạng thái tab và các bảng bé mở riêng cập nhật sau vài giây. **Tab ẩn** nghĩa là trang trò chơi vừa báo đang ở nền. **Chưa nhận tín hiệu** xuất hiện khi trang đã lâu không gửi cập nhật. Khi còn bé chưa chọn, thanh điều khiển gợi ý cô chờ thêm hoặc nhắc. Nếu âm thanh game vọng vào Meet, cô nhắc bé bấm **Âm thanh** đến khi nút hiện **Đã tắt**.
 
 - **Gửi hướng dẫn** hiện lời nhắc phù hợp với bước của riêng bé.
 - **Đưa bé về màn chơi** đóng bảng sửa tên hoặc đổi con vật trong phòng chờ và trở về phần trò chơi hiện tại.

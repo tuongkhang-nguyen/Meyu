@@ -25,7 +25,7 @@ function Header({ avatar, name, audio = false, child = false }) {
     {avatar && <div className="avatar-tag">
       <Animal animal={avatar} /><span>{participantName({ name, avatar })}</span>
     </div>}
-    {audio && <AudioToggle />}
+    {audio && <AudioToggle showText={child} />}
   </header>
 }
 

@@ -964,7 +964,10 @@ button.animal-button:not(:disabled):active { transform: scale(.96); }
 }
 .child-topbar .avatar-tag { min-height: 48px; max-width: min(54%, 270px); }
 .child-topbar .avatar-tag svg { width: 42px; }
-.child-topbar .audio-toggle { width: 56px; height: 56px; border-color: var(--control-border); }
+.child-topbar .audio-toggle {
+  width: 66px; height: 56px; border-color: var(--control-border); align-content: center; gap: 1px;
+  font-size: .71rem; font-weight: 800; line-height: 1.1;
+}
 .child-topbar .brand { min-width: 56px; min-height: 56px; }
 .child-room-content { padding-top: clamp(9px, 2vw, 22px); }
 .child-page button:is(.button, .speaker-button, .animal-button) { min-height: 56px; min-width: 56px; }

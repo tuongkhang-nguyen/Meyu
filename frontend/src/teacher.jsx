@@ -357,7 +357,7 @@ export function Teacher({ view, connected, connection, action, operation, action
         <span>{revealed ? speaking ? 'Đã chốt đánh giá luyện nói' : 'Đã hiện đáp án'
           : !connected ? connectionMessages[connection] : room.playerCount === 0 ? 'Chưa có bé trong phòng.'
             : speaking ? 'Cô đánh giá từng bé.' : allSubmitted ? 'Cả lớp đã chọn.'
-              : `Còn ${remaining} bé chưa chọn`}</span>
+              : `Còn ${remaining} bé chưa chọn · Chờ thêm hoặc nhắc`}</span>
       </div>
       {room.playerCount > 0 && <div className="round-meter" role="progressbar"
         aria-label={speaking ? 'Tiến độ luyện nói' : 'Tiến độ chọn đáp án'}

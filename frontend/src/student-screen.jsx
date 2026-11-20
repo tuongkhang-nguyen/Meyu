@@ -4,8 +4,8 @@ import { fetchJson } from './room.js'
 
 const screenLabels = {
   VISIBLE: 'Đang mở trò chơi',
-  BACKGROUND: 'Tab trò chơi đang ẩn',
-  STALE: 'Chưa nhận cập nhật',
+  BACKGROUND: 'Tab ẩn',
+  STALE: 'Chưa nhận tín hiệu',
   UNKNOWN: 'Chưa nhận thông tin màn hình',
 }
 

@@ -161,7 +161,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(child.locator('.waiting-rabbit')).toBeVisible()
     await expect(child.locator('.answer-revealed')).toHaveCount(0)
     await expect(teacher.locator('.roster-count')).toHaveText('1/2 bé đã chọn')
-    await expect(teacher.getByText('Còn 1 bé chưa chọn', { exact: true })).toBeVisible()
+    await expect(teacher.getByText('Còn 1 bé chưa chọn · Chờ thêm hoặc nhắc', { exact: true })).toBeVisible()
     await expect(teacher.getByRole('button', { name: 'Hiện đáp án', exact: true })).toBeEnabled()
     await expect(teacher.getByRole('button', { name: 'Câu tiếp theo' })).toHaveCount(0)
     const pictureWords = { '🟥': 'red', '🟦': 'blue', '🟨': 'yellow' }
