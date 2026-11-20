@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Animal, Icon, Stars } from './art.jsx'
+import { Animal, EarnedStars, Icon, Stars } from './art.jsx'
 import { useGameAudio } from './audio.jsx'
 import { Picture } from './play.jsx'
 import { useRoundTiming } from './useRoundTiming.js'
@@ -87,13 +87,14 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
   </section>
 }
 
-export function RelayTeacherRound({ view, imageRoot, stageTitle }) {
+export function RelayTeacherRound({ view, imageRoot, stageTitle, stage: lessonStage }) {
   const { relay, room, round } = view
   const { stage, finder, receiver } = relay
   return <>
     <div className="teacher-round-meta">
-      <h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Tiếp sức thắp đèn · {round.number}/{room.totalRounds}</h2>
-      <Stars count={room.stars} total={room.totalRounds} compact />
+      <h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Tiếp sức thắp đèn</h2>
+      <div className="teacher-round-index"><span>Câu {round.number}/{room.totalRounds}</span>{lessonStage}</div>
+      <EarnedStars count={room.stars} total={room.totalRounds} />
     </div>
     {(stage === 'FIND' || stage === 'PLACE') && <div className="teacher-prompt">
       <p className="reading-label"><Icon name="book" /> Câu cô đọc qua Meet</p>

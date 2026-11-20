@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animal, Icon, participantLabels, participantName, Stars } from './art.jsx'
+import { Animal, EarnedStars, Icon, participantLabels, participantName } from './art.jsx'
 import { AudioToggle, SpeakerButton } from './audio.jsx'
 import { ChoiceContent, choiceLabel, IntroCard, Picture, RoundClue, vocabularyModes } from './play.jsx'
 import { ClassReport } from './report.jsx'
@@ -68,16 +68,9 @@ function TeacherHeader({ room, lessonName, connected, connection, invitePrimary 
   </header>
 }
 
-const lessonStages = [
-  ['intro', 'Giới thiệu', 'book'], ['play', 'Chơi', 'hand'],
-  ['review', 'Ôn', 'retry'], ['results', 'Tổng kết', 'check'],
-]
-
-function LessonStages({ current }) {
+export function RoundStage({ review }) {
   return <ol className="lesson-stages" role="list" aria-label="Giai đoạn buổi học">
-    {lessonStages.map(([stage, label, icon]) => <li key={stage} aria-current={current === stage ? 'step' : undefined}>
-      <Icon name={icon} size={16} /> {label}
-    </li>)}
+    <li aria-current="step"><Icon name={review ? 'retry' : 'hand'} size={16} /> {review ? 'Ôn lại nhé!' : 'Chơi'}</li>
   </ol>
 }
 
@@ -284,7 +277,6 @@ export function Teacher({ view, connected, connection, action, operation, action
   const lobby = room.state === 'LOBBY'
   const revealed = room.state === 'ROUND_REVEALED'
   const finished = room.state === 'FINISHED'
-  const stage = finished ? 'results' : intro ? 'intro' : round?.review ? 'review' : lobby ? null : 'play'
   const total = room.totalRounds ?? 3
   const liveRound = Boolean(round && !finished)
   const standardRound = Boolean(round && !relay)
@@ -407,7 +399,6 @@ export function Teacher({ view, connected, connection, action, operation, action
         {operation?.endpoint === 'extend' ? 'Đang gia hạn…' : 'Gia hạn'}
       </button>}
     </div>}
-    <LessonStages current={stage} />
     {actionError && <p className="error action-error" role="alert">{actionError}</p>}
     <dialog ref={closeDialog} className="close-room-dialog" aria-labelledby="close-room-title" aria-describedby="close-room-description">
       <form method="dialog">
@@ -445,7 +436,7 @@ export function Teacher({ view, connected, connection, action, operation, action
               <h2>Đã hoàn thành bài</h2>
               <p>Các bé vẫn ở đây. Cô có thể chọn trò tiếp theo hoặc mở thư viện trong tab mới.</p>
             </div>
-            <Stars count={room.stars} total={total} compact={room.autoReview} />
+            <EarnedStars count={room.stars} total={total} />
             <RoomGamePicker room={room} lessonName={lessonName} finished action={action}
               blocked={block} pending={operation?.endpoint === 'game'} />
             <a className="button secondary" href="/lessons" target="_blank" rel="noopener">
@@ -495,13 +486,14 @@ export function Teacher({ view, connected, connection, action, operation, action
                   onClick={() => command('SKIP_INTRO')}>{pendingCommand === 'SKIP_INTRO' ? 'Đang vào chơi…' : 'Bỏ qua giới thiệu'}</button>
                 {pauseButton}
               </div>
-            </> : relay ? <RelayTeacherRound view={view} imageRoot={imageRoot} stageTitle={stageTitle} /> : <>
+            </> : relay ? <RelayTeacherRound view={view} imageRoot={imageRoot} stageTitle={stageTitle}
+              stage={<RoundStage review={round.review} />} /> : <>
               <div className="teacher-round-meta">
                 <div className="teacher-round-index">
                   <span>Câu {round.number}/{total}</span>
-                  {round.review && <span className="teacher-review"><Icon name="retry" size={15} /> Ôn lại nhé!</span>}
+                  <RoundStage review={round.review} />
                 </div>
-                <Stars count={room.stars} total={total} compact={room.autoReview} />
+                <EarnedStars count={room.stars} total={total} />
               </div>
               <div className="teacher-prompt" data-long-prompt={view.prompt.length > 120}>
                 <p className="reading-label"><Icon name="book" size={17} /> {

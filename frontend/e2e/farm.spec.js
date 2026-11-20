@@ -69,6 +69,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await nameTeacher(teacher)
     await expect(teacher.getByRole('heading', { name: 'Phòng chờ' })).toBeVisible()
     await expect(teacher.getByRole('heading', { name: 'Farm Animals' })).toBeVisible()
+    await expect(teacher.getByRole('list', { name: 'Giai đoạn buổi học' })).toHaveCount(0)
     await expect(teacher.locator('.teacher-connection')).toHaveCount(0)
     const invite = await inviteLink(teacher)
     await expect(teacher.locator('.teacher-room-code')).toContainText(invite.split('/').at(-1))

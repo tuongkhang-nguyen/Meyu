@@ -87,6 +87,13 @@ export function Stars({ count, total = 3, animate = false, compact = false }) {
   </div>
 }
 
+export function EarnedStars({ count, total }) {
+  return <div className="stars" role="img" aria-label={count + ' trên ' + total + ' sao'}>
+    {count > 0 && <Star />}
+    <span className="stars-count">{count} sao</span>
+  </div>
+}
+
 export function Garden({ mascot = 'rabbit', celebrate = false }) {
   return <div aria-hidden="true" className={'garden-art' + (celebrate ? ' garden-celebration' : '')}>
     {celebrate && <span className="garden-rainbow" />}

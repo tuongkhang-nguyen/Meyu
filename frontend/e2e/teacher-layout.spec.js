@@ -84,6 +84,7 @@ test('the teacher keeps the round action in view and can filter a full roster', 
     await expect(controls.getByRole('button', { name: 'Bỏ qua câu', exact: true })).toBeVisible()
     await expect(controls.getByRole('button', { name: 'Cho cả lớp thử lại', exact: true })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Giai đoạn buổi học' }).locator('[aria-current="step"]')).toHaveText('Chơi')
+    await expect(page.getByRole('img', { name: '0 trên 3 sao' })).toHaveText('0 sao')
     await expect(meter).toHaveAttribute('aria-valuenow', '0')
     for (const width of [800, 360]) {
       await page.setViewportSize({ width, height: 720 })

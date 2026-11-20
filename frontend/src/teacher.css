@@ -121,13 +121,12 @@
 }
 .teacher-main { min-width: 0; padding: clamp(13px, 2vw, 23px); }
 .teacher-grid-live .teacher-main { border-top: 3px solid var(--brand); }
-.lesson-stages { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; padding: 0; margin: 0 0 12px; list-style: none; }
+.lesson-stages { padding: 0; margin: 0; list-style: none; }
 .lesson-stages li {
   display: flex; gap: 5px; align-items: center; padding: 5px 8px;
   color: var(--ink-muted); font-size: .85rem; font-weight: 750;
 }
 .lesson-stages [aria-current='step'] { color: var(--brand-strong); background: var(--brand-soft); border-radius: 8px; font-weight: 900; }
-.lesson-stages [aria-current='step']::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
 .teacher-round-meta, .teacher-round-index {
   display: flex;
   align-items: center;
@@ -146,7 +145,6 @@
   color: var(--brand);
   font-weight: 800;
 }
-.teacher-round-index .teacher-review { background: color-mix(in srgb, var(--accent) 20%, var(--surface-raised)); color: var(--warning); font-size: .87rem; }
 .teacher-page .stars { flex-wrap: wrap; }
 .teacher-page .stars .star { width: 23px; height: 23px; }
 .teacher-lobby-guide { display: flex; align-items: center; gap: 14px; padding: 16px; background: var(--line); border-radius: 13px; }
