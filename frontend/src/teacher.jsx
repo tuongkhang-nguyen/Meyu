@@ -517,7 +517,7 @@ export function Teacher({ view, connected, connection, action, operation, action
       {!finished && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM') && <label className="reading-setting">
         <input type="checkbox" role="switch" checked={pendingReadingPrompt ?? room.showReadingPrompt ?? true} disabled={block}
           onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
-        <span>Hiện câu đọc trên màn bé</span>
+        <span title="Hiện câu đọc bằng chữ lớn để bé theo dõi qua Meet">Hiện câu đọc trên màn bé</span>
       </label>}
       <div className="teacher-close-zone">
         <AudioToggle />

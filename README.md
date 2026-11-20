@@ -67,6 +67,12 @@ Server mở một vòng chính cho mỗi thẻ theo thứ tự cô đã sắp x�
 
 Khi dạy thật, cô gửi **link HTTPS trên domain của lớp** vào Google Meet. Link `127.0.0.1` hoặc `localhost` chỉ mở được trên máy đang chạy app. Trên điện thoại, bé có thể mở link ở trình duyệt rồi dùng bộ chuyển ứng dụng để quay lại Meet khi cần nghe cô. Nếu Meet hỗ trợ thu nhỏ trên thiết bị, bé có thể dùng chế độ đó. Với lớp có hai thiết bị mỗi bé, một thiết bị mở Meet và thiết bị kia mở link trò chơi.
 
+### Trước giờ dạy
+
+- Mở Meet và phòng chơi cạnh nhau, thử kết nối bằng thiết bị và mạng bé sẽ dùng.
+- Gửi link mời cho một bé thử vào, chọn một hình và kiểm tra dấu tick trên cả hai màn.
+- Cho bé chạm loa để thử giọng tiếng Anh. Nếu bé thấy **Nghe cô đọc qua Meet**, cô đọc trực tiếp qua Meet. Với bài nghe và chạm hình, cô có thể bật **Hiện câu đọc trên màn bé** để hiện câu bằng chữ lớn.
+
 ## Hỗ trợ từng bé khi dạy qua Meet
 
 Khi đang chơi, bấm **Quan sát bé** trên thanh điều khiển để mở bản xem, ưu tiên một bé chưa gửi lượt. Cô cũng có thể bấm **Xem màn hình** cạnh tên một bé trong danh sách. Bảng quan sát nằm cạnh khu điều khiển ở cửa sổ rộng. Khi cửa sổ khoảng 800 px hoặc hẹp hơn, bảng nằm dưới danh sách lớp và thanh điều khiển câu vẫn bám theo khi cuộn.

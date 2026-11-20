@@ -213,7 +213,7 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   } else if (room.state === 'INTRO') {
     stage = <section className="child-page play-board">
       <h1>Mình học từ mới nhé!</h1>
-      <IntroCard card={view.intro} imageRoot={'/api/rooms/' + room.code + '/images/'} />
+      <IntroCard card={view.intro} imageRoot={'/api/rooms/' + room.code + '/images/'} meetFallback={!preview} />
     </section>
   } else {
     const choose = choice => action('choices', { roundId: round.roundId, attemptId: round.attemptId, choice })

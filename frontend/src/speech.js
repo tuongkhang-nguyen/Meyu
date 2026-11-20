@@ -41,6 +41,29 @@ function normalizeLocale(locale) {
   return locale.toLowerCase().replaceAll('_', '-')
 }
 
+export function watchEnglishVoice(onChange) {
+  if (!isSpeechSupported()) {
+    onChange(false)
+    return
+  }
+  const synth = globalThis.speechSynthesis
+  let settled = false
+  function check() {
+    const available = (synth.getVoices?.() ?? []).some(voice => normalizeLocale(voice.lang).split('-')[0] === 'en')
+    if (available || settled) onChange(available)
+  }
+  const timer = setTimeout(() => {
+    settled = true
+    check()
+  }, voiceWaitMs)
+  synth.addEventListener?.('voiceschanged', check)
+  check()
+  return () => {
+    clearTimeout(timer)
+    synth.removeEventListener?.('voiceschanged', check)
+  }
+}
+
 function startSpeech(request) {
   const locale = normalizeLocale(request.lang)
   const language = locale.split('-')[0]

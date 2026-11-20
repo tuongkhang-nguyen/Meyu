@@ -70,7 +70,7 @@ export function Picture({ picture, imageRoot, label = '', lamp = false }) {
   return <span className="choice-picture">{picture.value}</span>
 }
 
-export function IntroCard({ card, imageRoot, teacher = false }) {
+export function IntroCard({ card, imageRoot, teacher = false, meetFallback = false }) {
   const { stepId, number, total, picture, word, meaning } = card
   useEffect(() => () => cancelSpeech(), [stepId])
 
@@ -79,7 +79,7 @@ export function IntroCard({ card, imageRoot, teacher = false }) {
     {picture && <div className="intro-picture"><Picture picture={picture} imageRoot={imageRoot} /></div>}
     <h2 lang="en">{word}</h2>
     {meaning && <p className="intro-meaning">{meaning}</p>}
-    <SpeakerButton text={word} label="Nghe từ tiếng Anh" />
+    <SpeakerButton text={word} label="Nghe từ tiếng Anh" meetFallback={meetFallback} />
     {teacher && <p className="intro-hint"><Icon name="users" /> Cho cả lớp đọc theo</p>}
   </section>
 }
@@ -163,6 +163,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   const binary = room.mode === 'TRUE_FALSE'
   const speaking = room.mode === 'SAY_IT'
   const focusPictures = !revealed && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM')
+  const meetFallback = Boolean(room.code && !readOnly && !revealed)
   const previewingQuestion = !room.code && !revealed && !speaking
   const previewTiming = useMemo(() => previewingQuestion ? { serverTime: 0, choicesOpenAt: 3000 } : null,
     [previewingQuestion])
@@ -210,7 +211,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       <div className="round-question-content">
         <h1>{game?.title ?? 'Nghe và chạm hình'}</h1>
         {spokenPrompt && <div className="round-listening">
-          <SpeakerButton text={spokenPrompt} label="Nghe câu đọc" />
+          <SpeakerButton text={spokenPrompt} label="Nghe câu đọc" meetFallback={meetFallback} />
           {showPrompt && <p className="child-prompt" data-long={Boolean(longPrompt)}><span>Câu cô đọc</span>{' '}
             <strong lang="en" tabIndex={longPrompt ? 0 : undefined}>{spokenPrompt}</strong></p>}
         </div>}
@@ -224,7 +225,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
         : selection ? 'Chờ xem đáp án nhé!' : 'Chạm để chọn!'}
     </p>}
     {speaking && <div className="speaking-actions">
-      <SpeakerButton text={round.clue} label="Nghe mẫu" />
+      <SpeakerButton text={round.clue} label="Nghe mẫu" meetFallback={meetFallback} />
       {!revealed && (spokenReady
         ? <p role="status">Con đã báo cô. Mình chờ cô nhé!</p>
         : <button type="button" className="button primary" disabled={!connected || pendingSpoken} onClick={() => {

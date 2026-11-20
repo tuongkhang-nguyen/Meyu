@@ -1,6 +1,38 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
 
+test('a pupil without an English voice gets Meet guidance and the teacher can show large print', async ({ page: teacher, browser, baseURL }) => {
+  const child = await browser.newPage({ viewport: { width: 360, height: 720 }, reducedMotion: 'reduce' })
+  try {
+    await child.addInitScript(() => {
+      Object.defineProperty(window, 'speechSynthesis', { value: {
+        getVoices: () => [{ lang: 'vi-VN' }], speak() {}, cancel() {},
+      } })
+    })
+    const created = await teacher.request.post('/api/rooms', {
+      headers: { Origin: baseURL }, data: { teacherName: 'Mai' },
+    })
+    expect(created.ok()).toBeTruthy()
+    const { room } = await created.json()
+    await teacher.goto('/teacher/' + room.code)
+    await child.goto(baseURL + '/join/' + room.code)
+    await nameChild(child, 'An')
+    await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
+    const promptSwitch = teacher.getByRole('switch', { name: 'Hiện câu đọc trên màn bé' })
+    await promptSwitch.uncheck()
+    await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
+    await expect(child.getByText('Nghe cô đọc qua Meet', { exact: true })).toBeVisible()
+    await expect(child.locator('.child-prompt')).toHaveCount(0)
+    await promptSwitch.check()
+    await expect(child.getByRole('button', { name: 'Vịt', exact: true })).toBeEnabled()
+    const large = child.locator('.child-prompt strong')
+    await expect(large).toHaveText('Touch the duck!')
+    expect(await large.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(20)
+  } finally {
+    await child.close()
+  }
+})
+
 test('a long listening prompt leaves the answers in reach in portrait and landscape', async ({ page: teacher, browser, baseURL }) => {
   const context = await browser.newContext({ hasTouch: true, reducedMotion: 'reduce', viewport: { width: 360, height: 720 } })
   try {
