@@ -352,36 +352,10 @@
 .roster-picture :is(img, svg) { width: 24px; height: 24px; object-fit: contain; }
 .roster-name-field { margin-block: 14px; }
 
-.teaching-board.teacher-completion {
-  gap: 1rem; padding: clamp(.8rem, 2vw, 1.45rem); container-type: inline-size;
-  border: 1px solid var(--line); border-radius: 1rem; background: var(--surface-raised); box-shadow: none;
-  overflow-wrap: anywhere;
-}
-.teacher-completion-heading { display: flex; align-items: center; gap: .75rem; min-width: 0; }
-.teacher-completion-heading .teacher-emblem { flex: none; }
-.teacher-completion-heading :is(h2, p) { margin: 0; }
-.teacher-completion-heading p { margin-top: .2rem; color: var(--ink-muted); }
-.teacher-completion-overview dl {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .55rem; margin: 0;
-}
-.teacher-completion-overview dl > div { padding: .6rem .75rem; border-radius: .65rem; background: var(--brand-soft); }
-.teacher-completion-overview dt { color: var(--ink-muted); font-size: var(--text-sm); }
-.teacher-completion-overview dd { margin: 0; color: var(--brand-strong); font-size: var(--text-2xl); font-weight: 850; }
-.teacher-completion > :is(.class-report, .wheel-report) {
-  max-width: none; width: 100%; min-width: 0; margin: 0; padding: .8rem 0 0;
-  border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none;
-}
-.teacher-completion .class-report table { table-layout: fixed; }
-@container (max-width: 520px) {
-  .teacher-completion .class-report :is(table, tbody, tr, th, td) { display: block; }
-  .teacher-completion .class-report thead {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-  }
-  .teacher-completion .class-report tbody tr { border-bottom: 1px solid var(--line); padding-block: .4rem; }
-  .teacher-completion .class-report tbody :is(th, td) { border: 0; padding: .22rem 0; }
-  .teacher-completion .class-report td[data-label]::before { content: attr(data-label) " · "; color: var(--ink-muted); }
-}
-.teacher-workspace-main > .class-report { max-width: none; }
+.teacher-finished { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 19px; }
+.teacher-finished > div:not(.stars) { flex: 1 1 290px; }
+.teacher-finished h2 { margin-bottom: 5px; }
+.teacher-workspace-main > .class-report { max-width: none; overflow: visible; }
 .room-game-dialog {
   width: min(760px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);

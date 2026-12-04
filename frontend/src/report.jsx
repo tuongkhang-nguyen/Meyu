@@ -4,31 +4,6 @@ import { roomReportText } from './room.js'
 
 const joinedTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
-export function TeacherCompletion({ gameName, lessonName, report, room, children }) {
-  const wheel = report?.wheel
-  const rewards = report?.players.map(player => player.rewards).filter(Boolean) ?? []
-  const sum = key => rewards.reduce((total, reward) => total + reward[key], 0)
-  const right = wheel?.counts.correct ?? sum('correct')
-  const assessed = Boolean(wheel || sum('evaluated'))
-  const stats = [
-    [wheel ? 'Lượt đã chơi' : 'Câu trong bài', wheel?.totalTurns ?? report?.totalRounds ?? room.totalRounds],
-    ...(!wheel && report?.players.length ? [['Lượt tham gia', report.players.reduce((total, player) => total + player.participatedRounds, 0)]] : []),
-    ...(assessed ? [['Lượt đúng', right], ['Lượt chưa đúng', wheel?.counts.incorrect ?? sum('evaluated') - right]] : []),
-    ...(rewards.length ? [['Tổng điểm của các bé', sum('score')], ['Sao các bé nhận', sum('gameStars')]] : [['Sao của lớp', room.stars]]),
-  ]
-  return <section className="panel teaching-board teacher-completion" aria-labelledby="teacher-stage-title">
-    <header className="teacher-completion-heading">
-      <span className="teacher-emblem"><Icon name="check" size={24} /></span>
-      <div><h2 id="teacher-stage-title">Đã hoàn thành bài</h2>
-        <p>{[gameName, lessonName !== gameName ? lessonName : null].filter(Boolean).join(' · ')}</p></div>
-    </header>
-    <section className="teacher-completion-overview" aria-label="Tổng quan kết quả">
-      <dl>{stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    </section>
-    {children}
-  </section>
-}
-
 function WordChip({ term }) {
   return <span className="report-chip">
     <strong lang="en">{term.word}</strong>{term.meaning && <span> · {term.meaning}</span>}
@@ -101,14 +76,14 @@ export function ClassReport({ report, gameId, lessonName }) {
         <th scope="row">
           <ReportPupil player={player} name={names.get(player.id)} />
         </th>
-        <td className="report-participation" data-label="Đã tham gia">{player.participatedRounds}/{report.totalRounds} câu</td>
-        <td className="report-score" data-label="Đúng lần đầu">{player.firstCorrect}/{report.totalWords} từ <Icon name="check" size={16} />
+        <td className="report-participation">{player.participatedRounds}/{report.totalRounds} câu</td>
+        <td className="report-score">{player.firstCorrect}/{report.totalWords} từ <Icon name="check" size={16} />
           {player.rewards && <small className="report-rewards">{player.rewards.gameStars} sao · {player.rewards.score} điểm · Combo {player.rewards.highestCombo}</small>}
         </td>
-        <td data-label="Từ nhầm">{player.mistakes.length
+        <td>{player.mistakes.length
           ? <div className="report-chips">{player.mistakes.map(term => <WordChip key={term.word} term={term} />)}</div>
           : <span className="report-empty">Chưa ghi nhận</span>}</td>
-        {report.players.some(item => item.findSummary) && <td data-label="Tìm đồ vật">{player.findSummary && <>
+        {report.players.some(item => item.findSummary) && <td>{player.findSummary && <>
           Đúng {player.findSummary.found} · Sai {player.findSummary.incorrect} · Cô công bố {player.findSummary.revealed} ·
           Chưa xong {player.findSummary.unfinished}</>}</td>}
       </tr>)}</tbody>

@@ -1,33 +1,52 @@
 /* The same frame wraps flashcards and games while each game owns its controls. */
 .teaching-classroom {
-  --board-wood: color-mix(in srgb, #a97850 82%, var(--season-glow, var(--accent, #e8c17d)));
-  --board-surface: color-mix(in srgb, var(--brand-soft, #e4f1e6) 80%, var(--surface-raised, #fff));
+  --board-wood: color-mix(
+    in srgb,
+    #a97850 82%,
+    var(--season-glow, var(--accent, #e8c17d))
+  );
+  --board-surface: color-mix(
+    in srgb,
+    var(--brand-soft, #e4f1e6) 80%,
+    var(--surface-raised, #fff)
+  );
   display: grid;
   grid-template-areas: "hud" "sidekick" "board";
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: clamp(.55rem, 1.6vw, 1.2rem);
+  gap: clamp(0.55rem, 1.6vw, 1.2rem);
   inline-size: 100%;
   min-inline-size: 0;
 }
 .room-frame > .child-room-content:has(> .teaching-classroom),
 .room-frame > .child-room-content:has(> .teaching-classroom .wheel-workspace) {
   width: min(94%, 120rem);
-  padding-block: clamp(.45rem, 1.4vh, 1rem) clamp(1rem, 2vh, 1.5rem);
+  padding-block: clamp(0.45rem, 1.4vh, 1rem) clamp(1rem, 2vh, 1.5rem);
 }
-.teaching-classroom > .reward-hud { grid-area: hud; align-self: center; justify-self: center; margin:0; }
+.teaching-classroom > .reward-hud {
+  grid-area: hud;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+}
 .teaching-board {
   grid-area: board;
   position: relative;
   display: grid;
   align-content: start;
   min-inline-size: 0;
-  padding: clamp(.65rem, 2.25vw, 1.65rem);
-  border: clamp(5px, .65vw, 9px) solid var(--board-wood);
+  padding: clamp(0.65rem, 2.25vw, 1.65rem);
+  border: clamp(5px, 0.65vw, 9px) solid var(--board-wood);
   border-radius: clamp(17px, 3vw, 30px);
-  background: radial-gradient(ellipse at 52% 13%, var(--surface-raised, #fff), transparent 83%), var(--board-surface);
+  background: radial-gradient(
+      ellipse at 52% 13%,
+      var(--surface-raised, #fff),
+      transparent 83%
+    ),
+    var(--board-surface);
   color: var(--ink, #252339);
-  box-shadow: inset 0 0 0 1px #fff8, 0 4px 0 color-mix(in srgb, var(--board-wood) 65%, #5a311d),
+  box-shadow: inset 0 0 0 1px #fff8,
+    0 4px 0 color-mix(in srgb, var(--board-wood) 65%, #5a311d),
     0 12px 23px #35302020;
 }
 .teaching-board > :is(.play-board, .child-lobby),
@@ -43,18 +62,36 @@
   background: transparent;
   box-shadow: none;
 }
-.teaching-board .child-page.play-board { padding: 0; }
-.teaching-board .round-progress { padding: 0; margin-block-end: .3rem; background: transparent; }
-.teaching-board .round-progress > span { background: transparent; }
+.teaching-board .child-page.play-board {
+  padding: 0;
+}
+.teaching-board .round-progress {
+  padding: 0;
+  margin-block-end: 0.3rem;
+  background: transparent;
+}
+.teaching-board .round-progress > span {
+  background: transparent;
+}
 .teaching-board .intro-card {
   display: grid;
-  grid-template-columns: minmax(0,1fr);
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  gap: .45rem;
+  gap: 0.45rem;
 }
-.teaching-board .intro-count { justify-self: start; margin: 0; }
-.teaching-board .intro-card h2 { margin: 0; font-size: clamp(2rem, 4.3vw, 3.5rem); line-height: 1.1; }
-.teaching-board .intro-meaning { margin: 0; font-size: clamp(1.05rem, 2.2vw, 1.35rem); }
+.teaching-board .intro-count {
+  justify-self: start;
+  margin: 0;
+}
+.teaching-board .intro-card h2 {
+  margin: 0;
+  font-size: clamp(2rem, 4.3vw, 3.5rem);
+  line-height: 1.1;
+}
+.teaching-board .intro-meaning {
+  margin: 0;
+  font-size: clamp(1.05rem, 2.2vw, 1.35rem);
+}
 .teaching-board .intro-picture {
   inline-size: min(100%, 44rem);
   block-size: clamp(155px, 42dvh, 26rem);
@@ -64,73 +101,162 @@
   background: transparent;
   box-shadow: none;
 }
-.teaching-board .intro-picture :is(.choice-image,.vocabulary-animal,.default-card-art,.toy-card) {
+.teaching-board
+  .intro-picture
+  :is(.choice-image, .vocabulary-animal, .default-card-art, .toy-card) {
   max-inline-size: 100%;
   max-block-size: 100%;
   object-fit: contain;
 }
-.teaching-board .intro-card .toy-desk { width: 100%; }
-.teaching-board .toy-desk .toy-desk-mascot { display: none; }
-.teaching-board .toy-desk { --desk-rail: 0px; padding: 0; border: 0; background: none; }
-.teaching-board .toy-desk-canvas { display: none; }
-.teaching-board .intro-picture { padding: 0; }
-.teaching-board .intro-picture .default-card-art img { inline-size: 100%; block-size: 100%; object-fit: contain; }
-.teaching-board :is(.round-question,.round-listening) { margin-block: .15rem; }
-.teaching-board .round-question:has(.round-question-content:empty) { display: none; }
-.teaching-board .round-listening { max-inline-size: none; }
-.teaching-board .child-prompt { padding: .2rem 0; color: var(--ink); border: 0; background: none; text-align: center; }
-.teaching-board .child-prompt strong { font-size: clamp(1.25rem, 2.8vw, 2rem); }
-.teaching-board .round-question[data-expanded] .child-prompt strong { font-size: clamp(1.5rem, 4vw, 2.65rem); }
-.teaching-board .round-question[data-expanded] { padding-block: clamp(.45rem, 1.8vw, 1.25rem); }
-.teaching-board .option-grid { max-inline-size: none; margin-block: .35rem .55rem; }
-.teaching-board .option-grid:not(.shared-answer-grid) { gap: clamp(.45rem, 1.5vw, 1rem); }
-.teaching-board .option-grid:has(> .play-option:nth-child(4):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.teaching-board .intro-card .toy-desk {
+  width: 100%;
+}
+.teaching-board .toy-desk .toy-desk-mascot {
+  display: none;
+}
+.teaching-board .toy-desk {
+  --desk-rail: 0px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.teaching-board .toy-desk-canvas {
+  display: none;
+}
+.teaching-board .intro-picture {
+  padding: 0;
+}
+.teaching-board .intro-picture .default-card-art img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+.teaching-board :is(.round-question, .round-listening) {
+  margin-block: 0.15rem;
+}
+.teaching-board .round-question:has(.round-question-content:empty) {
+  display: none;
+}
+.teaching-board .round-listening {
+  max-inline-size: none;
+}
+.teaching-board .child-prompt {
+  padding: 0.2rem 0;
+  color: var(--ink);
+  border: 0;
+  background: none;
+  text-align: center;
+}
+.teaching-board .child-prompt strong {
+  font-size: clamp(1.25rem, 2.8vw, 2rem);
+}
+.teaching-board .round-question[data-expanded] .child-prompt strong {
+  font-size: clamp(1.5rem, 4vw, 2.65rem);
+}
+.teaching-board .round-question[data-expanded] {
+  padding-block: clamp(0.45rem, 1.8vw, 1.25rem);
+}
+.teaching-board .option-grid {
+  max-inline-size: none;
+  margin-block: 0.35rem 0.55rem;
+}
+.teaching-board .option-grid:not(.shared-answer-grid) {
+  gap: clamp(0.45rem, 1.5vw, 1rem);
+}
+.teaching-board .option-grid:has(> .play-option:nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .teaching-board .option-grid .animal-button {
   min-inline-size: 0;
   min-block-size: max(64px, min(16vw, 144px));
-  padding: clamp(.28rem, .8vw, .65rem);
-  border-radius: clamp(.8rem, 2vw, 1.35rem);
+  padding: clamp(0.28rem, 0.8vw, 0.65rem);
+  border-radius: clamp(0.8rem, 2vw, 1.35rem);
 }
-.teaching-board .option-grid :is(.choice-image,.vocabulary-animal) { object-fit: contain; max-inline-size: 100%; }
-.room-frame[data-room-state] .teaching-board .vocabulary-options :is(.choice-image,.vocabulary-animal),
-.teaching-board .game-demo .vocabulary-options :is(.choice-image,.vocabulary-animal) {
+.teaching-board .option-grid :is(.choice-image, .vocabulary-animal) {
+  object-fit: contain;
+  max-inline-size: 100%;
+}
+.room-frame[data-room-state]
+  .teaching-board
+  .vocabulary-options
+  :is(.choice-image, .vocabulary-animal),
+.teaching-board
+  .game-demo
+  .vocabulary-options
+  :is(.choice-image, .vocabulary-animal) {
   block-size: clamp(65px, min(25vw, 28dvh), 15rem);
 }
-.teaching-board .option-grid .animal-button > svg { max-block-size: clamp(64px, min(26vw, 26dvh), 13.5rem); }
-.teaching-board .play-option .speaker-control { align-self: end; }
-.teaching-board :is(.round-listening,.intro-card,.play-option) button.speaker-button { min-inline-size: 52px; min-block-size: 52px; }
+.teaching-board .option-grid .animal-button > svg {
+  max-block-size: clamp(64px, min(26vw, 26dvh), 13.5rem);
+}
+.teaching-board .play-option .speaker-control {
+  align-self: end;
+}
+.teaching-board
+  :is(.round-listening, .intro-card, .play-option)
+  button.speaker-button {
+  min-inline-size: 52px;
+  min-block-size: 52px;
+}
 .teaching-board .round-result {
   min-block-size: 0;
-  margin: .4rem auto;
+  margin: 0.4rem auto;
   padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
   box-shadow: none;
 }
-[data-reduce-motion] .teaching-board .round-result.answer-enter { animation: none; }
+[data-reduce-motion] .teaching-board .round-result.answer-enter {
+  animation: none;
+}
 .teaching-board .round-result[data-reserved] {
   font-size: clamp(1.15rem, 3vw, 1.75rem);
   line-height: 1.2;
   min-block-size: 1lh;
 }
-.teaching-board .round-result h1 { font-size: clamp(1.15rem, 3vw, 1.75rem); line-height: 1.2; }
-.teaching-board :is(.round-result .choice-status,.round-result .round-stage,.round-mascot,.letter-mascot-wrap,
-  .letter-feedback > .round-instruction,.wheel-feedback,.round-instruction.choice-status,
-  .play-board > .round-stage.round-instruction) { display: none; }
-.teaching-board :is(.letter-feedback,.relay-feedback):empty { display: none; }
-.teaching-board .answer-card { margin-block: .45rem 0; padding: .25rem; border: 0; background: transparent; box-shadow: none; }
+.teaching-board .round-result h1 {
+  font-size: clamp(1.15rem, 3vw, 1.75rem);
+  line-height: 1.2;
+}
+.teaching-board
+  :is(
+    .round-result .choice-status,
+    .round-result .round-stage,
+    .round-mascot,
+    .letter-mascot-wrap,
+    .letter-feedback > .round-instruction,
+    .wheel-feedback,
+    .round-instruction.choice-status,
+    .play-board > .round-stage.round-instruction
+  ) {
+  display: none;
+}
+.teaching-board :is(.letter-feedback, .relay-feedback):empty {
+  display: none;
+}
+.teaching-board .answer-card {
+  margin-block: 0.45rem 0;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
 
 .classroom-sidekick {
   grid-area: sidekick;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(80px, 27%);
   align-items: center;
-  gap: clamp(.5rem, 2vw, 1.15rem);
+  gap: clamp(0.5rem, 2vw, 1.15rem);
   min-inline-size: 0;
 }
 .classroom-dialogue {
-  --bubble-edge: color-mix(in srgb, var(--brand, #426e55) 50%, var(--surface-raised, white));
+  --bubble-edge: color-mix(
+    in srgb,
+    var(--brand, #426e55) 50%,
+    var(--surface-raised, white)
+  );
   position: relative;
   z-index: 1;
   justify-self: end;
@@ -138,7 +264,7 @@
   min-block-size: 4.85rem;
   display: grid;
   place-items: center;
-  padding: .55rem .85rem;
+  padding: 0.55rem 0.85rem;
   border: 2px solid var(--bubble-edge);
   border-radius: 2rem 2.45rem 1.85rem 2.35rem / 1.65rem 1.95rem 1.6rem 1.9rem;
   background: var(--surface-raised, #fffaf1);
@@ -151,27 +277,50 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 43% -.41rem auto auto;
-  inline-size: .85rem;
-  block-size: .85rem;
+  inset: 43% -0.41rem auto auto;
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
   border-radius: 0 38% 8% 32%;
   transform: rotate(38deg) skew(-8deg, -8deg);
   background: inherit;
   border-block-start: 2px solid var(--bubble-edge);
   border-inline-end: 2px solid var(--bubble-edge);
 }
-.classroom-dialogue-copy { display: grid; gap: .22rem; animation: classroom-copy-in .18s ease-out both; }
+.classroom-dialogue-copy {
+  display: grid;
+  gap: 0.22rem;
+  animation: classroom-copy-in 0.18s ease-out both;
+}
 .classroom-dialogue-copy.classroom-dialogue-out {
   position: absolute;
-  inset: 0 .85rem;
+  inset: 0 0.85rem;
   align-content: center;
   pointer-events: none;
-  animation: classroom-copy-out .16s ease-out both;
+  animation: classroom-copy-out 0.16s ease-out both;
 }
-@keyframes classroom-copy-out { 0% { opacity: .5; } 100% { opacity: 0; visibility: hidden; } }
-.classroom-dialogue strong { font-size: clamp(1rem, 3.7vw, 1.34rem); line-height: 1.16; }
-.classroom-dialogue small { font-size: clamp(.87rem, 3vw, 1rem); line-height: 1.24; }
-@keyframes classroom-copy-in { from { opacity: 0; transform: translateY(2px); } }
+@keyframes classroom-copy-out {
+  0% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.classroom-dialogue strong {
+  font-size: clamp(1rem, 3.7vw, 1.34rem);
+  line-height: 1.16;
+}
+.classroom-dialogue small {
+  font-size: clamp(0.87rem, 3vw, 1rem);
+  line-height: 1.24;
+}
+@keyframes classroom-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
 
 .classroom-character {
   --character-height: clamp(5rem, 24vw, 8rem);
@@ -188,7 +337,11 @@
   z-index: -1;
   inset: auto 23% 1%;
   block-size: 11%;
-  background: radial-gradient(ellipse, color-mix(in srgb, var(--ink) 26%, transparent), transparent 72%);
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--ink) 26%, transparent),
+    transparent 72%
+  );
 }
 .classroom-character-art.quest-mascot {
   --mascot-height: var(--character-height);
@@ -196,19 +349,46 @@
   justify-content: center;
   transform-origin: center bottom;
 }
-.classroom-character-art .quest-mascot-frame { max-inline-size: 100%; }
-.classroom-character-art .quest-mascot-frame img { block-size: 105%; inset-block-end: -3%; }
-.classroom-character-art .quest-mascot-frame img[data-compact] { block-size: 110%; inset-block-end: -4.5%; }
-.classroom-sidekick:not([data-celebrating]) .classroom-character-art { animation: classroom-idle 4.2s ease-in-out 2; }
-.classroom-sidekick[data-tab-hidden] :is(.classroom-character-art, .classroom-dialogue-copy, .quest-mascot-frame, .quest-mascot-frame img) { animation-play-state: paused; }
-@keyframes classroom-idle { 50% { transform: translateY(-1%) scale(1.016, 1.024); } }
+.classroom-character-art .quest-mascot-frame {
+  max-inline-size: 100%;
+}
+.classroom-character-art .quest-mascot-frame img {
+  block-size: 105%;
+  inset-block-end: -3%;
+}
+.classroom-character-art .quest-mascot-frame img[data-compact] {
+  block-size: 110%;
+  inset-block-end: -4.5%;
+}
+.classroom-sidekick:not([data-celebrating]) .classroom-character-art {
+  animation: classroom-idle 4.2s ease-in-out 2;
+}
+.classroom-sidekick[data-tab-hidden]
+  :is(
+    .classroom-character-art,
+    .classroom-dialogue-copy,
+    .quest-mascot-frame,
+    .quest-mascot-frame img
+  ) {
+  animation-play-state: paused;
+}
+@keyframes classroom-idle {
+  50% {
+    transform: translateY(-1%) scale(1.016, 1.024);
+  }
+}
 
-.classroom-star-slot { position: absolute; inset: 13% 3% auto auto; z-index: 2; pointer-events: none; }
+.classroom-star-slot {
+  position: absolute;
+  inset: 13% 3% auto auto;
+  z-index: 2;
+  pointer-events: none;
+}
 .classroom-star-award {
   position: relative;
   display: flex;
   align-items: center;
-  gap: .03em;
+  gap: 0.03em;
   color: #a0520a;
   font-size: clamp(1.6rem, 5vw, 3.35rem);
   font-weight: 900;
@@ -218,33 +398,74 @@
 }
 .classroom-star-award strong {
   color: #ffe27a;
-  -webkit-text-stroke: .045em #8b460e;
+  -webkit-text-stroke: 0.045em #8b460e;
   paint-order: stroke fill;
   text-shadow: 0 2px #8b460e, 0 3px 5px #78420b45;
 }
-.classroom-star-award svg { inline-size: .84em; block-size: .84em; }
-.classroom-sidekick[data-celebrating] .classroom-star-award { animation: classroom-star-rise var(--reward-duration, 1.16s) ease-out both; }
+.classroom-star-award svg {
+  inline-size: 0.84em;
+  block-size: 0.84em;
+}
+.classroom-sidekick[data-celebrating] .classroom-star-award {
+  animation: classroom-star-rise var(--reward-duration, 1.16s) ease-out both;
+}
 .classroom-sidekick[data-celebrating] .classroom-star-award::after {
   content: "✦";
   position: absolute;
-  inset: -.42em auto auto 20%;
+  inset: -0.42em auto auto 20%;
   color: #8f5b12;
   text-shadow: 0 0 3px #fff1b5;
-  font-size: .52em;
-  animation: classroom-star-glint .52s ease-out both;
+  font-size: 0.52em;
+  animation: classroom-star-glint 0.52s ease-out both;
 }
 @keyframes classroom-star-rise {
-  0% { opacity: 0; scale: .72; translate: 0 8px; }
-  23% { opacity: 1; scale: 1.12; translate: 0 -5px; }
-  49% { scale: 1; }
-  65% { opacity: 1; }
-  100% { opacity: 0; translate: 0 -16px; }
+  0% {
+    opacity: 0;
+    scale: 0.72;
+    translate: 0 8px;
+  }
+  23% {
+    opacity: 1;
+    scale: 1.12;
+    translate: 0 -5px;
+  }
+  49% {
+    scale: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -16px;
+  }
 }
-@keyframes classroom-star-glint { from, to { opacity: 0; scale: .7; } 45% { opacity: 1; scale: 1.2; } }
-.classroom-sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@keyframes classroom-star-glint {
+  from,
+  to {
+    opacity: 0;
+    scale: 0.7;
+  }
+  45% {
+    opacity: 1;
+    scale: 1.2;
+  }
+}
+.classroom-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
-.teaching-board [data-sidekick-duplicate], .teaching-board .letter-result > strong,
-.teaching-board .letter-feedback:not(:has(.speaker-control)) { display: none; }
+.teaching-board [data-sidekick-duplicate],
+.teaching-board .letter-result > strong,
+.teaching-board .letter-feedback:not(:has(.speaker-control)) {
+  display: none;
+}
 
 @media (min-width: 1000px) and (min-height: 510px) {
   .teaching-classroom:not([data-classroom-preview]) {
@@ -257,60 +478,119 @@
     grid-template-rows: auto 1fr;
     align-content: end;
     justify-items: center;
-    gap: .35rem;
+    gap: 0.35rem;
   }
   .teaching-classroom:not([data-classroom-preview]) .classroom-dialogue {
     justify-self: center;
     align-self: end;
     min-block-size: 5.4rem;
-    padding: .7rem 1.25rem;
+    padding: 0.7rem 1.25rem;
   }
   .teaching-classroom:not([data-classroom-preview]) .classroom-dialogue::after {
-    inset: auto 48% -.43rem auto;
+    inset: auto 48% -0.43rem auto;
     border-block-start: 0;
     border-block-end: 2px solid var(--bubble-edge);
   }
-  .teaching-classroom:not([data-classroom-preview]) .classroom-dialogue strong { font-size: clamp(1.3rem, 2.3vw, 2rem); }
-  .teaching-classroom:not([data-classroom-preview]) .classroom-dialogue small { font-size: clamp(.94rem, 1.35vw, 1.25rem); }
+  .teaching-classroom:not([data-classroom-preview]) .classroom-dialogue strong {
+    font-size: clamp(1.3rem, 2.3vw, 2rem);
+  }
+  .teaching-classroom:not([data-classroom-preview]) .classroom-dialogue small {
+    font-size: clamp(0.94rem, 1.35vw, 1.25rem);
+  }
   .teaching-classroom:not([data-classroom-preview]) .classroom-character {
     --character-height: clamp(15rem, 60dvh, 41rem);
     align-self: end;
     inline-size: 100%;
   }
-  .teaching-classroom:not([data-classroom-preview]) .classroom-star-slot { inset: 33% auto auto 2%; }
+  .teaching-classroom:not([data-classroom-preview]) .classroom-star-slot {
+    inset: 33% auto auto 2%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .classroom-sidekick :is(.classroom-character-art, .classroom-dialogue-copy, .classroom-star-award), .classroom-sidekick .classroom-star-award::after { animation: none !important; }
+  .classroom-sidekick
+    :is(
+      .classroom-character-art,
+      .classroom-dialogue-copy,
+      .classroom-star-award
+    ),
+  .classroom-sidekick .classroom-star-award::after {
+    animation: none !important;
+  }
 }
-[data-reduce-motion] .classroom-sidekick :is(.classroom-character-art, .classroom-dialogue-copy, .classroom-star-award),
-[data-reduce-motion] .classroom-sidekick .classroom-star-award::after { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .classroom-dialogue-out { display: none; } }
-[data-reduce-motion] .classroom-dialogue-out { display: none; }
+[data-reduce-motion]
+  .classroom-sidekick
+  :is(
+    .classroom-character-art,
+    .classroom-dialogue-copy,
+    .classroom-star-award
+  ),
+[data-reduce-motion] .classroom-sidekick .classroom-star-award::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .classroom-dialogue-out {
+    display: none;
+  }
+}
+[data-reduce-motion] .classroom-dialogue-out {
+  display: none;
+}
 
 /* Listen and tap uses the extra space for pictures while preserving the existing controls. */
-.teaching-board [data-listen-picture] { --listen-image: clamp(78px, min(24vw, 26cqh), 15rem); }
+.teaching-board [data-listen-picture] {
+  --listen-image: clamp(78px, min(24vw, 26cqh), 15rem);
+}
 .teaching-board [data-listen-picture] .option-grid:not(.shared-answer-grid) {
-  width: min(100%, 60rem); margin-inline: auto;
-  grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(.5rem, 1.7vw, 1.3rem);
+  width: min(100%, 60rem);
+  margin-inline: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.7vw, 1.3rem);
 }
-.teaching-board [data-listen-picture] .option-grid:is(.two-options, :has(> .play-option:nth-child(4):last-child)) {
-  grid-template-columns: repeat(2,minmax(0,1fr));
+.teaching-board
+  [data-listen-picture]
+  .option-grid:is(.two-options, :has(> .play-option:nth-child(4):last-child)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.teaching-board [data-listen-picture] .option-grid.two-options { width: min(100%, 54rem); max-inline-size: none; --listen-image: clamp(96px, min(31vw, 34cqh), 17rem); }
-:is(.room-frame[data-room-state], .game-preview-page) .teaching-board [data-listen-picture] .option-grid :is(.choice-image, .vocabulary-animal) {
-  width: 100%; height: var(--listen-image); object-fit: contain;
+.teaching-board [data-listen-picture] .option-grid.two-options {
+  width: min(100%, 54rem);
+  max-inline-size: none;
+  --listen-image: clamp(96px, min(31vw, 34cqh), 17rem);
 }
-.teaching-board [data-listen-picture] .option-grid .animal-button { min-height: calc(var(--listen-image) + .65rem); padding: .32rem; }
+:is(.room-frame[data-room-state], .game-preview-page)
+  .teaching-board
+  [data-listen-picture]
+  .option-grid
+  :is(.choice-image, .vocabulary-animal) {
+  width: 100%;
+  height: var(--listen-image);
+  object-fit: contain;
+}
+.teaching-board [data-listen-picture] .option-grid .animal-button {
+  min-height: calc(var(--listen-image) + 0.65rem);
+  padding: 0.32rem;
+}
 .teaching-board [data-listen-picture] .answer-card {
-  inline-size: min(100%, 46rem); margin-inline: auto; gap: clamp(.55rem, 2vw, 1.45rem);
+  inline-size: min(100%, 46rem);
+  margin-inline: auto;
+  gap: clamp(0.55rem, 2vw, 1.45rem);
 }
-.teaching-board [data-listen-picture] .answer-card :is(.choice-image, .vocabulary-animal) {
-  inline-size: clamp(80px, 17vw, 10rem); block-size: clamp(80px, 17vw, 10rem); object-fit: contain;
+.teaching-board
+  [data-listen-picture]
+  .answer-card
+  :is(.choice-image, .vocabulary-animal) {
+  inline-size: clamp(80px, 17vw, 10rem);
+  block-size: clamp(80px, 17vw, 10rem);
+  object-fit: contain;
 }
-.toy-desk [data-source-sized] { align-self: center; }
+.toy-desk [data-source-sized] {
+  align-self: center;
+}
 @media (min-width: 1000px) and (min-height: 510px) {
-  .teaching-classroom:has(.wheel-workspace[data-variant=student]) > .classroom-sidekick {
-    align-self: center; grid-template-rows: auto auto; gap: .5rem;
+  .teaching-classroom:has(.wheel-workspace[data-variant="student"])
+    > .classroom-sidekick {
+    align-self: center;
+    grid-template-rows: auto auto;
+    gap: 0.5rem;
   }
 }
 
@@ -321,122 +601,221 @@
   grid-template-rows: auto minmax(0, 1fr);
   block-size: 100dvh;
 }
-.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) > .child-room-content {
+.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+  > .child-room-content {
   display: flex;
   flex-direction: column;
   min-block-size: 0;
-  padding-block: .35rem .5rem;
+  padding-block: 0.35rem 0.5rem;
 }
-.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .teaching-classroom {
+.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+  .teaching-classroom {
   flex: 1 1 0;
   min-block-size: 0;
   grid-template-rows: auto auto minmax(0, 1fr);
-  gap: clamp(.3rem, 1.2dvh, .75rem);
+  gap: clamp(0.3rem, 1.2dvh, 0.75rem);
 }
-.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .teaching-board {
+.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+  .teaching-board {
   container-type: size;
   align-self: stretch;
   grid-template-rows: minmax(0, 1fr);
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: clamp(.55rem, 1.6dvh, 1.15rem);
+  padding: clamp(0.55rem, 1.6dvh, 1.15rem);
 }
-.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .teaching-board > :last-child {
+.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+  .teaching-board
+  > :last-child {
   align-self: safe center;
 }
-.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .teaching-board .child-page.play-board { padding: 0; }
-.room-frame[data-room-state^="ROUND_"] .teaching-board > .play-board[data-reserved-result] {
-  --choice-gap: clamp(.35rem, 2cqh, 1rem);
+.room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+  .teaching-board
+  .child-page.play-board {
+  padding: 0;
+}
+.room-frame[data-room-state^="ROUND_"]
+  .teaching-board
+  > .play-board[data-reserved-result] {
+  --choice-gap: clamp(0.35rem, 2cqh, 1rem);
   --choice-art: clamp(68px, 26cqh, 10rem);
   --review-art: clamp(56px, 14cqh, 5rem);
   align-self: stretch;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(min-content, 1fr) auto auto minmax(calc(var(--review-art) + .75rem), 1fr);
+  grid-template-rows: minmax(min-content, 1fr) auto auto minmax(
+      calc(var(--review-art) + 0.75rem),
+      1fr
+    );
   grid-template-areas: "question" "result" "choices" "review";
   justify-items: center;
   gap: var(--choice-gap);
 }
-.teaching-board [data-reserved-result] .round-question { grid-area: question; align-self: end; margin: 0; }
-.teaching-board [data-reserved-result] .round-clue {
-  display: grid; justify-items: center; gap: .4rem; margin: 0 auto; padding: .45rem .75rem;
-  text-align: center; font-size: clamp(1.3rem, 4cqw, 2rem);
+.teaching-board [data-reserved-result] .round-question {
+  grid-area: question;
+  align-self: end;
+  margin: 0;
 }
-.teaching-board [data-reserved-result] .true-false-clue strong { font-size: inherit; }
-.teaching-board [data-reserved-result] .picture-clue .choice-picture { font-size: calc(var(--choice-art) * .78); }
-.teaching-board [data-reserved-result] .picture-clue :is(.choice-image, .vocabulary-animal) {
-  display: block; inline-size: min(var(--choice-art), var(--source-width, 100%));
-  block-size: var(--choice-art); object-fit: contain;
+.teaching-board [data-reserved-result] .round-clue {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  margin: 0 auto;
+  padding: 0.45rem 0.75rem;
+  text-align: center;
+  font-size: clamp(1.3rem, 4cqw, 2rem);
+}
+.teaching-board [data-reserved-result] .true-false-clue strong {
+  font-size: inherit;
+}
+.teaching-board [data-reserved-result] .picture-clue .choice-picture {
+  font-size: calc(var(--choice-art) * 0.78);
+}
+.teaching-board
+  [data-reserved-result]
+  .picture-clue
+  :is(.choice-image, .vocabulary-animal) {
+  display: block;
+  inline-size: min(var(--choice-art), var(--source-width, 100%));
+  block-size: var(--choice-art);
+  object-fit: contain;
 }
 .teaching-board [data-reserved-result] img[data-source-sized] {
-  object-fit: scale-down; object-position: center;
+  object-fit: scale-down;
+  object-position: center;
 }
-.teaching-board [data-reserved-result] .round-result { grid-area: result; margin: 0; }
+.teaching-board [data-reserved-result] .round-result {
+  grid-area: result;
+  margin: 0;
+}
 .teaching-board [data-reserved-result] .option-grid {
-  grid-area: choices; inline-size: min(100%, 44rem); margin: 0;
+  grid-area: choices;
+  inline-size: min(100%, 44rem);
+  margin: 0;
 }
 .teaching-board [data-reserved-result] .option-grid .animal-button {
-  min-block-size: clamp(64px, 17cqh, 6.75rem); font-size: clamp(1.15rem, 4cqw, 1.75rem);
+  min-block-size: clamp(64px, 17cqh, 6.75rem);
+  font-size: clamp(1.15rem, 4cqw, 1.75rem);
 }
-.teaching-board [data-reserved-result]:not(:has(.true-false-clue)) .play-option {
-  grid-template-rows: 1fr minmax(56px, auto); gap: .35rem;
+.teaching-board
+  [data-reserved-result]:not(:has(.true-false-clue))
+  .play-option {
+  grid-template-rows: 1fr minmax(56px, auto);
+  gap: 0.35rem;
 }
-.teaching-board [data-reserved-result] .play-option .speaker-control { align-self: start; }
+.teaching-board [data-reserved-result] .play-option .speaker-control {
+  align-self: start;
+}
 .teaching-board [data-reserved-result] .option-grid .choice-word {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
 }
-.teaching-board [data-reserved-result] :is(.answer-card,.class-ready) { grid-area: review; align-self: start; margin: 0; }
+.teaching-board [data-reserved-result] :is(.answer-card, .class-ready) {
+  grid-area: review;
+  align-self: start;
+  margin: 0;
+}
 .teaching-board [data-reserved-result] .answer-card {
-  gap: clamp(.5rem, 2cqw, 1rem); padding: .35rem clamp(.65rem, 2cqw, 1.15rem);
+  gap: clamp(0.5rem, 2cqw, 1rem);
+  padding: 0.35rem clamp(0.65rem, 2cqw, 1.15rem);
   background: var(--surface-raised);
 }
-.teaching-board [data-reserved-result] .answer-card-copy { text-align: center; }
-.teaching-board [data-reserved-result] .answer-word { font-size: clamp(1.3rem, 4cqw, 2rem); }
-.teaching-board [data-reserved-result] .answer-card :is(.choice-image, .vocabulary-animal) {
-  inline-size: var(--review-art); block-size: var(--review-art);
+.teaching-board [data-reserved-result] .answer-card-copy {
+  text-align: center;
 }
-.teaching-board [data-reserved-result] .answer-card .choice-picture { font-size: calc(var(--review-art) * .8); }
-.room-frame[data-room-state="INTRO"] .teaching-board .intro-picture { block-size: clamp(100px, 58cqh, 25rem); }
-.room-frame[data-room-state^="ROUND_"] .teaching-board .round-question[data-expanded] { padding-block: .3rem; }
-.room-frame[data-room-state^="ROUND_"] .teaching-board .class-ready { margin-block: .4rem 0; }
-.room-frame[data-room-state^="ROUND_"] .teaching-board .wheel-workspace[data-variant="student"] {
+.teaching-board [data-reserved-result] .answer-word {
+  font-size: clamp(1.3rem, 4cqw, 2rem);
+}
+.teaching-board
+  [data-reserved-result]
+  .answer-card
+  :is(.choice-image, .vocabulary-animal) {
+  inline-size: var(--review-art);
+  block-size: var(--review-art);
+}
+.teaching-board [data-reserved-result] .answer-card .choice-picture {
+  font-size: calc(var(--review-art) * 0.8);
+}
+.room-frame[data-room-state="INTRO"] .teaching-board .intro-picture {
+  block-size: clamp(100px, 58cqh, 25rem);
+}
+.room-frame[data-room-state^="ROUND_"]
+  .teaching-board
+  .round-question[data-expanded] {
+  padding-block: 0.3rem;
+}
+.room-frame[data-room-state^="ROUND_"] .teaching-board .class-ready {
+  margin-block: 0.4rem 0;
+}
+.room-frame[data-room-state^="ROUND_"]
+  .teaching-board
+  .wheel-workspace[data-variant="student"] {
   --wheel-diameter: clamp(140px, calc(100cqh - 112px), 38rem);
 }
-.room-frame[data-room-state^="ROUND_"] .teaching-board .find-round { --scene-controls: 190px; }
-.room-frame[data-room-state^="ROUND_"] .teaching-board .find-round:has(.find-feedback:empty) { --scene-controls: 149px; }
-.room-frame[data-room-state^="ROUND_"] .teaching-board .find-feedback:empty { display: none; }
-.room-frame[data-room-state^="ROUND_"] .teaching-board .classroom-pan .classroom-scene {
-  --scene-width: max(460px, calc((100cqh - var(--scene-controls)) * var(--classroom-ratio)));
+.room-frame[data-room-state^="ROUND_"] .teaching-board .find-round {
+  --scene-controls: 190px;
+}
+.room-frame[data-room-state^="ROUND_"]
+  .teaching-board
+  .find-round:has(.find-feedback:empty) {
+  --scene-controls: 149px;
+}
+.room-frame[data-room-state^="ROUND_"] .teaching-board .find-feedback:empty {
+  display: none;
+}
+.room-frame[data-room-state^="ROUND_"]
+  .teaching-board
+  .classroom-pan
+  .classroom-scene {
+  --scene-width: max(
+    460px,
+    calc((100cqh - var(--scene-controls)) * var(--classroom-ratio))
+  );
   min-inline-size: min(840px, var(--scene-width));
   inline-size: min(100%, var(--scene-width));
 }
-.room-frame[data-room-state^="ROUND_"] .teaching-board :is(.mystery-child-layout, .find-round) {
+.room-frame[data-room-state^="ROUND_"]
+  .teaching-board
+  :is(.mystery-child-layout, .find-round) {
   --game-stage-budget: calc(100cqh - 64px);
 }
 @container wheel-play (max-width: 475px) {
-  .room-frame[data-room-state^="ROUND_"] .teaching-board .wheel-workspace[data-variant="student"] .wheel-face {
+  .room-frame[data-room-state^="ROUND_"]
+    .teaching-board
+    .wheel-workspace[data-variant="student"]
+    .wheel-face {
     --wheel-diameter: clamp(132px, calc(100cqh - 282px), 24rem);
   }
-  .room-frame[data-room-state^="ROUND_"] .teaching-board .wheel-workspace[data-variant="student"] .wheel-challenge {
+  .room-frame[data-room-state^="ROUND_"]
+    .teaching-board
+    .wheel-workspace[data-variant="student"]
+    .wheel-challenge {
     min-block-size: 12rem;
   }
 }
 @media (min-width: 1000px) and (min-height: 510px) {
-  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .teaching-classroom {
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+    .teaching-classroom {
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .classroom-character {
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+    .classroom-character {
     --character-height: clamp(13rem, 55dvh, 38rem);
   }
 }
 @media (max-width: 999px), (max-height: 509px) {
-  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .classroom-character {
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+    .classroom-character {
     --character-height: clamp(3rem, 11dvh, 5.4rem);
   }
-  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .classroom-dialogue {
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"])
+    .classroom-dialogue {
     min-block-size: 3.55rem;
-    padding-block: .35rem;
+    padding-block: 0.35rem;
   }
 }
 
@@ -444,62 +823,93 @@
   --listen-image: clamp(68px, min(22vw, 20cqh), 12rem);
 }
 .teaching-board [data-listen-picture] .round-listening {
-  gap: clamp(.55rem, 2.5vw, 1.3rem);
-  margin-block: .25rem .65rem;
+  gap: clamp(0.55rem, 2.5vw, 1.3rem);
+  margin-block: 0.25rem 0.65rem;
 }
 .teaching-board [data-listen-picture] .child-prompt strong {
   font-size: clamp(1.4rem, 3.2vw, 2.25rem);
 }
-.room-frame[data-room-state^="ROUND_"] .teaching-board [data-listen-picture]:not(.play-board-revealed) .option-grid .animal-button {
-  min-block-size: calc(var(--listen-image) + .65rem);
+.room-frame[data-room-state^="ROUND_"]
+  .teaching-board
+  [data-listen-picture]:not(.play-board-revealed)
+  .option-grid
+  .animal-button {
+  min-block-size: calc(var(--listen-image) + 0.65rem);
 }
-.teaching-board [data-listen-picture] .play-option { gap: .4rem; }
+.teaching-board [data-listen-picture] .play-option {
+  gap: 0.4rem;
+}
 .teaching-board [data-listen-picture] .animal-button {
   border-width: 2px;
   box-shadow: 0 3px 0 var(--tile-edge);
 }
-.teaching-board [data-listen-picture] .animal-button:not(:is(.tile-chosen, .tile-right, .tile-wrong, .tile-sending)) {
-  background: radial-gradient(ellipse at 50% 45%, var(--surface-raised) 45%, var(--brand-soft));
+.teaching-board
+  [data-listen-picture]
+  .animal-button:not(
+    :is(.tile-chosen, .tile-right, .tile-wrong, .tile-sending)
+  ) {
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    var(--surface-raised) 45%,
+    var(--brand-soft)
+  );
 }
 @media (hover: hover) and (pointer: fine) {
   .teaching-board [data-listen-picture] .animal-button:hover:not(:disabled) {
     box-shadow: 0 3px 0 var(--brand);
   }
 }
-.teaching-board [data-listen-picture] .animal-button.tile-right { box-shadow: 0 3px 0 var(--success); }
-.teaching-board [data-listen-picture] .animal-button.tile-wrong { box-shadow: 0 3px 0 var(--danger); }
+.teaching-board [data-listen-picture] .animal-button.tile-right {
+  box-shadow: 0 3px 0 var(--success);
+}
+.teaching-board [data-listen-picture] .animal-button.tile-wrong {
+  box-shadow: 0 3px 0 var(--danger);
+}
 .teaching-board [data-listen-picture] .answer-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: clamp(.55rem, 2vw, 1.4rem);
-  margin-block: .9rem .3rem;
-  padding: clamp(.55rem, 2vw, 1rem);
+  gap: clamp(0.55rem, 2vw, 1.4rem);
+  margin-block: 0.9rem 0.3rem;
+  padding: clamp(0.55rem, 2vw, 1rem);
   border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--surface));
   border-radius: 1.15rem;
-  background: linear-gradient(145deg, var(--surface-raised) 38%, var(--brand-soft));
+  background: linear-gradient(
+    145deg,
+    var(--surface-raised) 38%,
+    var(--brand-soft)
+  );
   box-shadow: 0 3px 0 color-mix(in srgb, var(--brand) 24%, var(--surface));
 }
-.teaching-board [data-listen-picture] .answer-card-copy { display: grid; gap: .28rem; }
+.teaching-board [data-listen-picture] .answer-card-copy {
+  display: grid;
+  gap: 0.28rem;
+}
 .teaching-board [data-listen-picture] .answer-word {
   color: var(--brand-strong);
   font-size: clamp(1.6rem, 4vw, 2.55rem);
   line-height: 1.07;
 }
 .teaching-board [data-listen-picture] .answer-example {
-  margin: .08rem 0 0;
-  font-size: clamp(.85rem, 1.5vw, 1rem);
+  margin: 0.08rem 0 0;
+  font-size: clamp(0.85rem, 1.5vw, 1rem);
 }
 .teaching-board [data-listen-picture] .answer-card-art {
-  display: grid; place-items: center;
+  display: grid;
+  place-items: center;
   inline-size: clamp(3.15rem, 11vw, 7rem);
   aspect-ratio: 1;
   background: var(--surface-raised);
-  border-radius: .75rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--line);
 }
-.teaching-board [data-listen-picture] .answer-card-art :is(.choice-image, .vocabulary-animal) {
-  inline-size: 90%; block-size: 90%; object-fit: contain;
+.teaching-board
+  [data-listen-picture]
+  .answer-card-art
+  :is(.choice-image, .vocabulary-animal) {
+  inline-size: 90%;
+  block-size: 90%;
+  object-fit: contain;
 }
 .teaching-board [data-listen-picture] .answer-card-art .choice-picture {
   font-size: clamp(1.85rem, 6vw, 4.35rem);
@@ -507,28 +917,49 @@
 .teaching-board [data-listen-picture] .answer-card .speaker-button {
   inline-size: clamp(48px, 9vw, 62px);
   block-size: clamp(48px, 9vw, 62px);
-  border-radius: .85rem;
+  border-radius: 0.85rem;
 }
 @media (max-width: 350px) {
-  .teaching-board [data-listen-picture] .answer-word { font-size: 1.35rem; }
+  .teaching-board [data-listen-picture] .answer-word {
+    font-size: 1.35rem;
+  }
 }
 
 @media (max-height: 700px) {
-  .room-frame .teaching-board [data-listen-picture].play-board-revealed .option-grid {
+  .room-frame
+    .teaching-board
+    [data-listen-picture].play-board-revealed
+    .option-grid {
     --listen-image: clamp(60px, min(19vw, 17cqh), 9rem);
   }
-  .teaching-board [data-listen-picture] .answer-card { margin-block: .6rem .2rem; }
-  .room-frame .teaching-board [data-listen-picture] .round-listening { margin-block-end: .25rem; }
+  .teaching-board [data-listen-picture] .answer-card {
+    margin-block: 0.6rem 0.2rem;
+  }
+  .room-frame .teaching-board [data-listen-picture] .round-listening {
+    margin-block-end: 0.25rem;
+  }
 }
-.teaching-board [data-listen-picture].play-board-revealed .option-grid:has(> .play-option:nth-child(4):last-child) {
+.teaching-board
+  [data-listen-picture].play-board-revealed
+  .option-grid:has(> .play-option:nth-child(4):last-child) {
   --listen-image: clamp(56px, min(16vw, 13cqh), 8rem);
 }
 
-.teaching-classroom:has(> .reward-hud .gameplay-progress) .teaching-board :is(
-  .intro-count, .round-progress:not(:has(.stars)),
-  .find-game-header > span, .mystery-heading > span, .wheel-heading > span
-) { display: none; }
-.teaching-classroom:has(> .reward-hud .gameplay-progress) .teaching-board .round-progress > span:first-child {
+.teaching-classroom:has(> .reward-hud .gameplay-progress)
+  .teaching-board
+  :is(
+    .intro-count,
+    .round-progress:not(:has(.stars)),
+    .find-game-header > span,
+    .mystery-heading > span,
+    .wheel-heading > span
+  ) {
+  display: none;
+}
+.teaching-classroom:has(> .reward-hud .gameplay-progress)
+  .teaching-board
+  .round-progress
+  > span:first-child {
   display: none;
 }
 
@@ -537,7 +968,7 @@
   .teaching-classroom:not([data-classroom-preview]) > .classroom-sidekick {
     align-self: center;
     grid-template-rows: auto auto;
-    gap: .9rem;
+    gap: 0.9rem;
   }
   .teaching-classroom:not([data-classroom-preview]) .classroom-dialogue {
     min-block-size: 5.4rem;

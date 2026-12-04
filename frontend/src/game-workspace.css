@@ -114,11 +114,6 @@
     padding: 2px;
     scrollbar-gutter: stable;
   }
-  .teacher-page[data-room-state='FINISHED'] .teacher-workspace-main > .class-report {
-    max-block-size: clamp(15rem, calc(100dvh - 340px), 46rem);
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
 }
 @container (max-width: 475px) {
   .teacher-question-bar { grid-template-areas: 'label label' 'prompt audio'; grid-template-columns: minmax(0, 1fr) auto; }

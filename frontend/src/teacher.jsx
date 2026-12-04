@@ -9,7 +9,7 @@ import { SentenceRound } from './sentence-round.jsx'
 import { FindRound } from './find-round.jsx'
 import { LuckyWheelRound, LuckyWheelSummary } from './lucky-wheel.jsx'
 import { MysteryRound } from './mystery-picture.jsx'
-import { ClassReport, RelayReport, TeacherCompletion } from './report.jsx'
+import { ClassReport, RelayReport } from './report.jsx'
 import { RoomGameHistory, RoomGamePicker } from './room-games.jsx'
 import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
 import { connectionMessages, fetchJson, isPlayerName, maxDisplayName, teachingBoardView } from './room.js'
@@ -640,13 +640,19 @@ export function Teacher({ view, connected, connection, action, operation, action
       </form>
     </dialog>
     <TeacherGameplayLayout {...{ roster, liveRound }} pointer={pointerTool}>
-        {finished && !race ? <TeacherCompletion gameName={game?.title ?? 'Nông trại'} lessonName={lessonName}
-          report={view.report} room={room}>
+        {finished && !race ? <>
+          <section className="panel teacher-finished">
+            <span className="teacher-emblem"><Icon name="check" size={28} /></span>
+            <div>
+              <h2>Đã hoàn thành bài</h2>
+              <p>Các bé vẫn ở trong phòng. Cô có thể chơi lại hoặc chọn trò tiếp theo.</p>
+            </div>
+          </section>
+          {relay && <RelayBoard relay={relay} imageRoot={imageRoot} />}
           {view.report?.wheel ? <LuckyWheelSummary summary={view.report.wheel} />
             : view.report && <ClassReport report={view.report} gameId={room.gameId} lessonName={lessonName} />}
-          {relay && <RelayBoard relay={relay} imageRoot={imageRoot} />}
           {relay && players.length > 0 && <RelayReport players={players} names={names} />}
-        </TeacherCompletion> : <div className="teacher-grid">
+        </> : <div className="teacher-grid">
           <section ref={teachingStage} className="panel teacher-main" aria-labelledby="teacher-stage-title" data-live-pointer={pointerOn || undefined}
             data-centered-choice={liveRound && centeredChoiceModes.includes(room.mode) || undefined}>
             {lobby ? <>

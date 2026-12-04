@@ -40,7 +40,7 @@ const preferredTeacherName = () => sessionStorage.getItem(teacherNameKey) || tea
 
 function TeacherNameField({ value, setValue, disabled }) {
   return <label className="teacher-name-field">Tên giáo viên
-    <input type="text" required maxLength={maxDisplayName} placeholder="Ví dụ Mai" autoComplete="nickname"
+    <input type="text" required maxLength={maxDisplayName} placeholder="Ví dụ Chloe" autoComplete="nickname"
       disabled={disabled} value={value} onChange={event => setValue(event.target.value)} />
   </label>
 }

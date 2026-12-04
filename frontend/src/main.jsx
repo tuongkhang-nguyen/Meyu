@@ -440,7 +440,6 @@ function Notice({ code, teacher, detail, children }) {
     <h1>{messageFor(code)}</h1>
     {detail && <p>{messageFor(detail)}</p>}
     {children}
-    <a className="button primary" href="/"><Icon name="home" /> Về trang chủ</a>
   </section>
 }
 

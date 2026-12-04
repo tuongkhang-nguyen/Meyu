@@ -1,0 +1,293 @@
+.student-completion {
+  display: grid;
+  gap: clamp(0.35rem, 1dvh, 0.75rem);
+  width: min(100%, 58rem);
+  justify-self: center;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  min-width: 0;
+}
+
+.student-completion-main {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  justify-items: center;
+  gap: clamp(0.45rem, 1.5vw, 0.85rem);
+  padding: clamp(0.85rem, 3vw, 2.1rem);
+  border-radius: 1.25rem;
+  background: radial-gradient(
+    ellipse at 50% 18%,
+    color-mix(in srgb, var(--accent) 35%, var(--surface-raised)),
+    transparent 68%
+  );
+}
+
+.student-completion .student-completion-trophy {
+  width: clamp(3.5rem, min(11vw, 11dvh), 6.75rem);
+  height: auto;
+}
+
+.student-completion.child-page h1 {
+  margin: 0;
+  color: var(--brand-strong);
+  font-size: clamp(2rem, min(6vw, 7dvh), 4.5rem);
+  line-height: 1;
+}
+
+.student-completion :is(.student-completion-message, .finished-wait) {
+  margin: 0;
+}
+.student-completion-message {
+  font-size: clamp(1.05rem, 2.5vw, 1.4rem);
+  font-weight: 800;
+}
+.student-completion-totals {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  width: min(100%, 24rem);
+  margin: 0;
+}
+.student-completion-totals > div {
+  flex: 1 1 6rem;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface-raised);
+}
+.student-completion-totals dt {
+  font-weight: 800;
+}
+.student-completion-totals dd {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-strong);
+}
+.student-completion-totals dd .reward-medal {
+  width: 0.82em;
+  height: 0.82em;
+}
+.student-completion .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.student-completion-return {
+  margin-top: 0.2rem;
+}
+.student-completion-review {
+  text-align: start;
+  min-width: 0;
+}
+.student-completion-review summary {
+  width: fit-content;
+  margin-inline: auto;
+  min-height: 44px;
+  padding: 0.65rem;
+  color: var(--brand-strong);
+  font-weight: 800;
+  cursor: pointer;
+}
+.student-completion-review .finish-review {
+  margin-top: 0;
+}
+[data-room-state="FINISHED"] .student-completion .finish-review ol {
+  max-height: none;
+  max-block-size: none;
+  overflow: visible;
+}
+.student-completion-main[data-celebrate] {
+  animation: student-completion-in 0.5s ease-out both;
+}
+.student-completion-confetti {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.student-completion-confetti i {
+  position: absolute;
+  inset: var(--y) auto auto var(--x);
+  width: 0.42rem;
+  height: 0.75rem;
+  border-radius: 0.13rem;
+  background: var(--accent);
+  animation: student-completion-confetti 0.95s var(--delay) ease-out both;
+}
+.student-completion-confetti i:nth-child(even) {
+  background: var(--teacher-accent);
+}
+.student-completion-confetti i:nth-child(3n) {
+  background: var(--brand);
+}
+@keyframes student-completion-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(0.45rem);
+  }
+}
+@keyframes student-completion-confetti {
+  from {
+    opacity: 0;
+    transform: translateY(-0.45rem) rotate(0deg);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(1.5rem) rotate(125deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .student-completion-main[data-celebrate] {
+    animation: none;
+  }
+  .student-completion-confetti {
+    display: none;
+  }
+}
+
+/* Completion only: let expanded review grow the page, not a nested scroller. */
+.student-completion-review[open] {
+  display: grid;
+  gap: 0.65rem;
+}
+.student-completion-review .wheel-report {
+  margin: 0;
+  max-height: none;
+  overflow: visible;
+}
+.student-completion-main > .student-completion-return {
+  margin: 0;
+  min-height: 44px;
+  padding-block: 0.55rem;
+}
+.student-completion-main .finished-wait {
+  color: var(--ink-muted, var(--brand-strong));
+}
+
+@media (min-width: 1000px) and (min-height: 510px) {
+  .room-frame[data-room-state="FINISHED"]:has(.student-completion) {
+    display: grid;
+    grid-template-rows: auto minmax(min-content, 1fr);
+    min-block-size: 100dvh;
+    block-size: auto;
+  }
+  .room-frame[data-room-state="FINISHED"]
+    > .child-room-content:has(.student-completion) {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    padding-block: clamp(0.25rem, 0.7dvh, 0.5rem) clamp(0.5rem, 1.2dvh, 0.85rem);
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion) {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    grid-template-rows: auto minmax(min-content, 1fr);
+    gap: clamp(0.35rem, 1dvh, 0.75rem);
+    align-items: stretch;
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    > .teaching-board {
+    align-self: stretch;
+    align-content: safe center;
+    min-block-size: 0;
+    padding-block: clamp(0.45rem, 1.3dvh, 0.85rem);
+  }
+  /* The sidekick must not determine the board row's intrinsic height. */
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    > .classroom-sidekick {
+    contain: size;
+    align-self: stretch;
+    align-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-block-size: 0;
+    padding-block: clamp(0.35rem, 1dvh, 0.75rem);
+    gap: clamp(0.4rem, 1dvh, 0.65rem);
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    .classroom-dialogue {
+    align-self: center;
+    justify-self: center;
+    min-block-size: 0;
+    padding-block: 0.45rem;
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    .classroom-character {
+    container-type: size;
+    block-size: 100%;
+    min-block-size: 0;
+    align-self: stretch;
+    place-items: center;
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    .classroom-character-art.quest-mascot {
+    --mascot-height: min(96cqh, 119cqw, 70dvh);
+    align-self: center;
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    .classroom-character-art
+    .quest-mascot-frame
+    img {
+    block-size: 100%;
+    inset-block-end: 0;
+    object-fit: contain;
+    object-position: center bottom;
+  }
+  /* Anchor the floor shadow to the resized artwork, not to a tall empty cell. */
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    .classroom-character::before {
+    display: none;
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    .classroom-character-art {
+    position: relative;
+  }
+  .room-frame[data-room-state="FINISHED"]
+    .teaching-classroom:has(.student-completion)
+    .classroom-character-art::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: auto 20% 0;
+    block-size: 7%;
+    background: radial-gradient(
+      ellipse,
+      color-mix(in srgb, var(--ink) 22%, transparent),
+      transparent 72%
+    );
+  }
+  .student-completion-main {
+    gap: clamp(0.35rem, 1dvh, 0.7rem);
+    padding-block: clamp(0.45rem, 1.4dvh, 1rem);
+  }
+  .student-completion-totals > div {
+    padding-block: clamp(0.35rem, 0.9dvh, 0.55rem);
+  }
+  .student-completion-totals dd {
+    font-size: clamp(1.8rem, 5dvh, 3rem);
+  }
+}
