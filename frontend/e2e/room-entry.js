@@ -1,11 +1,19 @@
 import { expect } from '@playwright/test'
 
-export async function nameTeacher(page, name = 'Mai', { intro = false, review = false } = {}) {
+export async function nameTeacher(page, name = 'Mai', { intro = false } = {}) {
   const dialog = page.getByRole('dialog', { name: 'Đặt tên giáo viên' })
   await dialog.getByRole('textbox', { name: 'Tên giáo viên' }).fill(name)
   await dialog.getByRole('checkbox', { name: 'Giới thiệu từ trước khi chơi' }).setChecked(intro)
-  await dialog.getByRole('checkbox', { name: 'Tự chèn vòng ôn' }).setChecked(review)
   await dialog.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
+}
+
+export async function createFarmRoom(page) {
+  const origin = new URL(page.url()).origin
+  const response = await page.request.post(origin + '/api/rooms', {
+    headers: { Origin: origin }, data: { teacherName: 'Mai' },
+  })
+  expect(response.ok()).toBe(true)
+  await page.goto(origin + '/teacher/' + (await response.json()).room.code)
 }
 
 export async function nameChild(page, name) {
@@ -32,4 +40,15 @@ export async function retryRound(teacher) {
 export async function showAnswers(teacher, players) {
   await expect(teacher.locator('.round-control-status strong')).toHaveText(`${players}/${players} bé đã chọn`)
   await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
+}
+
+export async function expectGameplayInViewport(page) {
+  const board = page.locator(".teaching-board")
+  await expect(board).toBeVisible()
+  await expect.poll(() => board.evaluate(element => {
+    const root = document.documentElement
+    return { board: Math.max(0, element.scrollHeight - element.clientHeight - 1),
+      vertical: Math.max(0, root.scrollHeight - innerHeight - 1),
+      horizontal: Math.max(0, root.scrollWidth - innerWidth - 1) }
+  })).toEqual({ board: 0, vertical: 0, horizontal: 0 })
 }

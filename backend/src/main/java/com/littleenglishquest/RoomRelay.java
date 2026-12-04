@@ -78,6 +78,10 @@ final class RoomRelay {
         return true;
     }
 
+    boolean assigned(String player) {
+        return player.equals(finder) || player.equals(receiver);
+    }
+
     boolean placementComplete() {
         return stage == PLACED;
     }

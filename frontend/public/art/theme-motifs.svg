@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="apricot" viewBox="0 0 48 48">
+    <path d="M10 26c-8-5-5-15 4-14 2-10 14-10 17 0 10-1 13 9 6 14 6 8-1 16-10 12-5 8-16 4-14-6z" fill="#ffcc55" stroke="#ac582b" stroke-width="2"/>
+    <path d="M24 24l-8-5m8 5 8-6m-8 6v9" stroke="#c36b35" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="4" fill="#a6463a"/>
+  </symbol>
+  <symbol id="envelope" viewBox="0 0 48 48">
+    <g transform="rotate(-12 24 24)"><rect x="10" y="5" width="28" height="38" rx="5" fill="#be3a3e" stroke="#8d2836" stroke-width="2"/><path d="M11 10l13 15 13-15" fill="none" stroke="#ffc16d" stroke-width="2"/><circle cx="24" cy="25" r="6" fill="#ffdc83"/><path d="M21 25h6m-3-3v6" stroke="#9d2e3b" stroke-width="2"/></g>
+  </symbol>
+  <symbol id="cloud" viewBox="0 0 48 48">
+    <path d="M8 32a6 6 0 0 1-1-12c1-7 9-10 15-5 5-7 14-3 15 3 10 1 9 14 0 14z" fill="#ffe4a9" stroke="#b16a3f" stroke-width="2"/><path d="M15 37h18m-11 4h14" fill="none" stroke="#d28348" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="moon" viewBox="0 0 48 48">
+    <circle cx="23" cy="24" r="17" fill="#ffda7d" stroke="#aa744a" stroke-width="2"/><circle cx="17" cy="19" r="4" fill="#eebb68"/><circle cx="29" cy="30" r="5" fill="#eebb68"/><path d="M38 5l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#73508a"/>
+  </symbol>
+  <symbol id="lantern" viewBox="0 0 48 48">
+    <path d="M24 3v7m0 27v8m-4-5v5m8-5v5" fill="none" stroke="#976340" stroke-width="2" stroke-linecap="round"/><rect x="9" y="10" width="30" height="27" rx="12" fill="#df758c" stroke="#a53f65" stroke-width="2"/><path d="M24 10q-14 13 0 27 14-14 0-27z" fill="none" stroke="#ffc178" stroke-width="2"/>
+  </symbol>
+  <symbol id="moon-rabbit" viewBox="0 0 48 48">
+    <g fill="#fff5f0" stroke="#80629d" stroke-width="2"><ellipse cx="17" cy="14" rx="5" ry="10" transform="rotate(-19 17 14)"/><ellipse cx="30" cy="14" rx="5" ry="10" transform="rotate(15 30 14)"/><ellipse cx="24" cy="31" rx="15" ry="12"/></g><path d="M18 29h1m10 0h1m-9 6q3 3 6 0" fill="none" stroke="#664777" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="34" r="2.5" fill="#f2a8c1"/><circle cx="34" cy="34" r="2.5" fill="#f2a8c1"/>
+  </symbol>
+  <symbol id="pumpkin" viewBox="0 0 48 48">
+    <path d="M24 15q-4-8 6-12" fill="none" stroke="#526d43" stroke-width="4" stroke-linecap="round"/><path d="M24 13c17-8 27 14 16 24-5 6-12 7-16 5-5 2-12 1-17-5C-2 28 6 6 24 13z" fill="#f49b52" stroke="#ae583c" stroke-width="2"/><path d="M14 25q3-5 6 0m8 0q3-5 6 0m-15 6q5 7 10 0" fill="none" stroke="#713b45" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="bat" viewBox="0 0 48 48">
+    <path d="M3 16q10-3 16 6l2-7 3 4 3-4 2 7q6-9 16-6-5 6-5 13-5-3-9 2-7 9-14 0-4-5-9-2 0-7-5-13z" fill="#8866a9" stroke="#624c82" stroke-width="2" stroke-linejoin="round"/><path d="M21 27h1m4 0h1" stroke="#fff3e1" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="candy" viewBox="0 0 48 48">
+    <path d="M13 18L5 9l-1 9 3 7 8 1m20-4 9 1 2 7-6 9-7-9" fill="#e8acc6" stroke="#985272" stroke-width="2" stroke-linejoin="round"/><rect x="12" y="13" width="24" height="23" rx="8" transform="rotate(18 24 24)" fill="#ffd186" stroke="#a86a56" stroke-width="2"/><path d="M19 14l-2 17m11-16-2 20" stroke="#dc775c" stroke-width="3"/>
+  </symbol>
+  <symbol id="tree" viewBox="0 0 48 48">
+    <rect x="21" y="35" width="6" height="10" rx="1" fill="#9b6448"/><path d="M24 6l-11 13h6L9 30h6L7 38h34l-8-8h6L29 19h6z" fill="#4d906c" stroke="#32684e" stroke-width="2" stroke-linejoin="round"/><path d="M24 2l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" fill="#efbc58"/><circle cx="19" cy="25" r="2.5" fill="#ffd681"/><circle cx="29" cy="32" r="2.5" fill="#f7a39a"/>
+  </symbol>
+  <symbol id="gift" viewBox="0 0 48 48">
+    <rect x="8" y="18" width="32" height="22" rx="4" fill="#c65358" stroke="#993e51" stroke-width="2"/><path d="M24 39V16m-16 9h32m-16-9c-23-3-10-22 0 0 10-22 23-3 0 0" fill="none" stroke="#fbd27a" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="snow" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="20" fill="#e1f3ee"/><path d="M24 8v32M10 16l28 16m0-16L10 32m9-21 5 5 5-5m-10 26 5-5 5 5m9-16-7 1 2-7M10 27l7-1-2 7m18 0-2-7 7 1m-23-12 2 7-7-1" fill="none" stroke="#528b85" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>

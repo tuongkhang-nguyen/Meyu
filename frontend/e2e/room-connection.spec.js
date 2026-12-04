@@ -2,8 +2,21 @@ import { expect, test } from '@playwright/test'
 import { nameChild, openTeacherMenu } from './room-entry.js'
 
 const checking = 'Đang kiểm tra kết nối…'
-const reconnecting = 'Mất kết nối · Đang nối lại…'
+const fallback = 'Phòng vẫn hoạt động · Đang cập nhật định kỳ'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
+
+test('a missing room lets both roles return home without opening a socket', async ({ page, baseURL }) => {
+  const sockets = []
+  page.on('websocket', socket => sockets.push(socket.url()))
+  for (const role of ['teacher', 'join']) {
+    await page.goto('/' + role + '/ZZZZ2345')
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.' })).toBeVisible()
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await page.getByRole('link', { name: 'Về trang chủ' }).click()
+    await expect(page).toHaveURL(baseURL + '/')
+  }
+  expect(sockets.filter(url => url.includes('/ws/rooms/'))).toHaveLength(0)
+})
 
 async function classroom(browser, baseURL, intercept, play) {
   const teacher = await browser.newPage()
@@ -41,23 +54,116 @@ function holdFrames(page, shouldHold, lag = () => 0) {
   })
 }
 
-test('both rooms lock at the checking stage and then reconnect when frames stop', async ({ browser, baseURL }) => {
+test('switching between two windows keeps a healthy room socket', async ({ browser, baseURL }) => {
+  let sockets = 0
+  let snapshots = 0
+  await classroom(browser, baseURL, (child, api) => {
+    child.on('websocket', () => sockets++)
+    child.on('request', request => {
+      if (request.method() === 'GET' && request.url() === api) snapshots++
+    })
+  }, async (teacher, child, api) => {
+    const initial = { sockets, snapshots }
+    for (let switchCount = 0; switchCount < 3; switchCount++) {
+      await teacher.bringToFront()
+      await child.bringToFront()
+      await child.evaluate(() => {
+        window.dispatchEvent(new Event('focus'))
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+    await openTeacherMenu(teacher, 'Thêm')
+    await button(teacher, 'Bỏ qua câu').click()
+    await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    expect({ sockets, snapshots }).toEqual(initial)
+  })
+})
+
+test('returning to a stale hidden tab probes the open socket once', async ({ browser, baseURL }) => {
+  let hold = false
+  let sockets = 0
+  let snapshots = 0
+  let syncs = 0
+  await classroom(browser, baseURL, async (child, api) => {
+    child.on('websocket', () => sockets++)
+    child.on('request', request => {
+      if (request.method() === 'GET' && request.url() === api) snapshots++
+    })
+    await child.routeWebSocket('**/ws/rooms/**', route => {
+      const server = route.connectToServer()
+      route.onMessage(message => {
+        if (message === 'sync') syncs++
+        server.send(message)
+      })
+      server.onMessage(message => { if (!hold) route.send(message) })
+    })
+  }, async (teacher, child) => {
+    hold = true
+    await child.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    const initial = { sockets, snapshots }
+    await openTeacherMenu(teacher, 'Thêm')
+    await button(teacher, 'Bỏ qua câu').click()
+    await expect(child.getByText('Vòng 1/3', { exact: true })).toBeVisible()
+    const before = syncs
+    hold = false
+    await child.evaluate(() => {
+      // Simulate the elapsed time of a throttled renderer without sleeping through the real watchdog.
+      const realNow = Date.now
+      Date.now = () => realNow() + 25_000
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+      Date.now = realNow
+    })
+    await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    expect(syncs - before).toBe(1)
+    expect({ sockets, snapshots }).toEqual(initial)
+  })
+})
+
+test('both rooms resume over REST when frames stop and return to the socket', async ({ browser, baseURL }) => {
   let silent = false
+  const pending = new Set()
+  let concurrent = 0
+  let choices = 0
   await classroom(browser, baseURL, async (child, api, teacher) => {
+    child.on('request', request => {
+      if (request.url() === api + '/choices') choices++
+      if (request.url() !== api || request.method() !== 'GET') return
+      pending.add(request)
+      concurrent = Math.max(concurrent, pending.size)
+    })
+    child.on('requestfinished', request => pending.delete(request))
+    child.on('requestfailed', request => pending.delete(request))
     await holdFrames(child, () => silent)
     await holdFrames(teacher, () => silent)
-  }, async (teacher, child) => {
+  }, async (teacher, child, api) => {
     silent = true
     const reveal = button(teacher, 'Hiện đáp án')
     await expect(child.getByText(checking, { exact: true })).toBeVisible({ timeout: 12_000 })
     await expect(teacher.locator('.teacher-connection')).toHaveText(checking)
     await expect(button(child, 'Vịt')).toBeDisabled()
     await expect(reveal).toBeDisabled()
-    await expect(child.getByText(reconnecting, { exact: true })).toBeVisible({ timeout: 16_000 })
-    await expect(teacher.locator('.teacher-connection')).toHaveText(reconnecting)
-    silent = false
-    await expect(button(child, 'Vịt')).toBeEnabled({ timeout: 10_000 })
+    await expect(child.getByText(fallback, { exact: true })).toBeVisible({ timeout: 16_000 })
+    await expect(teacher.locator('.teacher-connection')).toHaveText(fallback)
+    const pause = button(teacher, 'Cô đang nói')
+    const heartbeat = teacher.waitForResponse(response => response.url() === api + '/heartbeat' && response.ok())
+    await pause.click()
+    await expect(pause).toHaveAttribute('aria-pressed', 'true')
+    await heartbeat
+    expect((await child.request.post(api + '/heartbeat', { headers: { Origin: baseURL }, data: {} })).status()).toBe(403)
+    await pause.click()
+    await button(child, 'Vịt').click()
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
     await expect(reveal).toBeEnabled({ timeout: 10_000 })
+    silent = false
+    await expect(child.getByText(fallback, { exact: true })).toHaveCount(0, { timeout: 12_000 })
+    await expect(teacher.locator('.teacher-connection')).toHaveCount(0, { timeout: 12_000 })
+    expect(concurrent).toBe(1)
+    expect(choices).toBe(1)
   })
 })
 
@@ -77,6 +183,18 @@ test('an attempt rejected on a silent socket fetches the current round over REST
     await expect(child.getByText('Cô vừa sang lượt mới. Mình tiếp tục ở màn hiện tại nhé!', { exact: true })).toBeVisible()
     await expect(child.getByText(checking, { exact: true })).toBeVisible()
     silent = false
+  })
+})
+
+test('a child recovers the same round after a complete outage', async ({ browser, baseURL }) => {
+  await classroom(browser, baseURL, async () => {}, async (teacher, child) => {
+    await child.context().setOffline(true)
+    await expect(child.getByText('Chưa kết nối được với phòng · Đang thử lại…')).toBeVisible()
+    await expect(button(child, 'Vịt')).toBeDisabled()
+    await child.context().setOffline(false)
+    await expect(button(child, 'Vịt')).toBeEnabled()
+    await button(child, 'Vịt').click()
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
   })
 })
 
@@ -102,6 +220,8 @@ test('a lost confirmation reconciles the accepted choice without sending it agai
 
 test('slow heartbeat stays usable and a resumed tab checks the latest attempt', async ({ browser, baseURL }) => {
   let received = 0
+  let snapshots = 0
+  let sockets = 0
   await classroom(browser, baseURL, child => holdFrames(child, () => { received++; return false }, () => 1300), async (teacher, child, api) => {
     const socket = await child.context().newCDPSession(child)
     await child.evaluate(() => {
@@ -114,15 +234,17 @@ test('slow heartbeat stays usable and a resumed tab checks the latest attempt', 
     await expect.poll(() => received, { timeout: 12_000 }).toBeGreaterThan(before + 1)
     await expect(button(child, 'Vịt')).toBeEnabled()
     expect(await child.evaluate(() => window.connectionChecks)).toBe(0)
+    child.on('websocket', () => sockets++)
+    child.on('request', request => {
+      if (request.url() === api && request.method() === 'GET') snapshots++
+    })
     await socket.send('Page.setWebLifecycleState', { state: 'frozen' })
     await openTeacherMenu(teacher, 'Thêm')
     await button(teacher, 'Bỏ qua câu').click()
-    const refreshed = child.waitForResponse(response => response.url() === api && response.request().method() === 'GET',
-      { timeout: 8000 })
     await socket.send('Page.setWebLifecycleState', { state: 'active' })
     // CDP resumes the renderer without giving the window focus.
     await child.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await refreshed
     await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    expect({ snapshots, sockets }).toEqual({ snapshots: 0, sockets: 0 })
   })
 })

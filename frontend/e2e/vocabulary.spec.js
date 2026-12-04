@@ -9,8 +9,7 @@ const weather = [
 
 async function startDraft(page, baseURL, title = 'Weather') {
   await page.goto(baseURL)
-  await page.getByRole('link', { name: 'Bắt đầu buổi học' }).click()
-  await page.getByRole('button', { name: 'Mở thư viện' }).click()
+  await page.getByRole('link', { name: 'Bài học của tôi' }).click()
   await page.getByRole('button', { name: 'Bài học mới' }).click()
   await page.getByRole('textbox', { name: 'Tên bài' }).fill(title)
   for (const { word } of weather) {
@@ -48,7 +47,7 @@ async function upload(page, card, mime, filename, color) {
   await card.locator('input[type=file]').setInputFiles({
     name: filename, mimeType: mime, buffer: Buffer.from(data.split(',')[1], 'base64'),
   })
-  const picture = card.getByRole('img', { name: 'Hình minh họa của thẻ' })
+  const picture = card.getByRole('img', { name: 'Hình minh họa của thẻ' }).and(card.locator('img[src^="/api/lessons/images/"]'))
   await expect(picture).toBeVisible()
   await expect.poll(() => picture.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
   return picture.getAttribute('src')
@@ -61,6 +60,49 @@ function trackRoom(page) {
   })
   return frames
 }
+
+test('a stale editor preserves its draft on save and room creation', async ({ page, baseURL }) => {
+  await page.goto('/lessons')
+  await expect(page.getByRole('button', { name: 'Bài học mới' })).toBeEnabled()
+  const headers = { Origin: baseURL }
+  const draft = { name: 'Revision test', note: '', cards: [
+    { word: 'duck', picture: { kind: 'ANIMAL', value: 'a2' } },
+    { word: 'cow', picture: { kind: 'ANIMAL', value: 'a3' } },
+  ] }
+  const created = await page.request.post('/api/lessons', { headers, data: draft })
+  expect(created.status()).toBe(201)
+  const lesson = await created.json()
+  const api = '/api/lessons/' + lesson.id
+  await page.goto('/lessons/' + lesson.id)
+  const name = page.getByRole('textbox', { name: 'Tên bài' })
+  await name.fill('Bản nháp của cô')
+  expect((await page.request.post(api, { headers, data: {
+    revision: lesson.revision, draft: { ...draft, name: 'Phiên bản mới' },
+  } })).ok()).toBe(true)
+  await page.getByRole('button', { name: 'Lưu bài', exact: true }).click()
+  const loadLatest = page.getByRole('link', { name: 'Tải phiên bản mới trong tab khác' })
+  await expect(loadLatest).toBeVisible()
+  const popupOpened = page.waitForEvent('popup')
+  await loadLatest.click()
+  const latest = await popupOpened
+  await expect(latest.getByRole('textbox', { name: 'Tên bài' })).toHaveValue('Phiên bản mới')
+  await latest.close()
+  await expect(name).toHaveValue('Bản nháp của cô')
+  await page.getByRole('radio', { name: '2 phương án' }).check()
+  await page.getByRole('button', { name: 'Lưu và tạo phòng' }).click()
+  const roomRequest = page.waitForResponse(response => response.url().endsWith(api + '/rooms'))
+  await nameTeacher(page)
+  expect((await roomRequest).status()).toBe(409)
+  await expect(name).toHaveValue('Bản nháp của cô')
+  await expect(page).toHaveURL(new URL('/lessons/' + lesson.id, baseURL).href)
+  expect((await (await page.request.get(api)).json()).draft.name).toBe('Phiên bản mới')
+
+  const study = await page.context().newPage()
+  await study.goto('/lessons?view=study&source=lessons&saved=' + lesson.id + '&configure=1')
+  await expect(study.getByRole('option', { name: '3 phương án' })).toBeDisabled()
+  await expect(study.getByRole('option', { name: '2 phương án' })).toBeEnabled()
+  await study.close()
+})
 
 test('Weather drafts, preview and uploaded pictures carry through a real three-client room', async ({ browser, baseURL }, testInfo) => {
   test.setTimeout(120_000)
@@ -82,12 +124,15 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await teacher.reload()
     await expect(teacher.getByRole('textbox', { name: 'Tên bài' })).toHaveValue('Weather')
     await teacher.getByRole('button', { name: 'Xem trước' }).click()
-    await expect(teacher.getByText('Chọn hoặc tải lên một hình cho thẻ này.')).toHaveCount(3)
+    const validation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
+    await expect(validation.getByRole('listitem')).toHaveCount(3)
+    await expect(validation).toContainText('Chọn hoặc tải lên một hình cho thẻ này.')
+    await validation.getByRole('button', { name: 'Đã hiểu' }).click()
     await addCues(teacher)
     const rainy = teacher.locator('.lesson-card').nth(1)
     const original = await upload(teacher, rainy, 'image/jpeg', 'rainy-original.jpg', '#496886')
     await rainy.getByRole('button', { name: 'Gỡ hình' }).click()
-    await expect(rainy.getByRole('img', { name: 'Hình minh họa của thẻ' })).toHaveCount(0)
+    await expect(rainy.getByRole('img', { name: 'Hình minh họa của thẻ' })).toHaveAttribute('data-default-image', 'true')
     const replacement = await upload(teacher, rainy, 'image/webp', 'rainy-replacement.webp', '#6378ad')
     expect(replacement).not.toBe(original)
     expect(replacement).not.toContain('rainy')
@@ -174,6 +219,8 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
       expect(first).not.toHaveProperty(field)
     }
     expect(first.round.labels).toBeUndefined()
+    expect(first.round.choiceWords).toBeUndefined()
+    expect((await (await teacher.request.get(roomApi)).json()).round.choiceWords).toBeDefined()
     const correct = first.round.options.findIndex(option => first.round.pictures[option].value === uploadedId)
     expect(correct).toBeGreaterThanOrEqual(0)
     const childChoice = 'Hình ' + (correct + 1)
@@ -189,8 +236,8 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     }
     await child.screenshot({ path: testInfo.outputPath('round-mobile.png') })
     await child.getByRole('button', { name: childChoice, exact: true }).tap()
-    const childRow = teacher.locator('.roster li').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình An' }) })
-    const friendRow = teacher.locator('.roster li').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình Bảo' }) })
+    const childRow = teacher.locator('.roster li').filter({ has: teacher.getByText('An', { exact: true }) })
+    const friendRow = teacher.locator('.roster li').filter({ has: teacher.getByText('Bảo', { exact: true }) })
     await expect(childRow.locator('.player-selection')).toContainText(childChoice)
     await expect(childRow.locator('.player-result')).toHaveText('Đã chọn')
     await expect(child.locator('.choice-status')).toHaveText('Con đã chọn!')
@@ -205,6 +252,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
         expect(frame).not.toHaveProperty('players')
         expect(frame).not.toHaveProperty('prompt')
         expect(frame).not.toHaveProperty('correct')
+        expect(frame.round?.choiceWords).toBeUndefined()
         if (frame.selection) expect(frame.selection).toBe(expected)
       }
     }
@@ -236,9 +284,13 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
 
     await friend.getByRole('button', { name: friendChoice, exact: true }).tap()
     await showAnswers(teacher, 2)
+    await expect.poll(() => childFrames.some(frame => frame.room.state === 'ROUND_REVEALED' &&
+      frame.round.choiceWords?.[frame.answer] === 'rainy')).toBeTruthy()
+    const revealed = await (await child.request.get(roomApi)).json()
+    expect(revealed.round.choiceWords[revealed.answer]).toBe('rainy')
     for (const page of [child, friend]) {
       await expect(page.getByRole('heading', { name: 'Đáp án là rainy!' })).toBeVisible()
-      await expect(page.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
+      await expect(page.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
       const answerCard = page.getByRole('region', { name: 'Thẻ đáp án' })
       await expect(answerCard.getByText('Có mưa', { exact: true })).toBeVisible()
       await expect(answerCard.getByText('It is rainy today.', { exact: true })).toHaveAttribute('lang', 'en')
@@ -254,7 +306,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await friend.getByRole('button', { name: friendChoice, exact: true }).tap()
     await showAnswers(teacher, 2)
     await expect(child.getByRole('heading', { name: 'Đáp án là rainy!' })).toBeVisible()
-    await expect(child.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
     for (const word of ['sunny', 'cloudy']) {
       await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
       await expect(teacher.getByRole('heading', { name: word, exact: true })).toBeVisible()
@@ -271,7 +323,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await expect(teacher.getByRole('heading', { name: 'Đã hoàn thành bài' })).toBeVisible()
     for (const page of [child, friend]) {
       await expect(page.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
-      await expect(page.getByRole('img', { name: '3 trên 3 sao' })).toBeVisible()
+      await expect(page.locator('.reward-game strong')).toHaveText(page === child ? '7' : '5')
     }
   } finally {
     await Promise.all([teacherContext.close(), childContext.close(), friendContext.close()])

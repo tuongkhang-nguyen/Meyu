@@ -1,64 +1,125 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Animal, animalNames, Garden, GreetingRabbit, Icon, participantName } from './art.jsx'
-import { AudioProvider, AudioToggle } from './audio.jsx'
+import { Animal, avatarCategories, avatarName, Icon, participantName } from './art.jsx'
+import { AudioProvider } from './audio.jsx'
+import { RewardStrip } from './rewards.jsx'
+import { classroomReaction, TeachingClassroom } from './teaching-classroom.jsx'
+import { rewardMotion } from './website-preferences.js'
 import { ChildResults } from './child-results.jsx'
-import { IntroCard, RoundGame, TeacherSpeakingCue } from './play.jsx'
+import { sentenceKind, SentenceRound } from './sentence-round.jsx'
+import { MissingLettersBoard } from './missing-letters.jsx'
+import { FindRound } from './find-round.jsx'
+import { LuckyWheelRound } from './lucky-wheel.jsx'
+import { QuestMascot } from './mascot.jsx'
+import { MysteryRound } from './mystery-picture.jsx'
+import { IntroCard, RoundGame, UpcomingGame } from './play.jsx'
 import { RelayChild } from './relay.jsx'
 import { cancelSpeech } from './speech.js'
-import { connectionMessages, isPlayerName, maxDisplayName, messageFor, roomRoute, screenRoute } from './room.js'
-import { ChildGuidance, useScreenPolling, useScreenSignal } from './student-screen.jsx'
-import { Teacher } from './teacher.jsx'
+import { connectionMessages, fetchJson, isPlayerName, maxDisplayName, messageFor, roomRoute } from './room.js'
+import { useScreenSignal } from './student-screen.jsx'
+import { TeacherPointerOverlay } from './teacher-pointer.jsx'
 import { useRoom } from './useRoom.js'
-import { FarmRoomForm, TeacherLibrary } from './vocabulary.jsx'
+import { TeacherLibrary } from './vocabulary.jsx'
+import { useRouteUrl } from './navigation.js'
+import { curriculumPath, gamesPath, studyPath } from './curriculum-data.js'
+import { BrandIdentity, BrandMark } from './brand.jsx'
+import { useWebsiteBranding, WebsiteBrandingProvider } from './website.jsx'
+import { themeArt } from './themes.js'
+import { ThemeMotifs } from './theme-motifs.jsx'
+import { RaceGameplay } from './word-race/race-gameplay.jsx'
+import './word-race/adventure.css'
 import '@fontsource-variable/nunito'
 import './styles.css'
 import './teacher.css'
+import './website-settings.css'
+import './themes.css'
+import './student-waiting.css'
+import './workspace.css'
+import './game-workspace.css'
 
-const title = 'Little English Quest'
+const Teacher = lazy(() => import('./teacher.jsx').then(module => ({ default: module.Teacher })))
+const AdventureGameplay = lazy(() => import('./word-race/adventure-gameplay.jsx').then(module => ({ default: module.AdventureGameplay })))
+const WordRacePreview = lazy(() => import('./word-race/word-race-preview.jsx').then(module => ({ default: module.WordRacePreview })))
 
-function Header({ avatar, name, audio = false, child = false, showName = true }) {
-  const brand = <>
-    <img src="/art/rabbit.svg" alt="" width="44" height="44" />
-    <span>{title}</span>
-  </>
-  return <header className={'topbar' + (audio ? ' has-audio' : '') + (child ? ' child-topbar' : '')}>
+const workspaceSections = [
+  { href: curriculumPath, label: 'Giáo trình', icon: 'book', description: 'Quản lý chủ đề, bài học và học liệu.' },
+  { href: '/lessons', label: 'Bài học của tôi', icon: 'edit', description: 'Soạn và quản lý bài học riêng.' },
+  { href: gamesPath, label: 'Trò chơi', icon: 'hand', description: 'Chọn hoạt động theo kỹ năng muốn luyện.' },
+  { href: '/website-settings', label: 'Cài đặt', icon: 'more', description: 'Cá nhân hóa giao diện và phòng học.' },
+]
+
+function Header({ avatar, name, child = false, showName = true, theme, workspace = false, active }) {
+  const branding = useWebsiteBranding()
+  const brand = <BrandIdentity name={branding.name} logoUrl={branding.logoUrl} />
+  return <header className={'topbar' + (child ? ' child-topbar' : '') + (workspace ? ' workspace-header' : '')}>
+    <ThemeMotifs theme={theme} placement="header" />
     {child ? <span className="brand">{brand}</span> : <a className="brand" href="/">{brand}</a>}
     {avatar && <div className="avatar-tag">
       <Animal animal={avatar} />{showName && <span>{participantName({ name, avatar })}</span>}
     </div>}
-    {audio && <AudioToggle showText={child} />}
+    {workspace && <nav className="workspace-nav" aria-label="Điều hướng giáo viên">
+      <a href={studyPath()} aria-current={active === 'study' ? 'page' : undefined}>Bắt đầu buổi học</a>
+      {workspaceSections.map(item => <a key={item.href} href={item.href}
+        aria-current={active === item.href ? 'page' : undefined}>{item.label}</a>)}
+    </nav>}
   </header>
 }
 
 function Home() {
+  const branding = useWebsiteBranding()
   return <>
     <Header />
-    <main className="home shell">
+    <main className="home shell workspace-home">
       <section className="hero">
         <div className="hero-copy">
-          <h1>Học tiếng Anh cùng lớp</h1>
-          <p className="hero-description">Học từ vựng tiếng Anh qua Meet.</p>
+          <h1>{branding.welcome}</h1>
+          <p className="hero-description">Mỗi bài học, một niềm vui.</p>
           <div className="home-actions">
-            <a className="button primary hero-button" href="/lessons"><Icon name="book" /> Bắt đầu buổi học</a>
-            <FarmRoomForm />
+            <a className="button primary hero-button" href={studyPath()}><Icon name="arrow" /> Bắt đầu buổi học</a>
           </div>
         </div>
-        <div className="hero-illustration"><Garden /></div>
+        <div className="hero-illustration">
+          {branding.theme !== 'DEFAULT' && <img className="home-theme-art" src={themeArt(branding.theme)} alt="" />}
+          <span className="home-mascot-book" aria-hidden="true"><Icon name="book" size={28} /></span>
+          <QuestMascot variant="hero" artSide="end" className="home-mascot" expression="welcome" message="Ready to teach?" />
+        </div>
       </section>
+      <nav className="workspace-links" aria-label="Khu giáo viên">
+        {workspaceSections.map(item => <a className="panel workspace-game-card" key={item.href} href={item.href} aria-label={item.label}>
+          <span className="step-icon mint"><Icon name={item.icon} size={24} /></span>
+          <strong>{item.label}</strong><p>{item.description}</p>
+        </a>)}
+      </nav>
     </main>
   </>
 }
 
-function AvatarChoices({ avatars, disabled, select }) {
-  return <div className="avatar-grid">
-      {avatars.map(avatar =>
-        <button type="button" className={'animal-button avatar-choice ' + avatar} key={avatar}
-          aria-label={'Chọn ' + animalNames[avatar]} disabled={disabled} onClick={() => select(avatar)}>
+function AvatarChoices({ avatars, current, disabled, select, heading = 'Chọn nhân vật của con' }) {
+  const [category, setCategory] = useState(0)
+  const group = avatarCategories[category]
+  const available = new Set([...avatars, current])
+  const choices = (group.ids ?? Object.keys(group.characters)).filter(id => available.has(id))
+  return <section className="avatar-picker" aria-label="Chọn nhân vật của con">
+    <h2>{heading}</h2>
+    <div className="avatar-categories" role="group" aria-label="Danh mục nhân vật">
+      {avatarCategories.map(({ name, icon }, index) => <button key={name} type="button"
+        className="button quiet" aria-pressed={category === index} onClick={() => setCategory(index)}>
+        <Animal animal={icon} className="avatar-category-icon" /> {name}
+      </button>)}
+    </div>
+    <div className="avatar-grid">
+      {choices.map(avatar => {
+        const selected = current === avatar
+        return <button type="button" className={'animal-button avatar-choice ' + avatar} key={avatar}
+          aria-label={'Chọn ' + avatarName(avatar)} aria-pressed={selected} disabled={disabled || selected}
+          onClick={() => select(avatar)}>
           <Animal animal={avatar} />
-          <span>{animalNames[avatar]}</span>
-        </button>)}
-  </div>
+          <span>{avatarName(avatar)}</span>
+          {selected && <span className="tile-badge chosen"><Icon name="check" size={17} /></span>}
+        </button>
+      })}
+    </div>
+  </section>
 }
 
 function RejoinForm({ action, connected, pending }) {
@@ -86,32 +147,34 @@ function Guest({ view, action, connected, pending }) {
     <p>Chờ cô mở trò tiếp theo nhé!</p>
     {rejoin}
   </Notice>
-  if (view.full) return <Notice code="ROOM_FULL" detail={view.reason}>{rejoin}</Notice>
+  if (view.full) return <Notice code={view.room.capacity === 1 ? 'ROOM_FULL_ONE_TO_ONE' : 'ROOM_FULL'} detail={view.reason}>{rejoin}</Notice>
   const validName = isPlayerName(name)
   return <section className="child-page guest-welcome">
-    <div className="welcome-banner">
-      <GreetingRabbit />
-      <div>
+    <div className="guest-welcome-intro">
+      <QuestMascot variant="guide" className="welcome-banner" expression="welcome" animation="pop"
+        message={validName ? `Nice to meet you, ${name.trim()}!` : "Hello! What's your name?"}>
         <h1>Chào con!</h1>
         {view.room.teacherName && <p className="room-host">Giáo viên · <strong>{view.room.teacherName}</strong></p>}
-      </div>
+      </QuestMascot>
+      {view.reason && <p className="guest-note" role="status">{messageFor(view.reason)}</p>}
+      <label className="join-name">1. Nhập tên của con
+        <input type="text" maxLength={maxDisplayName} placeholder="Ví dụ An" autoComplete="nickname"
+          required aria-describedby="join-name-hint" aria-invalid={name.length > 0 && !validName}
+          value={name} disabled={pending} onChange={event => setName(event.target.value)} />
+      </label>
+      <p id="join-name-hint" className="join-name-hint">{validName
+        ? 'Chọn một nhân vật để vào phòng nhé!' : 'Con điền tên rồi chọn một nhân vật nhé!'}</p>
+      {rejoin}
     </div>
-    {view.reason && <p className="guest-note" role="status">{messageFor(view.reason)}</p>}
-    <label className="join-name">Tên của con
-      <input type="text" maxLength={maxDisplayName} placeholder="Ví dụ An" autoComplete="nickname"
-        required aria-describedby="join-name-hint" aria-invalid={name.length > 0 && !validName}
-        value={name} disabled={pending} onChange={event => setName(event.target.value)} />
-    </label>
-    <p id="join-name-hint" className="join-name-hint">Con điền tên rồi chọn bạn đồng hành nhé!</p>
-    <AvatarChoices avatars={view.avatars} disabled={!validName || !connected || pending}
+    <AvatarChoices heading="2. Chọn nhân vật của con" avatars={view.avatars} disabled={!validName || !connected || pending}
       select={avatar => action('join', { avatar, name: name.trim() })} />
-    {rejoin}
   </section>
 }
 
 function ChildLobby({ view, action, disabled, showResults, panel, setPanel }) {
   const { room } = view
   const [name, setName] = useState(view.name ?? '')
+  const classmates = view.classroom?.members.filter(member => member.id !== view.classroom.selfId) ?? []
 
   async function update(endpoint, body) {
     const response = await action(endpoint, body)
@@ -119,26 +182,27 @@ function ChildLobby({ view, action, disabled, showResults, panel, setPanel }) {
   }
 
   return <section className="child-page child-lobby">
-    <div className="lobby-ticket">
-      <div className="lobby-entry">
-        <h1>{room.teacherName ? `Phòng học của cô ${room.teacherName}` : 'Phòng học'}</h1>
-        {view.classroom?.members.length === 1 && <p>Con vào phòng rồi. Mình đợi các bạn nhé!</p>}
-        {view.classroom && <ul className="lobby-classmates" role="list" aria-label="Các bạn trong phòng">
-          {view.classroom.members.map(member => <li key={member.id} data-self={member.id === view.classroom.selfId}>
-            <span className={'animal-disc ' + member.avatar}><Animal animal={member.avatar} /></span>
-            <strong>{participantName(member)}</strong>
-            {member.id === view.classroom.selfId && <span className="lobby-self">Con</span>}
-          </li>)}
-        </ul>}
-      </div>
+    <h1>Chào mừng {participantName(view)}!</h1>
+    <h2 className="lobby-host">{room.teacherName ? "Phòng học của cô " + room.teacherName : "Phòng học"}</h2>
+    {room.state === 'LOBBY' && <>
+      <UpcomingGame mode={room.mode} />
+      {room.curriculumTitle && <p className="lobby-unit-title" aria-live="polite">{room.curriculumTitle}</p>}
+    </>}
+    <div className="lobby-profile" data-self="true">
+      <span key={view.avatar} className={'animal-disc ' + view.avatar}><Animal animal={view.avatar} /></span>
+      <div><strong>{participantName(view)}</strong><span className="lobby-joined"><Icon name="check" size={17} /> Đã vào phòng</span></div>
     </div>
+    <p className="lobby-wait-status">
+      <span className="lobby-wait-dots" aria-hidden="true"><i /><i /><i /></span>
+      {showResults ? "Đang chờ cô mở lượt tiếp theo..." : "Đang chờ cô bắt đầu..."}
+    </p>
     {showResults ? <button type="button" className="button secondary lobby-results-link" onClick={showResults}>
       <Icon name="book" /> Xem lại kết quả
     </button> : <>
       <div className="lobby-actions">
-        <button type="button" className="button secondary" aria-label="Đổi con vật" disabled={disabled}
+        <button type="button" className="button secondary" aria-label="Đổi nhân vật" disabled={disabled}
           aria-expanded={panel === 'AVATAR'} aria-controls="lobby-avatar-options"
-          onClick={() => setPanel(panel === 'AVATAR' ? null : 'AVATAR')}><Icon name="retry" /> Đổi con vật</button>
+          onClick={() => setPanel(panel === 'AVATAR' ? null : 'AVATAR')}><Icon name="retry" /> Đổi nhân vật</button>
         <button type="button" className="button secondary" aria-label="Đặt tên của con" disabled={disabled}
           aria-expanded={panel === 'NAME'} aria-controls="lobby-name-options" onClick={() => {
             setName(view.name ?? '')
@@ -146,7 +210,7 @@ function ChildLobby({ view, action, disabled, showResults, panel, setPanel }) {
           }}><Icon name="edit" /> Đổi tên</button>
       </div>
       <div id="lobby-avatar-options" className="lobby-edit" hidden={panel !== 'AVATAR'}>
-        <AvatarChoices avatars={view.avatars ?? []} disabled={disabled} select={avatar => update('avatar', { avatar })} />
+        <AvatarChoices avatars={view.avatars ?? []} current={view.avatar} disabled={disabled} select={avatar => update('avatar', { avatar })} />
       </div>
       <div id="lobby-name-options" className="lobby-edit" hidden={panel !== 'NAME'}>
         <form onSubmit={event => {
@@ -162,106 +226,221 @@ function ChildLobby({ view, action, disabled, showResults, panel, setPanel }) {
         </form>
       </div>
     </>}
+    {classmates.length > 0 && <section className="lobby-friends" aria-labelledby="lobby-friends-title">
+      <h2 id="lobby-friends-title">Các bạn cùng lớp</h2>
+      <ul className="lobby-classmates" role="list" aria-label="Các bạn trong phòng">
+        {classmates.map(member => <li key={member.id}>
+          <span className={'animal-disc ' + member.avatar}><Animal animal={member.avatar} /></span>
+          <strong>{participantName(member)}</strong>
+        </li>)}
+      </ul>
+    </section>}
   </section>
 }
 
-function Child({ view, action, connected, pending, pendingChoice, liveReveal, liveFinish, previewPanel }) {
+const waitingDialogue = ['happy', 'Con sẵn sàng chưa?', 'Mình chuẩn bị học nhé!']
+const joinedDialogue = ['happy', 'Có thêm bạn đến rồi!', 'Mình cùng học thật vui nhé!']
+const returningDialogue = ['happy', 'Cô trò mình nghỉ một chút nhé!', 'Cô sẽ mở lượt tiếp theo.']
+
+function StudentWaitingRoom({ view, preview, connected, rewardProps, children }) {
+  const returning = view.room.state === 'FINISHED'
+  const [phase, setPhase] = useState(preview || returning ? 'waiting' : 'welcome')
+  const classmates = classmateIds(view)
+  const previous = useRef(classmates)
+  useEffect(() => {
+    const previousIds = new Set(previous.current.split(' '))
+    const joined = classmates.split(' ').some(id => id && !previousIds.has(id))
+    previous.current = classmates
+    if (!preview && connected && !returning && joined) setPhase('joined')
+    else if (!classmates) setPhase(current => current === 'joined' ? 'waiting' : current)
+  }, [classmates, connected, preview, returning])
+  useEffect(() => {
+    if (phase === 'waiting') return
+    const timer = setTimeout(() => setPhase('waiting'), 5500)
+    return () => clearTimeout(timer)
+  }, [phase])
+  const name = participantName(view)
+  const greeting = useMemo(() => ['welcome', 'Hello, ' + name + '!', 'Cô rất vui khi gặp con!'], [name])
+  const dialogue = returning ? returningDialogue : phase === 'joined' ? joinedDialogue : phase === 'welcome' ? greeting : waitingDialogue
+  const theme = view.room.appearance?.theme
+  return <div className="student-waiting">
+    <ThemeMotifs theme={theme} placement="waiting" />
+    <RewardStrip {...rewardProps} waiting reaction="welcome" dialogue={dialogue} />
+    {children}
+  </div>
+}
+
+function classmateIds(view) {
+  const { members = [], selfId } = view.classroom ?? {}
+  return members.filter(member => member.id !== selfId).map(member => member.id).sort().join(' ')
+}
+
+function Child({ view, action, connected, pending, pendingChoice, liveReveal, liveFinish, liveDesk, liveMystery, liveReward, previewPanel, steerAdventure, compact = false }) {
   const { room, round } = view
   const preview = previewPanel != null
   const [editPanel, setEditPanel] = useState(null)
   const [finishedPage, setFinishedPage] = useState(null)
-  const [dismissedHelp, setDismissedHelp] = useState(null)
-  const handledReturn = useRef(null)
   const returned = finishedPage?.gameId === room.gameId
   const panel = preview ? previewPanel : (
     room.state === 'LOBBY' && editPanel?.gameId === room.gameId ? editPanel.value
       : room.state === 'FINISHED' && returned && finishedPage.waiting ? 'WAITING' : 'MAIN'
   )
-  const pendingHelp = preview || room.teacherSpeaking ? null : view.screenHelp
-  const help = pendingHelp?.expiresAt > Date.now() ? pendingHelp : null
 
   useScreenSignal({
-    code: room.code, gameId: room.gameId, panel, shownHelpId: help?.id, enabled: !preview && connected,
+    code: room.code, gameId: room.gameId, enabled: !preview && connected,
   })
 
   useEffect(() => {
     if (room.teacherSpeaking && !preview) cancelSpeech()
   }, [room.teacherSpeaking, preview])
 
+  const [wheelMotion, setWheelMotion] = useState(null)
+  const previousRound = useRef(null)
+  const [retryAttempt, setRetryAttempt] = useState(null)
+  const [sentenceProgress, setSentenceProgress] = useState(null)
+  const attempt = round?.attemptId
   useEffect(() => {
-    if (!help) return
-    if (help.action === 'RETURN' && handledReturn.current !== help.id) {
-      handledReturn.current = help.id
-      setEditPanel(null)
-      setFinishedPage({ gameId: room.gameId, waiting: false })
-      window.scrollTo(0, 0)
-    }
-    const timer = setTimeout(() => setDismissedHelp(help.id), Math.max(0, help.expiresAt - Date.now()))
-    return () => clearTimeout(timer)
-  }, [help?.id, help?.action, help?.expiresAt, room.gameId])
+    const previous = previousRound.current
+    if (previous?.gameId === room.gameId && previous.number === round?.number &&
+        previous.attempt && attempt && previous.attempt !== attempt) setRetryAttempt(attempt)
+    previousRound.current = { gameId: room.gameId, number: round?.number, attempt }
+  }, [room.gameId, round?.number, attempt])
 
   let stage
+  if (room.mode === 'WORD_RACE' && (room.state.startsWith('ROUND_') ||
+      room.state === 'FINISHED' && (!room.race.adventure || panel !== 'WAITING'))) {
+    const choose = preview ? undefined : choice => action('choices', {
+      gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, choice,
+    })
+    return <>
+      {room.race.adventure
+        ? <Suspense fallback={<p className="brand-loading" role="status">Đang tải đường đua…</p>}>
+          <AdventureGameplay key={room.gameId} {...{ view, connected, choose, pendingChoice, liveFinish }}
+          studentViewport={!preview}
+          onLobby={preview ? undefined : () => setFinishedPage({ gameId: room.gameId, waiting: true })}
+          steer={steerAdventure && (lane => {
+            if (lane >= 0 && lane <= 2) steerAdventure(room.gameId, room.race.adventure.completedStations, lane)
+          })} />
+        </Suspense>
+        : <RaceGameplay key={room.gameId} {...{ view, connected, choose, pendingChoice, liveReveal }} />}
+    </>
+  }
   if (room.state === 'FINISHED') {
     const openPage = waiting => setFinishedPage({ gameId: room.gameId, waiting })
     stage = panel === 'WAITING' ? <ChildLobby view={view} showResults={() => openPage(false)} />
-      : <ChildResults view={view} animate={liveFinish && !returned} onLobby={() => openPage(true)} />
+      : <ChildResults view={view} animate={liveFinish && !returned && rewardMotion() !== 'off'} onLobby={() => openPage(true)} />
   } else if (room.state === 'LOBBY') {
     stage = <ChildLobby view={view} action={action} disabled={!connected || pending} panel={panel}
       setPanel={value => setEditPanel(value ? { gameId: room.gameId, value } : null)} />
   } else if (room.state === 'INTRO') {
-    stage = <section className="child-page play-board">
-      <h1>Mình học từ mới nhé!</h1>
-      {room.teacherSpeaking && <TeacherSpeakingCue />}
+    stage = <section className="child-page play-board classroom-intro">
       <IntroCard card={view.intro} imageRoot={'/api/rooms/' + room.code + '/images/'} meetFallback={!preview}
-        teacherSpeaking={room.teacherSpeaking} />
+        teacherSpeaking={room.teacherSpeaking} desk={room.playerCount === 1} avatar={view.avatar}
+        readOnly={preview} prefer3d={room.prefer3d !== false} liveDesk={liveDesk} />
     </section>
   } else {
-    const choose = choice => action('choices', { roundId: round.roundId, attemptId: round.attemptId, choice })
-    stage = view.relay
-      ? <RelayChild view={view} choose={choose} connected={connected} pendingChoice={pendingChoice} liveReveal={liveReveal} />
-      : <RoundGame view={view} connected={connected} pendingChoice={room.teacherSpeaking ? null : pendingChoice} liveReveal={liveReveal} choose={choose}
-        readOnly={preview} pendingSpoken={pending} onSpoken={() => action('spoken', { roundId: round.roundId, attemptId: round.attemptId })} />
+    const choose = preview ? undefined : (choice, position, step) => action('choices', { roundId: round.roundId, attemptId: round.attemptId, choice, position, step })
+    stage = room.mode === 'SENTENCE_FRAME' ? <SentenceRound key={round.attemptId} view={view} readOnly={preview}
+      connected={connected} pending={pending} onOrderProgress={setSentenceProgress} choose={preview ? undefined : choice => action('choices', {
+        gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, choice,
+      })} />
+      : round.wheel ? <LuckyWheelRound key={round.attemptId} view={view} connected={connected} blocked={!connected || pending}
+      onPhaseChange={setWheelMotion} readOnly={preview} imageRoot={'/api/rooms/' + room.code + '/images/'} action={preview ? undefined : action} />
+      : round.findObjects ? <FindRound view={view} connected={connected} pending={pending} readOnly={preview}
+      imageRoot={'/api/rooms/' + room.code + '/images/'}
+      choose={preview ? undefined : (choice, step) => action('choices', {
+        gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, choice, step,
+      })}
+      reportImage={preview ? undefined : imageId => {
+        void fetchJson('/api/rooms/' + room.code + '/find-image', {
+          gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, imageId,
+        }).catch(() => {})
+      }} />
+      : round.mystery ? <MysteryRound key={round.attemptId} round={round} total={room.totalRounds} connected={connected}
+      imageRoot={'/api/rooms/' + room.code + '/images/'} motion={liveMystery} blocked={pending} readOnly={preview}
+      buzz={preview ? undefined : mysteryVersion => action('buzz', { gameId: room.gameId, roundId: round.roundId,
+        attemptId: round.attemptId, mysteryVersion })}
+      choose={preview ? undefined : (option, mysteryVersion) => action('mystery-answer', { gameId: room.gameId,
+        roundId: round.roundId, attemptId: round.attemptId, option, mysteryVersion })} />
+      : round.letters ? <MissingLettersBoard key={round.attemptId} view={view} connected={connected} pending={pending}
+      choose={choose} readOnly={preview} liveTiming={compact} liveReveal={liveReveal} />
+      : view.relay
+      ? <RelayChild view={view} readOnly={preview} choose={choose} connected={connected} pendingChoice={pendingChoice} liveReveal={liveReveal} />
+      : <RoundGame classroom view={view} connected={connected} pendingChoice={room.teacherSpeaking ? null : pendingChoice} liveReveal={liveReveal} choose={choose}
+        readOnly={preview} liveTiming={compact} pendingSpoken={pending} liveDesk={liveDesk}
+        onSpoken={preview ? undefined : () => action('spoken', { roundId: round.roundId, attemptId: round.attemptId })} />
   }
 
+  if (compact) return <TeachingClassroom preview>{stage}</TeachingClassroom>
+
+  const waiting = room.state === 'LOBBY' || panel === 'WAITING'
+  const find = round?.findObjects
+  const findReviewWord = !room.teacherSpeaking && find?.target && find.self?.correct === false && !find.self.awaiting
+    ? find.prompt ?? find.speech : null
+  const completedRound = round?.wheel ? round.wheel.phase === 'REVIEWED'
+    : round?.findObjects ? round.findObjects.phase === 'RESOLVED'
+    : view.relay ? view.relay.stage === 'PLACED' : room.state === 'ROUND_REVEALED'
+  const progress = view.intro ? { label: 'Thẻ', number: view.intro.number, total: view.intro.total, completed: view.intro.number }
+    : round && room.state.startsWith('ROUND_') ? {
+      label: round.wheel || view.relay ? 'Lượt' : round.mystery || round.findObjects ? 'Câu' : 'Vòng',
+      number: round.number, total: room.totalRounds, completed: round.number - (completedRound ? 0 : 1),
+    } : null
+  const orderProgress = sentenceProgress?.attempt === attempt ? sentenceProgress?.progress : view.selection ? "submitted" : null
+  const sentenceTip = room.mode === "SENTENCE_FRAME" && room.state === "ROUND_OPEN" && !room.teacherSpeaking
+    ? sentenceKind(round) === "ORDER" ? (orderProgress === "submitted" ? "Cùng chờ cô kiểm tra câu nào!"
+      : orderProgress === "ready" ? "Con xếp đủ các từ rồi! Hãy xác nhận nhé!" : "Con chạm vào từng từ để tạo thành câu nhé!")
+      : "Con đọc nghĩa và chọn từ còn thiếu nhé!" : null
+  const rewardProps = {
+    rewards: view.rewards, event: preview || !connected || panel === 'WAITING' ? null : liveReward,
+    quiet: preview || room.teacherSpeaking, reduceMotion: room.appearance?.reduceMotion, mode: room.mode,
+  }
   return <>
-    <ChildGuidance view={view} help={help?.id !== dismissedHelp ? help : null} dismiss={() => setDismissedHelp(help.id)} />
-    {stage}
+    {waiting ? <StudentWaitingRoom {...{ view, preview, connected, rewardProps }}>{stage}</StudentWaitingRoom>
+      : <>
+        <TeachingClassroom preview={preview}
+          header={<RewardStrip {...rewardProps} progress={progress} finished={room.state === 'FINISHED'}
+            step={view.intro?.stepId ?? round?.attemptId ?? room.state}
+            dialogue={findReviewWord ? ['encouraging', 'Không sao đâu!', 'Cùng cô ghi nhớ từ ' + findReviewWord + ' nhé!'] : sentenceTip ? ['sentence-reading', sentenceTip] : undefined}
+            reaction={classroomReaction(view, Boolean(attempt && retryAttempt === attempt), pendingChoice, wheelMotion)}
+            warm={!preview && (room.state === 'INTRO' || room.state === 'ROUND_OPEN')} />}>
+          {stage}
+        </TeachingClassroom>
+      </>}
   </>
 }
 
-function StudentScreen({ route }) {
-  const [revision, setRevision] = useState(null)
-  useEffect(() => {
-    function refresh(event) {
-      if (event.source === window.parent && event.origin === location.origin &&
-          event.data?.type === 'quest-screen-refresh' && Number.isSafeInteger(event.data.revision)) {
-        setRevision(current => Math.max(current ?? -1, event.data.revision))
-      }
-    }
-    window.addEventListener('message', refresh)
-    return () => window.removeEventListener('message', refresh)
-  }, [])
-  const { data, error } = useScreenPolling('/api/rooms/' + route.code + '/players/' + route.playerId + '/screen', revision)
-  const view = data?.view
-  return <div className="screen-preview-page">
-    {error ? <p className="error" role="alert">{error}</p> : !view ? <p role="status">Đang mở bản xem…</p> :
-      <div inert>
-        <Header avatar={view.avatar} name={view.name} audio child showName={view.room.state !== 'LOBBY'} />
-        <main className="shell room-content child-room-content">
-          <Child view={view} connected={data.screen.status !== 'STALE'} previewPanel={data.screen.panel} />
-        </main>
-      </div>}
+function stopPreviewAction(event, allowSpeaker = false) {
+  if (allowSpeaker && event.target.closest?.('.speaker-button')) return
+  if (event.type !== 'click' && !['Enter', ' '].includes(event.key)) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function renderTeacherBoard(view) {
+  const keepBoardReadOnly = event => stopPreviewAction(event, true)
+  return <div className="teacher-synced-board" onClickCapture={keepBoardReadOnly} onKeyDownCapture={keepBoardReadOnly}>
+    <Child view={view} connected previewPanel="MAIN" compact />
   </div>
 }
 
 function Notice({ code, teacher, detail, children }) {
+  const { logoUrl } = useWebsiteBranding()
   const closed = code === 'ROOM_CLOSED'
+  const home = closed || code === 'ROOM_NOT_FOUND'
+  if (closed) return <section className="room-farewell" data-variant={teacher ? 'teacher' : 'student'}>
+    {teacher ? <span className="room-farewell-icon" aria-hidden="true"><Icon name="check" size={34} /></span> 
+      : <QuestMascot expression="goodbye" size="large" align="center" speechBubble={false} alt="" />}
+    <h1 lang={teacher ? undefined : 'en'}>{teacher ? 'Buổi học đã kết thúc' : 'See you next time!'}</h1>
+    <p>{teacher ? 'Phòng học đã được đóng thành công.' : 'Hẹn gặp lại con trong buổi học tiếp theo nhé!'}</p>
+    {teacher ? <a className="button primary" href="/"><Icon name="home" /> Về trang chủ</a> : null}
+
+  </section>
   return <section className="notice child-page">
-    <div className="lobby-avatar rabbit"><Animal animal="rabbit" /></div>
-    <h1>{closed && !teacher ? 'Buổi chơi đã kết thúc. Hẹn gặp lại nhé!' : messageFor(code)}</h1>
+    <BrandMark logoUrl={logoUrl} className="notice-brand" />
+    <h1>{messageFor(code)}</h1>
     {detail && <p>{messageFor(detail)}</p>}
     {children}
-    {teacher && <a className="button secondary" href="/lessons">Về thư viện bài học</a>}
+    <a className="button primary" href="/"><Icon name="home" /> Về trang chủ</a>
   </section>
 }
 
@@ -291,10 +470,13 @@ function useExpiryWarning(expiresAt) {
 }
 
 function Room({ route }) {
-  const { view, error, connection, connected, liveReveal, liveFinish, send } = useRoom(route.code)
+  const branding = useWebsiteBranding()
+  const { view, error, connection, connected, liveReveal, liveFinish, liveDesk, liveMystery, liveReward, send, sendPointer, pointerListener, steerAdventure } = useRoom(route.code)
+  const childStage = useRef(null)
   const activeAction = useRef(null)
   const [operation, setOperation] = useState(null)
   const [recovery, setRecovery] = useState(null)
+  const [pointerEnabled, setPointerEnabled] = useState(false)
   const expiryMinutes = useExpiryWarning(view?.room.expiresAt)
   const roundKey = view?.intro?.stepId ?? view?.round?.attemptId ?? view?.room.gameId
   const currentAction = operation?.roundKey === roundKey ? operation : null
@@ -302,19 +484,40 @@ function Room({ route }) {
   const actionsReady = connected && (view?.role !== 'child' || !view.room.teacherSpeaking)
 
   useEffect(() => {
-    const request = activeAction.current
-    if (connection === 'reconnecting' && (request?.endpoint === 'choices' || request?.endpoint === 'spoken')) {
-      activeAction.current = null
-      request.controller.abort()
-      setOperation(current => current === request ? null : current)
+    if (view?.role === 'teacher') sessionStorage.setItem('little-english-quest.lastRoom', route.code)
+    if (teacherPage && view?.role === 'ended' && sessionStorage.getItem('little-english-quest.lastRoom') === route.code) {
+      sessionStorage.removeItem('little-english-quest.lastRoom')
+      setPointerEnabled(false)
     }
-  }, [connection])
+  }, [view?.role, route.code, teacherPage])
+
+  useEffect(() => () => {
+    const request = activeAction.current
+    activeAction.current = null
+    request?.controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!view?.room.gameId) return
+    const gameId = view.room.gameId
+    return () => {
+      cancelSpeech()
+      const request = activeAction.current
+      if (!teacherPage && request?.gameId === gameId) {
+        activeAction.current = null
+        request.controller.abort()
+      }
+    }
+  }, [view?.room.gameId, teacherPage])
 
   async function action(endpoint, body) {
     const active = activeAction.current
-    if (!actionsReady || (active && (teacherPage || active.roundKey === roundKey))) return
+    const stopping = teacherPage && endpoint === 'commands' && body.command === 'STOP'
+    const supersede = stopping && active && !['STOP', 'CLOSE'].includes(active.body.command)
+    if (!actionsReady || (!supersede && active && (teacherPage || active.roundKey === roundKey))) return
+    if (supersede) active.controller.abort()
     const controller = new AbortController()
-    const request = { roundKey, endpoint, body, pending: true, controller }
+    const request = { gameId: view?.room.gameId, roundKey, endpoint, body, pending: true, controller }
     activeAction.current = request
     setRecovery(null)
     setOperation(request)
@@ -325,9 +528,10 @@ function Room({ route }) {
     } catch (failure) {
       if (activeAction.current === request) {
         const recovering = failure.code === 'STALE_ATTEMPT' || failure.code === 'NETWORK'
-        if (recovering) setRecovery({ endpoint, roundKey, code: failure.code, message: failure.message })
+        if (recovering) setRecovery({ endpoint, roundKey, code: failure.code, message: failure.message,
+          step: body?.step })
         setOperation(recovering || endpoint === 'game' || ['RELAY_TRY_AGAIN', 'ROOM_SYNCING', 'TEACHER_SPEAKING'].includes(failure.code)
-          ? null : { roundKey, endpoint, error: failure.message })
+          ? null : { roundKey, endpoint, body, error: failure.message })
       }
       return { error: failure }
     } finally {
@@ -335,12 +539,13 @@ function Room({ route }) {
     }
   }
 
-  const choiceResolved = view?.selection || view?.room.state === 'ROUND_REVEALED'
+  const choiceResolved = step => (step == null ? view?.selection : (view?.round?.letters?.step ?? view?.round?.findObjects?.self?.attempts) > step)
+    || view?.room.state === 'ROUND_REVEALED'
   const spokenResolved = view?.spokenReady || view?.room.state === 'ROUND_REVEALED'
   const recoveredSubmission = recovery?.code === 'NETWORK' && recovery.roundKey === roundKey &&
-    ((recovery.endpoint === 'choices' && choiceResolved) || (recovery.endpoint === 'spoken' && spokenResolved))
-  const actionError = (recovery && !recoveredSubmission ? recovery.message : null) ?? (
-    (currentAction?.endpoint === 'choices' && choiceResolved) ||
+    ((recovery.endpoint === 'choices' && choiceResolved(recovery.step)) || (recovery.endpoint === 'spoken' && spokenResolved))
+  const actionError = (recovery?.roundKey === roundKey && !recoveredSubmission ? recovery?.message : null) ?? (
+    (currentAction?.endpoint === 'choices' && choiceResolved(currentAction.body?.step)) ||
     (currentAction?.endpoint === 'spoken' && spokenResolved) ? null : currentAction?.error
   )
   const notice = error ?? (view?.role === 'ended' ? view.reason : null)
@@ -348,22 +553,34 @@ function Room({ route }) {
     ?? (!teacherPage && view?.role === 'teacher' ? 'TEACHER_SESSION' : null)
 
   const roomTitle = teacherPage ? view?.lessonName || 'Phòng giáo viên' : 'Phòng học'
+  const appearance = view?.room.appearance
+  const palette = appearance?.palette ?? 'GARDEN'
   useEffect(() => {
-    document.title = roomTitle + ' · ' + title
-  }, [roomTitle])
+    document.title = roomTitle + ' · ' + branding.name
+  }, [roomTitle, branding.name])
 
   if (teacherPage && view?.role === 'teacher' && !notice) {
-    return <main className="teacher-page">
-      <Teacher view={view} connected={connected} connection={connection} action={action} expiryMinutes={expiryMinutes}
-        operation={operation?.pending ? operation : null} actionError={actionError} />
+    return <main className="teacher-page" data-room-state={view.room.state} data-website-palette={palette} data-room-theme={appearance?.theme}
+      data-reduce-motion={appearance?.reduceMotion || undefined}>
+      <Suspense fallback={<p className="brand-loading" role="status">Đang tải phòng học…</p>}>
+        <Teacher view={view} connected={connected} connection={connection} action={action} expiryMinutes={expiryMinutes}
+          operation={operation?.pending ? operation : null} actionError={actionError} liveMystery={liveMystery} liveReveal={liveReveal}
+          sendPointer={sendPointer} renderBoard={renderTeacherBoard}
+          pointerEnabled={pointerEnabled} setPointerEnabled={setPointerEnabled} />
+      </Suspense>
     </main>
   }
 
-  return <>
-    <Header avatar={view?.avatar} name={view?.name} audio child={!teacherPage} showName={view?.room.state !== 'LOBBY'} />
-    <main className={'shell room-content' + (!teacherPage ? ' child-room-content' : '')}>
+  return <div className="room-frame" data-room-state={view?.role === 'child' ? view.room.state : undefined} data-website-palette={palette} data-room-theme={appearance?.theme}
+    data-reduce-motion={appearance?.reduceMotion || undefined}>
+    <Header avatar={view?.avatar} name={view?.name} child={!teacherPage} showName={view?.room.state !== 'LOBBY'}
+      theme={teacherPage ? undefined : appearance?.theme} />
+    <main ref={childStage} className={'shell room-content' + (!teacherPage ? ' child-room-content' : '') +
+      (notice === 'ROOM_CLOSED' ? ' room-farewell-main' : '')}>
+      {view?.role === 'child' && !notice && <TeacherPointerOverlay view={view} connected={connection === 'connected'}
+        listener={pointerListener} stage={childStage} />}
       {notice ? <Notice code={notice} teacher={teacherPage} /> : <>
-        {(connection === 'checking' || connection === 'reconnecting') &&
+        {['checking', 'reconnecting', 'fallback', 'offline'].includes(connection) &&
           <p className="connection" role="status"><Icon name="wait" /> {connectionMessages[connection]}</p>}
         {view?.role === 'child' && expiryMinutes != null &&
           <p role="status" className="room-expiry"><Icon name="wait" /> Phòng sắp đóng. Con cứ chơi cùng cô nhé!</p>}
@@ -371,22 +588,39 @@ function Room({ route }) {
         {!view && connection === 'connecting' && <p className="loading" role="status">Đang mở phòng…</p>}
         {view?.role === 'guest' && <Guest view={view} connected={connected} action={action} pending={currentAction?.pending} />}
         {view?.role === 'child' && <Child view={view} connected={connected} action={action} pending={currentAction?.pending} liveReveal={liveReveal}
-          liveFinish={liveFinish}
+          steerAdventure={connection === 'connected' ? steerAdventure : undefined}
+          liveFinish={liveFinish} liveDesk={liveDesk} liveMystery={liveMystery} liveReward={liveReward}
           pendingChoice={connected && currentAction?.pending ? currentAction.body.choice : null} />}
       </>}
     </main>
-  </>
+  </div>
 }
 
 function App() {
-  const screen = screenRoute(location.pathname)
-  if (screen) return <StudentScreen route={screen} />
-  const route = roomRoute(location.pathname)
-  if (route) return <Room route={route} />
-  if (location.pathname === '/') return <Home />
-  const lesson = /^\/lessons(?:\/([0-9a-f-]{36}))?\/?$/i.exec(location.pathname)
-  if (lesson || /^\/vocabulary\/?$/.test(location.pathname)) return <><Header audio /><TeacherLibrary lessonId={lesson?.[1]} /></>
+  const url = useRouteUrl()
+  const pathname = url.split('?')[0]
+  const branding = useWebsiteBranding()
+  const route = roomRoute(pathname)
+  const params = new URLSearchParams(url.split('?')[1])
+  const racePreview = ['/lessons', '/lessons/', '/vocabulary', '/vocabulary/'].includes(pathname)
+    && params.get('view') === 'games' && params.get('game') === 'WORD_RACE'
+  const title = racePreview ? 'Word Race · ' + branding.name : branding.name
+  useEffect(() => { if (!route) document.title = title }, [title, Boolean(route)])
+  if (route) return <Room key={pathname} route={route} />
+  if (pathname === '/') return <Home />
+  if (/^\/website-settings\/?$/.test(pathname)) return <><Header workspace active="/website-settings" /><TeacherLibrary websitePage /></>
+  const lesson = /^\/lessons(?:\/([0-9a-f-]{36}))?\/?$/i.exec(pathname)
+  if (lesson || /^\/vocabulary\/?$/.test(pathname)) {
+    const mode = params.get('view')
+    if (racePreview) {
+      return <Suspense fallback={<p className="shell brand-loading" role="status">
+        <BrandMark logoUrl={branding.logoUrl} />Đang mở Word Race…
+      </p>}><WordRacePreview /></Suspense>
+    }
+    const active = mode === 'curricula' ? curriculumPath : mode === 'games' ? gamesPath : mode === 'study' ? 'study' : '/lessons'
+    return <><Header workspace active={active} /><TeacherLibrary lessonId={lesson?.[1]} /></>
+  }
   return <><Header /><main className="shell"><Notice code="ROOM_NOT_FOUND" /></main></>
 }
 
-createRoot(document.getElementById('root')).render(<AudioProvider><App /></AudioProvider>)
+createRoot(document.getElementById('root')).render(<WebsiteBrandingProvider><AudioProvider><App /></AudioProvider></WebsiteBrandingProvider>)

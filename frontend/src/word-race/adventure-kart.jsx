@@ -1,0 +1,83 @@
+﻿import React, { useId } from 'react'
+import { Animal } from '../art.jsx'
+
+function Wheel({ x, flip, tire, alloy }) {
+  return <g transform={'translate(' + x + ' 0) scale(' + (flip ? -1 : 1) + ' 1)'}>
+    <path d="M-26 103q1-16 13-20l16-2q24 0 27 20l-1 37q-1 15-13 17l-24 1q-17-1-18-17Z"
+      fill={tire} stroke="#182e40" strokeWidth="3" />
+    <path d="M-4 84q8-4 18 0l-1 61q-2 10-13 10l-8-3Z" fill="#354958" />
+    <ellipse cx="-13" cy="120" rx="12" ry="26" fill={alloy} stroke="#233b4b" strokeWidth="2.5" />
+    <ellipse cx="-14" cy="120" rx="8.5" ry="20" fill="#356675" stroke="#afd4d4" strokeWidth="1.5" />
+    <path d="M-14 104v32m-6-16h13m-12-9 10 18m-10 0 10-18" stroke="#9ebec0" strokeWidth="1.5" />
+    <ellipse cx="-14" cy="120" rx="4" ry="7" fill="#ffc784" stroke="#664e4d" strokeWidth="1.3" />
+    <path className="adventure-treads" d="M1 91v55m7-56v58m7-54v50m7-41v30"
+      fill="none" stroke="#91acb1" strokeOpacity=".57" strokeWidth="2.3" strokeDasharray="5 7" />
+  </g>
+}
+
+export function AdventureKart({ avatar, as: Wrapper = 'div' }) {
+  const id = useId()
+  const paint = key => 'url(#' + id + '-' + key + ')'
+  const gradient = key => id + '-' + key
+  return <Wrapper className="adventure-kart" aria-hidden="true">
+    <svg className="adventure-kart-body" viewBox="0 0 280 176">
+      <defs>
+        <radialGradient id={gradient('shadow')}><stop stopColor="#172d37" stopOpacity=".73" /><stop offset="1" stopColor="#213338" stopOpacity="0" /></radialGradient>
+        <linearGradient id={gradient('tire')} x2=".25" y2="1"><stop stopColor="#637587" /><stop offset=".34" stopColor="#364754" /><stop offset="1" stopColor="#192a38" /></linearGradient>
+        <linearGradient id={gradient('alloy')} x2=".24" y2="1"><stop stopColor="#eeffff" /><stop offset=".37" stopColor="#aacbd1" /><stop offset=".69" stopColor="#668998" /><stop offset="1" stopColor="#3b5d74" /></linearGradient>
+        <linearGradient id={gradient('aqua')} x1=".15" x2=".68" y2="1"><stop stopColor="#cbfff1" /><stop offset=".26" stopColor="#73dfd6" /><stop offset=".61" stopColor="#26a5ac" /><stop offset="1" stopColor="#1b6687" /></linearGradient>
+        <linearGradient id={gradient('blue')} x2=".44" y2="1"><stop stopColor="#95e9e7" /><stop offset=".35" stopColor="#4da2bf" /><stop offset=".72" stopColor="#386b9c" /><stop offset="1" stopColor="#234764" /></linearGradient>
+        <linearGradient id={gradient('coral')} x2=".25" y2="1"><stop stopColor="#fff2ab" /><stop offset=".36" stopColor="#ffb377" /><stop offset=".72" stopColor="#ee765a" /><stop offset="1" stopColor="#a74e53" /></linearGradient>
+        <linearGradient id={gradient('seat')} x2=".38" y2="1"><stop stopColor="#567687" /><stop offset=".46" stopColor="#2a586b" /><stop offset="1" stopColor="#203746" /></linearGradient>
+        <linearGradient id={gradient('suit')} x2=".4" y2="1"><stop stopColor="#acb5f1" /><stop offset=".36" stopColor="#767dbf" /><stop offset="1" stopColor="#495786" /></linearGradient>
+        <linearGradient id={gradient('lamp')} x2=".2" y2="1"><stop stopColor="#fff2ab" /><stop offset=".53" stopColor="#ffa28d" /><stop offset="1" stopColor="#df605d" /></linearGradient>
+      </defs>
+      <ellipse cx="140" cy="155" rx="131" ry="15" fill={paint('shadow')} />
+      <ellipse cx="36" cy="151" rx="25" ry="6" fill="#193938" opacity=".30" />
+      <ellipse cx="244" cy="151" rx="25" ry="6" fill="#193938" opacity=".30" />
+      <g className="adventure-kart-bank">
+        <g className="adventure-kart-sprung">
+          <path className="adventure-kart-front" d="M51 73q0-11 10-15l16 1 5 36-27 4Zm178 0q0-11-10-15l-16 1-5 36 27 4Z"
+            fill={paint('tire')} stroke="#243d4b" strokeWidth="2.7" />
+          <path d="M45 121h190v15H45z" fill={paint('alloy')} stroke="#305366" strokeWidth="3" />
+          <Wheel x="33" tire={paint('tire')} alloy={paint('alloy')} />
+          <Wheel x="247" flip tire={paint('tire')} alloy={paint('alloy')} />
+          <path d="M59 104 72 78q11-17 40-21l28-4 28 4q29 4 40 21l13 26-13 27H72Z" fill={paint('blue')} stroke="#294f6c" strokeWidth="3" />
+          <path d="M78 80q15-15 62-16 46 1 62 16l-17 42H95Z" fill={paint('seat')} stroke="#203c4e" strokeWidth="3" />
+          <path d="M78 81q18-15 49-15m75 15q-18-15-49-15" fill="none" stroke="#c2f3ef" strokeWidth="3" strokeLinecap="round" />
+
+          <g className="adventure-kart-driver">
+            <ellipse cx="140" cy="71" rx="30" ry="10" fill="none" stroke="#192f42" strokeWidth="5" />
+            <path d="M114 69q11-7 26-7t26 7m-27 0 1 8" fill="none" stroke="#a3baca" strokeWidth="2" strokeLinecap="round" />
+            <path d="M116 78l-13-12q-4-4 0-9 8-5 14 5l12 9m35 7 13-12q4-4 0-9-8-5-14 5l-12 9"
+              fill={paint('suit')} stroke="#4a5575" strokeWidth="2.6" />
+            <path d="M104 61q-3-10 4-11 7 2 9 11l-6 4Zm72 0q3-10-4-11-7 2-9 11l6 4Z"
+              fill="#fff1d4" stroke="#738096" strokeWidth="2" />
+            <path d="M111 91q-2-24 14-28l15-4 15 4q16 4 14 28l-10 13h-38Z"
+              fill={paint('suit')} stroke="#495783" strokeWidth="2.5" />
+            <path d="M121 74q19 15 38 0m-34 7q15 7 30 0" stroke="#c9d9ff" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+            <svg x="103" y="4" width="74" height="74" overflow="visible"><Animal animal={avatar} /></svg>
+          </g>
+
+          <path d="M103 113 99 91q17-13 41-12 24-1 41 12l-4 22Z" fill={paint('seat')} stroke="#274154" strokeWidth="3" />
+          <path d="M110 94q29-13 60 0m-50 2-3 11m43-11 3 11" fill="none" stroke="#739bac" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M54 109q6-16 23-20 13-3 27 10 34 12 72 0 14-13 27-10 17 4 23 20l-3 26q-20 18-83 20-63-2-83-20Z"
+            fill={paint('aqua')} stroke="#285e77" strokeWidth="3.4" />
+          <path d="M58 115q15-13 36-11m92 0q21-2 36 11m-118-8q35 9 72 0" fill="none" stroke="#ccfff3" strokeWidth="3" strokeLinecap="round" opacity=".8" />
+          <path d="M57 131q83 30 166 0l-5 12q-30 16-78 17-48-1-78-17Z" fill={paint('coral')} stroke="#9e5351" strokeWidth="2.7" />
+          <path d="M69 139q71 21 142 0" fill="none" stroke="#fff0bb" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M69 113q7-5 22-2l8 7-5 8q-14-1-26-6zm142 0q-7-5-22-2l-8 7 5 8q14-1 26-6z"
+            fill={paint('lamp')} stroke="#8d4f58" strokeWidth="2.4" className="adventure-kart-lamps" />
+          <path d="m74 114 16 2m100 0 16-2" stroke="#fff2cc" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <path d="M113 112q27 8 54 0l5 18q-32 15-64 0Z" fill={paint('alloy')} stroke="#33586a" strokeWidth="2.5" />
+          <path d="M117 119q23 7 46 0l2 8q-25 10-50 0zm-5 11q28 12 56 0" stroke="#385b70" fill="none" strokeWidth="2.1" />
+          <g stroke="#345264" strokeWidth="2.1" fill={paint('alloy')}>
+            <path d="m76 144 18 3-1 11-17 1Zm128 0-18 3 1 11 17 1Z" />
+            <ellipse cx="84" cy="156" rx="9.6" ry="4.7" /><ellipse cx="196" cy="156" rx="9.6" ry="4.7" />
+          </g>
+          <path d="M79 156h10m102 0h10" stroke="#263e52" strokeWidth="3" strokeLinecap="round" />
+        </g>
+      </g>
+    </svg>
+  </Wrapper>
+}

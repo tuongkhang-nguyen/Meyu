@@ -42,7 +42,6 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     })
 
     await teacher.goto(baseURL + '/lessons')
-    await teacher.getByRole('button', { name: 'Mở thư viện', exact: true }).click()
     await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
     const origin = { Origin: baseURL }
     const png = await teacher.evaluate(() => {
@@ -77,7 +76,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     await expect(intro).toBeChecked()
     await intro.uncheck()
     await intro.check()
-    await expect(item.getByRole('checkbox', { name: 'Tự chèn vòng ôn' })).toBeChecked()
+    await expect(item.getByRole('checkbox', { name: 'Tự chèn vòng ôn' })).toHaveCount(0)
     await item.getByRole('button', { name: 'Mở phòng', exact: true }).click()
 
     const invite = await inviteLink(teacher)
@@ -127,14 +126,14 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     await tapPicture(friend, api, picture.value, false)
     await showAnswers(teacher, 2)
     await expect(teacher.getByRole('button', { name: 'Cho cả lớp thử lại' })).toHaveText('Thử lại')
-    await expect(child.getByRole('img', { name: '0 trên 4 sao' })).toBeVisible()
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
 
-    for (const [number, card, friendCorrect] of [[2, cards[1], false], [3, cards[2], true], [4, cards[0], true]]) {
+    for (const [number, card, friendCorrect] of [[2, cards[1], false], [3, cards[2], true]]) {
       await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
-      await expect(child.getByText('Vòng ' + number + '/4', { exact: true })).toBeVisible()
+      await expect(child.getByText('Vòng ' + number + '/3', { exact: true })).toBeVisible()
       const reviewLabel = 'Ôn lại nhé!'
       for (const page of [teacher, child]) {
-        await expect(page.getByText(reviewLabel, { exact: true })).toHaveCount(number === 4 ? 1 : 0)
+        await expect(page.getByText(reviewLabel, { exact: true })).toHaveCount(0)
       }
       await tapPicture(child, api, card.picture.value)
       await tapPicture(friend, api, card.picture.value, friendCorrect)
@@ -143,20 +142,14 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     }
     await teacher.getByRole('button', { name: 'Hoàn thành bài' }).click()
     const report = teacher.getByRole('region', { name: 'Tổng kết của lớp' })
-    await expect(report.getByRole('row', { name: /An/ })).toContainText('4/4 câu')
+    await expect(report.getByRole('row', { name: /An/ })).toContainText('3/3 câu')
     await expect(report.getByRole('row', { name: /An/ })).toContainText('2/3 từ')
     await expect(report.getByRole('row', { name: /Bảo/ })).toContainText('1/3 từ')
     await expect(report.getByRole('row', { name: /Bảo/ })).toContainText('sunny')
-    const observe = report.getByRole('row', { name: /An/ }).getByRole('button', { name: 'Xem màn hình An' })
-    await expect(teacher.getByRole('region', { name: 'Màn chơi của các bé' })).toHaveCount(0)
-    await observe.click()
-    const monitor = teacher.getByRole('region', { name: 'Quan sát bé' })
-    await expect(monitor.locator('iframe')).toHaveAttribute('title', 'Bản xem màn chơi của An')
-    await monitor.getByRole('button', { name: 'Đóng xem màn hình' }).click()
-    await expect(observe).toBeFocused()
+    await expect(report.locator('iframe')).toHaveCount(0)
     await expect(report.locator('.report-hard')).toContainText('rainy')
     await expect(report.locator('.report-hard')).not.toContainText('sunny')
-    await expect(child.getByRole('img', { name: '3 trên 4 sao' })).toBeVisible()
+    await expect(child.locator('.reward-game')).toBeVisible()
     await expect(child.getByRole('heading', { name: 'Tổng kết của lớp' })).toHaveCount(0)
     expect(await (await child.request.get(api)).json()).not.toHaveProperty('report')
     expect(childFrames.every(frame => !Object.hasOwn(frame, 'report'))).toBe(true)
@@ -169,7 +162,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     await expect(report.getByText('Đã sao chép tóm tắt.')).toBeVisible()
     const summary = await teacher.evaluate(() => navigator.clipboard.readText())
     expect(summary).toContain('An · 2/3 từ đúng ngay lần đầu')
-    expect(summary).toContain('4/4 câu đã tham gia')
+    expect(summary).toContain('3/3 câu đã tham gia')
     expect(summary).toContain('Từ khó của cả lớp: rainy (Có mưa)')
     await report.getByRole('button', { name: 'Tạo bài ôn từ các từ khó' }).click()
     await expect(teacher.getByRole('heading', { name: 'Soạn bài', exact: true })).toBeVisible()

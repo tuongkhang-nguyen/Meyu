@@ -63,9 +63,7 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
     await expect(child.locator('.answer-card, .answer-revealed')).toHaveCount(0)
     await expect(speaker).toBeDisabled()
     await expect.poll(() => child.evaluate(() => window.questSpeechActive)).toBe(false)
-    const sound = button(child, 'Âm thanh')
-    await sound.click()
-    await expect(sound).toHaveAttribute('aria-pressed', 'false')
+    await expect(button(child, 'Âm thanh')).toHaveCount(0)
     releaseChoice()
     const response = await refused
     expect(response.status()).toBe(409)
@@ -73,7 +71,7 @@ test('a pupil waits through a rejected choice, a reconnect and a seat handover',
     await expect(child.locator('.connection')).toHaveCount(0)
 
     await child.context().setOffline(true)
-    await expect(child.getByText('Mất kết nối · Đang nối lại…')).toBeVisible()
+    await expect(child.getByText('Chưa kết nối được với phòng · Đang thử lại…')).toBeVisible()
     await child.context().setOffline(false)
     await expect(child.locator('.connection')).toHaveCount(0)
     await expect(listening(child)).toBeVisible()

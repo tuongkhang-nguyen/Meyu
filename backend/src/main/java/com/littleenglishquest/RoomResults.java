@@ -16,54 +16,106 @@ import java.util.UUID;
 final class RoomResults {
     record Participant(UUID id, String avatar, String name, Instant joinedAt) {}
     record Attempt(int roundNumber, int attemptNumber, int cardIndex, String choice, boolean correct,
-                   RoomView.MissedQuestion missedQuestion) {}
-    private record History(Participant participant, List<Attempt> attempts, Set<Integer> participatedRounds) {}
+                   RoomView.MissedQuestion missedQuestion, boolean assisted) {
+        Attempt(int roundNumber, int attemptNumber, int cardIndex, String choice, boolean correct, RoomView.MissedQuestion missedQuestion) {
+            this(roundNumber, attemptNumber, cardIndex, choice, correct, missedQuestion, false);
+        }
+    }
+    private record RecordedAttempt(Attempt legacy, AdventureLearning.Attempt learning) {}
+    private record History(Participant participant, List<RecordedAttempt> attempts, Set<Integer> participatedRounds) {
+        List<Attempt> legacyAttempts() {
+            return attempts.stream().map(RecordedAttempt::legacy).filter(java.util.Objects::nonNull).toList();
+        }
+    }
 
+    private final Map<String, Integer> findAttempts = new HashMap<>();
+    private final Map<String, Integer> findReveals = new HashMap<>();
     private final Map<String, History> histories = new LinkedHashMap<>();
+    private final Set<UUID> learningAttempts = new HashSet<>();
 
     Participant remember(String sessionId, String avatar, String name, Instant joinedAt) {
         History existing = histories.get(sessionId);
         var participant = new Participant(existing == null ? UUID.randomUUID() : existing.participant().id(),
             avatar, name, existing == null ? joinedAt : existing.participant().joinedAt());
-        List<Attempt> attempts = existing == null ? new ArrayList<>() : existing.attempts();
+        List<RecordedAttempt> attempts = existing == null ? new ArrayList<>() : existing.attempts();
         Set<Integer> rounds = existing == null ? new HashSet<>() : existing.participatedRounds();
         histories.put(sessionId, new History(participant, attempts, rounds));
         return participant;
     }
 
     void record(String sessionId, Attempt attempt) {
-        histories.get(sessionId).attempts().add(attempt);
+        histories.get(sessionId).attempts().add(new RecordedAttempt(attempt, null));
         participate(sessionId, attempt.roundNumber());
+    }
+
+    boolean recordLearning(String player, AdventureLearning.Attempt learning, Attempt legacy) {
+        if (!learningAttempts.add(learning.attemptId())) return false;
+        histories.get(player).attempts().add(new RecordedAttempt(legacy, learning));
+        if (legacy != null) participate(player, legacy.roundNumber());
+        return true;
+    }
+
+    List<AdventureLearning.Attempt> learning(String player) {
+        return histories.get(player).attempts().stream().map(RecordedAttempt::learning).filter(java.util.Objects::nonNull).toList();
     }
 
     void participate(String sessionId, int round) {
         histories.get(sessionId).participatedRounds().add(round);
     }
 
+    void recordFindAttempt(String player, int round) {
+        findAttempts.merge(player, 1, Integer::sum);
+        participate(player, round);
+    }
+
+    void recordFindReveal(String player) {
+        findReveals.merge(player, 1, Integer::sum);
+    }
+
+    private RoomView.FindSummary findSummary(String player, int total) {
+        var attempts = histories.get(player).legacyAttempts();
+        int found = (int) attempts.stream().filter(Attempt::correct).count();
+        int incorrect = attempts.size() - found;
+        int revealed = findReveals.getOrDefault(player, 0);
+        return new RoomView.FindSummary(found, incorrect, revealed, total - found - incorrect - revealed, findAttempts.getOrDefault(player, 0));
+    }
+
     RoomView.ChildResult forChild(String sessionId) {
+        return forChild(sessionId, null);
+    }
+
+    RoomView.ChildResult forChild(String sessionId, Integer findTotal) {
         var latestAnswers = new LinkedHashMap<Integer, Attempt>();
-        for (Attempt attempt : histories.get(sessionId).attempts()) {
+        for (Attempt attempt : histories.get(sessionId).legacyAttempts()) {
             latestAnswers.put(attempt.roundNumber(), attempt);
         }
         var missed = latestAnswers.values().stream().filter(attempt -> !attempt.correct()).map(Attempt::missedQuestion).toList();
-        return new RoomView.ChildResult(latestAnswers.size() - missed.size(), missed);
+        return new RoomView.ChildResult(latestAnswers.size() - missed.size(), missed,
+            findTotal == null ? null : findSummary(sessionId, findTotal));
     }
 
     RoomView.Report summarize(List<Lesson.Card> cards, Set<Integer> difficultCards, int totalRounds) {
+        return summarize(cards, difficultCards, totalRounds, false, null);
+    }
+
+    RoomView.Report summarize(List<Lesson.Card> cards, Set<Integer> difficultCards, int totalRounds, boolean findObjects, RoomRewards rewards) {
         List<RoomView.PlayerResult> players = new ArrayList<>();
         Map<Integer, Integer> mistakesByCard = new HashMap<>();
-        for (History history : histories.values()) {
+        for (var entry : histories.entrySet()) {
+            History history = entry.getValue();
+
             int firstCorrect = 0;
             Set<Integer> answered = new HashSet<>();
             Set<Integer> mistakes = new LinkedHashSet<>();
-            for (Attempt attempt : history.attempts()) {
-                if (answered.add(attempt.cardIndex()) && attempt.correct()) firstCorrect++;
+            for (Attempt attempt : history.legacyAttempts()) {
+                if (answered.add(attempt.cardIndex()) && attempt.correct() && !attempt.assisted()) firstCorrect++;
                 if (!attempt.correct()) mistakes.add(attempt.cardIndex());
             }
             mistakes.forEach(index -> mistakesByCard.merge(index, 1, Integer::sum));
             var player = history.participant();
             players.add(new RoomView.PlayerResult(player.id(), player.avatar(), player.name(), player.joinedAt(), firstCorrect,
-                history.participatedRounds().size(), mistakes.stream().map(index -> word(cards.get(index))).toList()));
+                history.participatedRounds().size(), mistakes.stream().map(index -> word(cards.get(index))).toList(),
+                findObjects ? findSummary(entry.getKey(), totalRounds) : null, rewards == null ? null : rewards.view(player.id())));
         }
         var hardWords = difficultCards.stream()
             .sorted(Comparator.<Integer>comparingInt(index -> mistakesByCard.getOrDefault(index, 0)).reversed()
@@ -75,6 +127,9 @@ final class RoomResults {
 
     void clear() {
         histories.clear();
+        findReveals.clear();
+        findAttempts.clear();
+        learningAttempts.clear();
     }
 
     void reset(Map<String, Participant> players) {

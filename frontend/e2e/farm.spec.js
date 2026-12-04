@@ -1,5 +1,6 @@
 import { devices, expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
+import { BRAND_NAME } from '../src/brand.js'
+import { inviteLink, nameChild, createFarmRoom, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
 
 function collectSnapshots(page) {
   const frames = []
@@ -63,12 +64,11 @@ test('one teacher and two children finish the three rounds against the real serv
     const friendNetwork = collectSnapshots(friend)
 
     await teacher.goto(baseURL)
-    await expect(teacher.getByRole('heading', { name: 'Học tiếng Anh cùng lớp' })).toBeVisible()
+    await expect(teacher.getByRole('heading', { name: 'Cô dạy sáng tạo, bé học say mê' })).toBeVisible()
     await expect(teacher.locator('.hero .primary:visible')).toHaveText('Bắt đầu buổi học')
     await expect(teacher.getByRole('list', { name: 'Cách chơi' })).toHaveCount(0)
     await teacher.screenshot({ path: testInfo.outputPath('home-desktop.png') })
-    await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
-    await nameTeacher(teacher)
+    await createFarmRoom(teacher)
     await expect(teacher.getByRole('heading', { name: 'Phòng chờ' })).toBeVisible()
     await expect(teacher.getByRole('heading', { name: 'Farm Animals' })).toBeVisible()
     await expect(teacher.getByRole('list', { name: 'Giai đoạn buổi học' })).toHaveCount(0)
@@ -96,7 +96,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.getByRole('button', { name: 'Bắt đầu' })).toHaveCount(0)
     await Promise.all([child.goto(invite), friend.goto(invite)])
     await expect(child.locator('.brand')).toBeVisible()
-    await expect(child.getByRole('link', { name: 'Little English Quest' })).toHaveCount(0)
+    await expect(child.getByRole('link', { name: BRAND_NAME })).toHaveCount(0)
     await nameChild(child, 'An')
     await nameChild(friend, 'Bảo')
     await child.getByRole('button', { name: 'Chọn Thỏ' }).tap()
@@ -129,7 +129,7 @@ test('one teacher and two children finish the three rounds against the real serv
     expect(rosterAt800.x).toBe(questionAt800.x)
     expect(rosterAt800.y).toBeGreaterThan(questionAt800.y + questionAt800.height)
     await expect(reveal).toBeInViewport({ ratio: 1 })
-    const lastPupil = roster.getByRole('button', { name: 'Xem màn hình Bảo', exact: true })
+    const lastPupil = roster.getByText('Bảo', { exact: true })
     await lastPupil.scrollIntoViewIfNeeded()
     await expect(lastPupil).toBeInViewport({ ratio: 1 })
     await expect(reveal).toBeInViewport({ ratio: 1 })
@@ -149,20 +149,21 @@ test('one teacher and two children finish the three rounds against the real serv
     }
     expect(await child.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     await child.screenshot({ path: testInfo.outputPath('round-mobile.png') })
-    const firstName = teacher.getByRole('button', { name: 'Xem màn hình An' })
+    const firstName = teacher.getByText('An', { exact: true })
     const firstRow = roster.locator('li').filter({ has: firstName })
-    const secondRow = roster.locator('li').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình Bảo' }) })
-    await firstName.focus()
+    const secondRow = roster.locator('li').filter({ has: teacher.getByText('Bảo', { exact: true }) })
+    const firstMenu = firstRow.locator('button[id^=player-menu-]')
+    await firstMenu.focus()
     await child.getByRole('button', { name: 'Vịt', exact: true }).tap()
     await expect(firstRow.locator('.player-selection')).toHaveText('Vịt')
     await expect(firstRow.locator('.player-result')).toHaveText('Đã chọn')
     await expect(secondRow.locator('.player-result')).toHaveText('Chưa chọn')
     await expect(roster.getByRole('listitem').first()).toContainText('Bảo')
-    await expect(firstName).toBeFocused()
+    await expect(firstMenu).toBeFocused()
     await expect(child.locator('.choice-status')).toHaveText('Con đã chọn!')
-    await expect.poll(() => child.evaluate(() => window.effectNotes)).toEqual([392])
+    expect(await child.evaluate(() => window.effectNotes)).toEqual([])
     await expect(child.getByRole('heading', { name: 'Nghe và chạm hình' })).toHaveCount(0)
-    await expect(child.getByRole('img', { name: '0 trên 3 sao' })).toBeVisible()
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
     await expect.poll(() => childNetwork.frames.some(frame => frame.selection === 'duck')).toBeTruthy()
     await expect.poll(() => childNetwork.responses.some(frame => frame.selection === 'duck')).toBeTruthy()
     for (const [network, ownChoice] of [[childNetwork, 'duck'], [friendNetwork, undefined]]) {
@@ -182,19 +183,20 @@ test('one teacher and two children finish the three rounds against the real serv
     await expect(teacher.locator('.round-control-status strong')).toHaveText('1/2 bé đã chọn')
 
     await desktop.setOffline(true)
-    await expect(teacher.locator('.teacher-connection')).toHaveText(/Mất kết nối/)
+    await expect(teacher.locator('.teacher-connection')).toHaveText(/Mất kết nối|Chưa kết nối được với phòng/)
     await expect(teacher.getByRole('heading', { name: 'Touch the duck!' })).toBeVisible()
     await expect(reveal).toBeDisabled()
     await openTeacherMenu(teacher)
     const close = teacher.getByRole('button', { name: 'Đóng phòng', exact: true })
-    await expect(teacher.getByRole('button', { name: 'Âm thanh', exact: true })).toBeVisible()
+    await expect(teacher.getByRole('button', { name: 'Âm thanh', exact: true })).toHaveCount(0)
     await expect(close).toBeDisabled()
     await friend.getByRole('button', { name: 'Bò', exact: true }).tap()
     await expect(friend.locator('.choice-status')).toHaveText('Con đã chọn!')
-    await expect.poll(() => friend.evaluate(() => window.effectNotes)).toEqual([392])
+    expect(await friend.evaluate(() => window.effectNotes)).toEqual([])
     for (const page of [child, friend]) {
       await expect(page.locator('.tile-chosen')).toHaveCount(1)
       await expect(page.locator('.tile-right, .tile-wrong')).toHaveCount(0)
+      await expect(page.locator('.round-mascot')).toHaveCount(0)
     }
     await expect(friend.getByRole('heading', { name: 'Đáp án là Vịt!' })).toHaveCount(0)
     await expect(teacher.locator('.round-control-status strong')).toHaveText('1/2 bé đã chọn')
@@ -232,25 +234,29 @@ test('one teacher and two children finish the three rounds against the real serv
     }
     for (const page of [child, friend]) {
       await expect(page.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
-      await expect(page.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
+      await expect(page.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
     }
     expect(revealRequests).toBe(1)
     await expect(secondRow.locator('.player-result')).toHaveText('Chưa đúng')
     await expect(firstRow.locator('.player-result')).toHaveText('Đúng')
     await expect(child.locator('.choice-status')).toHaveText('Đúng rồi!')
     await expect(friend.locator('.choice-status')).toHaveText('Cố lên, mình thử tiếp nhé!')
+    await expect(child.locator('.round-mascot img[data-loaded]')).toHaveAttribute('src', '/mascots/celebrating.png')
+    await expect(friend.locator('.round-mascot img[data-loaded]')).toHaveAttribute('src', '/mascots/encouraging.png')
+    await expect(child.getByText('Great job!', { exact: true })).toBeVisible()
+    await expect(friend.getByText('Nice try!', { exact: true })).toBeVisible()
     await expect(child.locator('.round-result .result-medal')).toHaveCSS('animation-name', 'feedback-check')
     await expect(friend.locator('.round-result .result-medal')).toHaveCSS('animation-name', 'feedback-heart')
-    await expect.poll(() => friend.evaluate(() => window.effectNotes)).toEqual([392, 494, 392])
+    expect(await friend.evaluate(() => window.effectNotes)).toEqual([])
     expect(await child.evaluate(() => window.effectNotes)).toEqual([])
     expect(await friend.evaluate(() => window.roundAudio)).toEqual([])
     await friend.getByRole('button', { name: 'Nghe từ đúng', exact: true }).tap()
     await expect.poll(() => friend.evaluate(() => window.roundAudio)).toEqual(['duck'])
-    const audioToggle = friend.getByRole('button', { name: 'Âm thanh', exact: true })
-    await audioToggle.tap()
+    await expect(friend.getByRole('button', { name: 'Âm thanh', exact: true })).toHaveCount(0)
     await teacher.screenshot({ path: testInfo.outputPath('teacher-desktop.png') })
     // The manually revealed answer used to advance after six seconds.
     await new Promise(resolve => setTimeout(resolve, 7_000))
+    await expect(child.locator('.round-mascot')).toHaveCount(0)
     await expect(teacher.getByRole('button', { name: 'Câu tiếp theo' })).toBeEnabled()
     await expect(child.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
     await expect(friend.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
@@ -267,13 +273,12 @@ test('one teacher and two children finish the three rounds against the real serv
     await Promise.all([child, friend].map(page => page.getByRole('button', { name: 'Vịt', exact: true }).tap()))
     await showAnswers(teacher, 2)
     await expect(child.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
-    await expect(child.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
-    await expect.poll(() => child.evaluate(() => window.effectNotes)).toEqual([392, 659, 880])
-    expect(await friend.evaluate(() => window.effectNotes)).toEqual([392, 494, 392])
-    await audioToggle.tap()
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
+    expect(await child.evaluate(() => window.effectNotes)).toEqual([])
+    expect(await friend.evaluate(() => window.effectNotes)).toEqual([])
 
     await mobile.setOffline(true)
-    await expect(child.getByText('Mất kết nối · Đang nối lại…')).toBeVisible()
+    await expect(child.getByRole('status').filter({ hasText: /Mất kết nối|Chưa kết nối được với phòng/ })).toBeVisible()
     await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
     await expect(teacher.getByRole('heading', { name: 'Touch the cow!' })).toBeVisible()
     await expect(friend.getByText('Vòng 2/3', { exact: true })).toBeVisible()
@@ -292,7 +297,7 @@ test('one teacher and two children finish the three rounds against the real serv
     await showAnswers(teacher, 2)
     await teacher.getByRole('button', { name: 'Hoàn thành' }).click()
     await expect(teacher.getByRole('heading', { name: 'Đã hoàn thành bài' })).toBeVisible()
-    await expect(teacher.getByRole('img', { name: '3 trên 3 sao' })).toBeVisible()
+    await expect(teacher.getByText('7 sao buổi học · 30 điểm', { exact: true }).first()).toBeVisible()
     const libraryOpen = teacher.waitForEvent('popup')
     await teacher.getByRole('link', { name: 'Về thư viện bài học' }).click()
     const library = await libraryOpen
@@ -301,23 +306,28 @@ test('one teacher and two children finish the three rounds against the real serv
     await library.close()
     for (const page of [child, friend]) {
       await expect(page.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
-      await expect(page.getByRole('img', { name: '3 trên 3 sao' })).toBeVisible()
+      await expect(page.locator('.reward-game strong')).toHaveText('7')
     }
     await child.screenshot({ path: testInfo.outputPath('finished-mobile.png') })
 
     await openTeacherMenu(teacher)
     await teacher.getByRole('button', { name: 'Đóng phòng' }).click()
     await teacher.getByRole('dialog').getByRole('button', { name: 'Đóng phòng' }).click()
-    await expect(teacher.getByRole('heading', { name: 'Cô đã đóng phòng chơi.' })).toBeVisible()
+    await expect(teacher.getByRole('heading', { name: 'Buổi học đã kết thúc' })).toBeVisible()
     for (const page of [child, friend]) {
-      await expect(page.getByRole('heading', { name: 'Buổi chơi đã kết thúc. Hẹn gặp lại nhé!' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'See you next time!' })).toBeVisible()
     }
     const guest = await browser.newPage()
     await guest.goto(invite)
-    await expect(guest.getByRole('heading', { name: 'Buổi chơi đã kết thúc. Hẹn gặp lại nhé!' })).toBeVisible()
-    await guest.goto(baseURL + '/join/INVALID')
-    await expect(guest.getByRole('heading', { name: 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.' })).toBeVisible()
+    await expect(guest.getByRole('heading', { name: 'See you next time!' })).toBeVisible()
     await guest.close()
+    const invalid = await browser.newPage()
+    try {
+      await invalid.goto(baseURL + '/join/INVALID')
+      await expect(invalid.getByRole('heading', { name: 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.' })).toBeVisible()
+    } finally {
+      await invalid.close()
+    }
   } finally {
     await Promise.all([desktop.close(), mobile.close(), other.close()])
   }

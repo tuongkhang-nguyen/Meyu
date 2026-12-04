@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { acceptSnapshot, attemptKey, isPlayerName, messageFor, roomReportText, roomRoute, screenRoute } from '../src/room.js'
+import { acceptSnapshot, attemptKey, isPlayerName, messageFor, roomReportText, roomRoute, teachingBoardView } from '../src/room.js'
 
 test('room errors tell the teacher what to try next', () => {
   assert.match(messageFor('ORIGIN_DENIED'), /mở lại link trên địa chỉ web của lớp/)
@@ -25,6 +25,21 @@ test('out-of-order REST responses cannot replace newer WebSocket snapshots', () 
   assert.equal(acceptSnapshot(current, ended), ended)
 })
 
+test('the teaching board takes the attempt, order, selection and result from the same snapshot', () => {
+  const live = {
+    room: { ...snap(14, 'ROUND_REVEALED').room, mode: 'PICTURE_WORD' },
+    round: { attemptId: 'new', options: ['b', 'a', 'c'] },
+    players: [{ avatar: 'rabbit', selection: 'a', correct: false }],
+    answer: 'b', revealedCard: { word: 'book', meaning: 'sách' },
+  }
+  const stale = { ...live, ...snap(13, 'ROUND_OPEN'), round: { attemptId: 'old', options: ['a', 'b'] } }
+  const board = teachingBoardView(acceptSnapshot(live, stale))
+  assert.equal(board.round, live.round)
+  assert.equal(board.selection, 'a')
+  assert.equal(board.correct, false)
+  assert.equal(board.answerMeaning, 'sách')
+})
+
 test('room routes normalize invite codes and reject unrelated paths', () => {
   assert.deepEqual(roomRoute('/join/abcd2345'), { page: 'join', code: 'ABCD2345' })
   assert.deepEqual(roomRoute('/teacher/ABCD2345/'), { page: 'teacher', code: 'ABCD2345' })
@@ -32,11 +47,8 @@ test('room routes normalize invite codes and reject unrelated paths', () => {
   assert.equal(roomRoute('/join/ABCD2345/another-path'), null)
 })
 
-test('screen previews have a separate route for the teacher and an individual pupil', () => {
-  const playerId = '2ba217b8-a9eb-4a33-aa02-5307846e2292'
-  assert.deepEqual(screenRoute('/teacher/abcd2345/screen/' + playerId), { code: 'ABCD2345', playerId })
-  assert.equal(screenRoute('/join/abcd2345/screen/' + playerId), null)
-  assert.equal(screenRoute('/teacher/abcd2345/screen/other'), null)
+test('the retired student monitor URL does not resolve as a room', () => {
+  assert.equal(roomRoute('/teacher/abcd2345/screen/2ba217b8-a9eb-4a33-aa02-5307846e2292'), null)
 })
 
 test('in-flight choices are scoped to their attempt', () => {

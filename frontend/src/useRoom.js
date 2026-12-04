@@ -1,41 +1,119 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pointerScope, samePointerScope } from './teacher-pointer.jsx'
+import { rewardChange } from './reward-events.js'
 import { acceptSnapshot, fetchJson, RequestError } from './room.js'
 
 const heartbeatInterval = 7000
 const checkingAfter = 9000
 const reconnectAfter = 20000
+const fallbackInterval = 2500
 
 export function useRoom(code) {
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
   const [connection, setConnection] = useState('connecting')
   const [liveReveal, setLiveReveal] = useState(null)
+  const [liveReward, setLiveReward] = useState(null)
   const [liveFinish, setLiveFinish] = useState(false)
+  const [liveDesk, setLiveDesk] = useState(null)
+  const [liveMystery, setLiveMystery] = useState(null)
   const latest = useRef(null)
   const refresh = useRef(null)
   const ready = useRef(null)
+  const stopTransport = useRef(null)
+  const pointerListener = useRef(null)
+  const pointerTransport = useRef(null)
+  const adventureTransport = useRef(null)
+  const steerAdventure = useCallback((run, leg, lane) => adventureTransport.current?.(run, leg, lane), [])
+  const sendPointer = useCallback(frame => pointerTransport.current?.(frame) ?? false, [])
   const accept = useCallback((incoming, live = false) => {
     const previous = latest.current
-    const next = acceptSnapshot(previous, incoming)
+    let next = acceptSnapshot(previous, incoming)
+    const telemetry = incoming.room.race?.adventure?.telemetry
+    if (telemetry && next === previous && incoming.room.code === previous.room.code &&
+        incoming.room.gameId === previous.room.gameId && incoming.room.revision === previous.room.revision &&
+        telemetry.tick > previous.room.race?.adventure?.telemetry.tick) {
+      next = incoming
+      live = false
+    }
+    const clock = incoming.round?.mystery?.clock
+    if (clock && next === previous && incoming.room.code === previous?.room.code &&
+        incoming.room.revision === previous.room.revision && incoming.round.attemptId === previous.round?.attemptId &&
+        clock.serverTime > previous.round.mystery?.clock?.serverTime) {
+      next = incoming
+      live = false
+    }
+    if (clock && next === incoming) {
+      next = { ...incoming, round: { ...incoming.round,
+        mystery: { ...incoming.round.mystery, receivedAt: performance.now() } } }
+    }
     if (next !== previous) {
+      if (live && previous?.role === 'child' && next.role === 'child' && previous.room.gameId === next.room.gameId &&
+          document.visibilityState === 'visible') {
+        const complete = previous.room.state !== 'FINISHED' && next.room.state === 'FINISHED'
+        const change = rewardChange(previous.rewards, next.rewards, next.room.revision, complete)
+        const sameAttempt = previous.round?.attemptId === next.round?.attemptId
+        if (change && (sameAttempt || change.kind === 'teacher' || complete)) setLiveReward(change)
+        else if (!sameAttempt || previous.room.state !== next.room.state || next.rewards?.sessionStars < previous.rewards?.sessionStars) {
+          setLiveReward(null)
+        }
+      } else setLiveReward(null)
+      const mystery = next.round?.mystery
+      if (!live || !mystery || next.round.attemptId !== previous?.round?.attemptId) setLiveMystery(null)
+      else if (document.visibilityState === 'visible') {
+        const success = mystery.correct === true && previous.round.mystery?.correct == null
+        const started = previous.round.mystery?.clock?.phase === 'READY' && ['RUNNING', 'MANUAL'].includes(mystery.clock?.phase)
+        const timer = mystery.clock
+        const auto = timer?.order?.length
+        const timedOpen = auto ? Math.floor(timer.elapsedMs * auto / timer.durationMs) : 0
+        const before = new Set([...(previous.round.mystery?.opened ?? []), ...(timer?.order?.slice(0, timedOpen) ?? [])])
+        const opened = (auto && mystery.correct == null ? timer.manualOpened : mystery.opened).filter(tile => !before.has(tile))
+        if (opened.length || success || started) {
+          const tiles = Object.fromEntries(opened.map((tile, index) => [tile,
+            success ? Math.round(index * Math.min(250, 38 * opened.length) / opened.length) : 0]))
+          setLiveMystery(current => ({ attemptId: next.round.attemptId, success: success || current?.success, started: started || current?.started,
+            tiles: { ...current?.tiles, ...tiles } }))
+        }
+      }
       if (live && previous?.room.state === 'ROUND_OPEN' && next.room.state === 'ROUND_REVEALED' && next.round &&
           next.round.attemptId === previous.round?.attemptId) {
-        setLiveReveal({ attemptId: next.round.attemptId, earnedStar: next.room.stars > previous.room.stars })
+        setLiveReveal({ attemptId: next.round.attemptId,
+          visible: document.visibilityState === 'visible' })
       } else if (!live || next.round?.attemptId !== previous?.round?.attemptId) {
         setLiveReveal(null)
       }
-      if (!live || next.room.state !== 'FINISHED') setLiveFinish(false)
+      if (!live || next.room.state !== 'FINISHED' || document.hidden) setLiveFinish(false)
       else if (previous?.role === 'child' && next.role === 'child' && previous.room.gameId === next.room.gameId &&
           previous.room.state !== 'FINISHED') setLiveFinish(true)
+      const stepId = next.intro?.stepId ?? next.round?.attemptId
+      if (live && next.role === 'child' && next.room.playerCount === 1 && stepId &&
+          (next.intro || next.room.mode === 'LISTEN_PICTURE')) {
+        const welcome = previous?.room.state === 'LOBBY'
+        const place = next.intro && next.intro.stepId !== previous?.intro?.stepId
+        const now = performance.now()
+        setLiveDesk(current => {
+          const motion = current?.stepId === stepId ? current : null
+          if (!welcome && !place) return motion
+          return {
+            ...motion, stepId,
+            ...(welcome && { welcomeAt: now }),
+            ...(place && { placeAt: now }),
+          }
+        })
+      } else setLiveDesk(null)
       latest.current = next
       setView(next)
+      if (next.role === 'ended') stopTransport.current?.()
     }
     return next
   }, [])
 
   useEffect(() => {
     let stopped = false
-    let socket, retry, heartbeat, checkingTimer, reconnectTimer, request, lastFrame
+    let socket, retry, heartbeat, checkingTimer, reconnectTimer, request, lastFrame, pollTimer
+    let reading = false
+    let fallback = false
+    let probing = false
     let delay = 450
     let status = 'connecting'
     const endpoint = '/api/rooms/' + code
@@ -45,10 +123,19 @@ export function useRoom(code) {
       setConnection(next)
     }
 
-    function disconnect() {
-      clearInterval(heartbeat)
+    function clearWatchdogs() {
       clearTimeout(checkingTimer)
       clearTimeout(reconnectTimer)
+      checkingTimer = reconnectTimer = undefined
+    }
+
+    function disconnect() {
+      pointerTransport.current = null
+      adventureTransport.current = null
+      pointerListener.current?.(null)
+      clearInterval(heartbeat)
+      clearWatchdogs()
+      probing = false
       if (socket) {
         socket.onclose = null
         socket.onmessage = null
@@ -57,52 +144,131 @@ export function useRoom(code) {
       }
     }
 
+    function stop() {
+      stopped = true
+      clearTimeout(retry)
+      clearTimeout(pollTimer)
+      request?.abort()
+      disconnect()
+    }
+
     function schedule() {
+      if (stopped || latest.current?.role === 'ended') {
+        stop()
+        return
+      }
       disconnect()
       clearTimeout(retry)
-      request?.abort()
       setLiveReveal(null)
       setLiveFinish(false)
-      if (stopped || latest.current?.role === 'ended') return
-      transition('reconnecting')
-      if (!navigator.onLine) return
-      retry = setTimeout(connect, delay)
-      delay = Math.min(delay * 2, 4000)
+      setLiveDesk(null)
+      setLiveMystery(null)
+      if (!navigator.onLine) {
+        request?.abort()
+        clearTimeout(pollTimer)
+        pollTimer = undefined
+        transition('offline')
+        return
+      }
+      if (status !== 'fallback') transition('reconnecting')
+      fallback = true
+      if (!reading && pollTimer == null) void readRoom()
+      retry = setTimeout(connect, delay + Math.random() * delay * .2)
+      delay = Math.min(delay * 2, 12000)
+    }
+
+    async function readRoom() {
+      if (reading || stopped || !navigator.onLine || latest.current?.role === 'ended') return
+      clearTimeout(pollTimer)
+      pollTimer = undefined
+      reading = true
+      request = new AbortController()
+      const signal = request.signal
+      try {
+        const view = latest.current
+        const keepPause = fallback && view?.role === 'teacher' && view.room.teacherSpeaking
+        const snapshot = await fetchJson(keepPause ? endpoint + '/heartbeat' : endpoint, keepPause ? {} : undefined, signal)
+        if (signal.aborted || stopped) return
+        if (accept(snapshot).role === 'ended') {
+          return
+        }
+        if (fallback) transition('fallback')
+      } catch (failure) {
+        if (signal.aborted || stopped) return
+        if (failure.code === 'ROOM_NOT_FOUND') {
+          stop()
+          setError(failure.code)
+          return
+        }
+        if (fallback) transition('offline')
+        else schedule()
+      } finally {
+        reading = false
+        if (fallback && !stopped && navigator.onLine && latest.current?.role !== 'ended') {
+          pollTimer = setTimeout(readRoom, fallbackInterval)
+        }
+      }
     }
 
     async function connect() {
       if (stopped || latest.current?.role === 'ended') return
       clearTimeout(retry)
-      disconnect()
-      request?.abort()
-      request = new AbortController()
-      const signal = request.signal
-      if (!navigator.onLine) {
+      if (!navigator.onLine) { schedule(); return }
+      if (!fallback) await readRoom()
+      else if (!reading && pollTimer == null) void readRoom()
+      if (stopped || latest.current?.role === 'ended' || !navigator.onLine || socket) return
+      clearTimeout(retry)
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      try {
+        socket = new WebSocket(protocol + '//' + location.host + '/ws/rooms/' + code)
+      } catch {
         schedule()
         return
       }
-      try {
-        const snapshot = await fetchJson(endpoint, undefined, signal)
-        if (signal.aborted || stopped || accept(snapshot).role === 'ended') return
-      } catch (failure) {
-        if (signal.aborted || stopped) return
-        if (failure.code === 'ROOM_NOT_FOUND') {
-          stopped = true
-          setError(failure.code)
+      let receivedSnapshot = false
+      let steerSequence = 0
+      adventureTransport.current = (run, leg, lane) => {
+        if (status !== 'connected' || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 512) return
+        socket.send('a ' + JSON.stringify({ run, leg, lane, sequence: ++steerSequence }))
+      }
+      pointerTransport.current = frame => {
+        if (status !== 'connected' || socket?.readyState !== WebSocket.OPEN || socket.bufferedAmount > 512) return false
+        socket.send('p ' + JSON.stringify(frame))
+        return true
+      }
+      socket.onmessage = (event) => {
+        if (event.data.startsWith('a ')) {
+          if (!receivedSnapshot) return
+          const { gameId, revision, telemetry } = JSON.parse(event.data.slice(2))
+          const current = latest.current
+          const race = current?.room.race
+          const adventure = race?.adventure
+          if (adventure && current.room.gameId === gameId && current.room.revision === revision &&
+              adventure.telemetry.phase === telemetry.phase && adventure.telemetry.tick < telemetry.tick) {
+            const updated = { ...adventure, telemetry }
+            const progress = adventure.complete ? 1 : Math.min(.99, telemetry.distance / telemetry.finish)
+            const next = { ...current, room: { ...current.room, race: { ...race, adventure: updated, progress } } }
+            latest.current = next
+            setView(next)
+            watchFrames()
+            if (status === 'checking') transition('connected')
+          }
           return
         }
-        schedule()
-        return
-      }
-
-      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-      socket = new WebSocket(protocol + '//' + location.host + '/ws/rooms/' + code)
-      let receivedSnapshot = false
-      socket.onmessage = (event) => {
+        if (event.data.startsWith('p ')) {
+          if (receivedSnapshot && status === 'connected' && latest.current?.role === 'child') {
+            const frame = JSON.parse(event.data.slice(2))
+            if (samePointerScope(frame, pointerScope(latest.current))) pointerListener.current?.(frame)
+          }
+          return
+        }
         const snapshot = accept(JSON.parse(event.data), receivedSnapshot && status === 'connected')
         receivedSnapshot = true
+        fallback = false
+        clearTimeout(pollTimer)
+        pollTimer = undefined
+        request?.abort()
         if (snapshot.role === 'ended') {
-          disconnect()
           return
         }
         watchFrames()
@@ -122,26 +288,47 @@ export function useRoom(code) {
 
     function watchFrames() {
       lastFrame = Date.now()
-      clearTimeout(checkingTimer)
-      clearTimeout(reconnectTimer)
+      probing = false
+      armWatchdogs()
+    }
+
+    function armWatchdogs() {
+      clearWatchdogs()
+      if (document.visibilityState === 'hidden') return
+      const elapsed = probing ? 0 : Date.now() - lastFrame
       checkingTimer = setTimeout(() => {
+        if (document.visibilityState === 'hidden') return
         if (status === 'connected' || status === 'connecting') transition('checking')
-      }, checkingAfter)
-      reconnectTimer = setTimeout(schedule, reconnectAfter)
+      }, Math.max(0, checkingAfter - elapsed))
+      reconnectTimer = setTimeout(() => {
+        if (document.visibilityState !== 'hidden') schedule()
+      }, Math.max(0, reconnectAfter - elapsed))
     }
 
     function revalidate() {
       if (!navigator.onLine || stopped || latest.current?.role === 'ended') return
-      if (status !== 'reconnecting') transition('checking')
-      void connect()
+      if (status === 'connected') transition('checking')
+      void readRoom()
     }
 
     function resume() {
-      if (status === 'connected' || socket) revalidate()
+      if (document.visibilityState === 'hidden' || !navigator.onLine || !socket) return
+      if (socket.readyState === WebSocket.CONNECTING || Date.now() - lastFrame < checkingAfter) {
+        if (!reconnectTimer) armWatchdogs()
+      } else if (socket.readyState === WebSocket.OPEN && !probing) {
+        probing = true
+        transition('checking')
+        armWatchdogs()
+        socket.send('sync')
+      }
     }
 
     function visibilityChange() {
       if (document.visibilityState === 'visible') resume()
+      else {
+        clearWatchdogs()
+        probing = false
+      }
     }
 
     function pageShow(event) {
@@ -149,10 +336,12 @@ export function useRoom(code) {
     }
 
     refresh.current = revalidate
+    stopTransport.current = stop
     ready.current = () => {
+      if (status === 'fallback') return navigator.onLine
       if (status !== 'connected') return false
       if (Date.now() - lastFrame < checkingAfter) return true
-      revalidate()
+      resume()
       return false
     }
     window.addEventListener('online', connect)
@@ -163,11 +352,9 @@ export function useRoom(code) {
     document.addEventListener('resume', resume)
     connect()
     return () => {
-      stopped = true
-      clearTimeout(retry)
-      request?.abort()
-      disconnect()
+      stop()
       refresh.current = null
+      stopTransport.current = null
       ready.current = null
       window.removeEventListener('online', connect)
       window.removeEventListener('offline', schedule)
@@ -181,14 +368,17 @@ export function useRoom(code) {
   async function send(action, body, signal) {
     if (!ready.current?.()) throw new RequestError('ROOM_SYNCING')
     try {
-      return accept(await fetchJson('/api/rooms/' + code + '/' + action, body, signal))
+      const snapshot = await fetchJson('/api/rooms/' + code + '/' + action, body, signal)
+      return accept(snapshot, action === 'choices' || action === 'commands' && snapshot.room.mode === 'WORD_RACE'
+        || ['commands', 'buzz', 'mystery-answer'].includes(action) && Boolean(snapshot.round?.mystery))
     } catch (failure) {
-      if (!signal?.aborted && ['STALE_ATTEMPT', 'STALE_GAME', 'STALE_PAUSE', 'TEACHER_SPEAKING', 'INVALID_STATE', 'NETWORK'].includes(failure.code)) {
+      if (!signal?.aborted && ['STALE_ATTEMPT', 'STALE_GAME', 'STALE_PAUSE', 'STALE_LETTER', 'TEACHER_SPEAKING', 'INVALID_STATE', 'NETWORK'].includes(failure.code)) {
         refresh.current?.()
       }
       throw failure
     }
   }
 
-  return { view, error, connection, connected: connection === 'connected', liveReveal, liveFinish, send }
+  return { view, error, connection, connected: connection === 'connected' || connection === 'fallback', liveReveal, liveFinish, liveDesk,
+    liveMystery, liveReward, send, sendPointer, pointerListener, steerAdventure }
 }

@@ -1,0 +1,146 @@
+.room-frame .child-room-content:has(> .student-waiting) {
+  inline-size: min(94%, 87rem);
+  padding-block: clamp(.6rem, 2vw, 1.4rem);
+}
+.student-waiting {
+  --wall: color-mix(in srgb, var(--surface-raised) 72%, var(--season-glow, var(--brand-soft)));
+  --floor: color-mix(in srgb, var(--surface) 64%, var(--season-tint, var(--accent)));
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  grid-template: "hud" auto "welcome" auto "sidekick" auto / minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.5rem, 2vw, 1rem);
+  padding: clamp(.65rem, 2.7vw, 2.5rem);
+  border-radius: clamp(1.25rem, 3vw, 2.75rem);
+  background: radial-gradient(circle at 16% 17%, var(--surface-raised), transparent 38%), var(--wall);
+}
+.student-waiting::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 4px 4px, color-mix(in srgb, var(--brand) 12%, transparent) 1.5px, transparent 2px) 0 0 / 33px 33px,
+    linear-gradient(to bottom, transparent 74%, color-mix(in srgb, var(--brand) 11%, var(--floor)) 74% 75%, var(--floor) 75%);
+  pointer-events: none;
+}
+.student-waiting > .reward-hud { grid-area: hud; margin: 0; justify-self: center; }
+.student-waiting > .child-lobby {
+  grid-area: welcome;
+  inline-size: 100%;
+  max-inline-size: none;
+  padding: clamp(.9rem, 3vw, 2.7rem);
+  border-radius: clamp(1rem, 2.4vw, 2rem);
+  background: var(--surface-raised);
+  box-shadow: 0 .35rem 0 color-mix(in srgb, var(--brand) 12%, transparent), 0 1rem 2rem #27211813;
+  overflow-wrap: anywhere;
+}
+.student-waiting .child-lobby h1 {
+  margin: 0;
+  color: var(--brand-strong);
+  font-size: clamp(1.55rem, 3.6vw, 3.55rem);
+  line-height: 1.07;
+}
+.lobby-host { margin: .4rem 0 0; color: var(--ink-muted); font-size: clamp(.98rem, 2vw, 1.28rem); font-weight: 650; }
+.lobby-profile { display: grid; justify-items: center; gap: .35rem; margin-block: .7rem .45rem; }
+.lobby-profile > .animal-disc {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(4.5rem, 13vw, 9.5rem);
+  block-size: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 .18rem 0 var(--line);
+  animation: lobby-avatar-in .32s ease-out both;
+}
+.lobby-profile .animal-disc svg { inline-size: 77%; }
+.lobby-profile strong { color: var(--brand-strong); font-size: clamp(1.18rem, 2vw, 1.62rem); }
+.lobby-joined { display: flex; align-items: center; justify-content: center; gap: .2rem; color: var(--success); font-weight: 800; }
+@keyframes lobby-avatar-in { from { transform: scale(.92); } 65% { transform: scale(1.04); } }
+.student-waiting .lobby-wait-status {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  margin: .35rem 0 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.lobby-wait-dots { display: inline-flex; flex: none; gap: .18rem; }
+.lobby-wait-dots i { inline-size: .32rem; block-size: .32rem; border-radius: 50%; background: var(--brand); animation: lobby-wait 1.2s 3; }
+.lobby-wait-dots i:nth-child(2) { animation-delay: .14s; }
+.lobby-wait-dots i:nth-child(3) { animation-delay: .28s; }
+@keyframes lobby-wait { 45% { transform: translateY(-3px); opacity: .6; } }
+.student-waiting .lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .45rem;
+  margin-top: .7rem;
+}
+.student-waiting .child-lobby .lobby-actions .button {
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: .35rem .75rem;
+  border-radius: .8rem;
+  font-size: .925rem;
+}
+.lobby-friends { margin-block-start: .9rem; }
+.lobby-friends h2 { margin: 0; font-size: 1rem; color: var(--brand-strong); }
+.lobby-classmates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .4rem;
+  max-block-size: 11rem;
+  overflow-y: auto;
+  margin: .35rem 0 0;
+  padding: .2rem;
+  list-style: none;
+}
+.lobby-classmates li { flex: 0 1 5.5rem; min-inline-size: 0; display: grid; justify-items: center; align-content: start; gap: .12rem; padding: .35rem; border-radius: .8rem; background: var(--surface); }
+.lobby-classmates .animal-disc { inline-size: min(100%, 2.8rem); block-size: auto; aspect-ratio: 1; }
+.lobby-classmates .animal-disc svg { inline-size: 78%; }
+.lobby-classmates strong { font-size: .9rem; }
+.student-waiting > .classroom-sidekick { align-self: end; }
+.student-waiting .classroom-dialogue { min-block-size: 5.1rem; }
+.student-waiting .classroom-dialogue:has(.classroom-dialogue-out) .classroom-dialogue-copy:not(.classroom-dialogue-out) { animation-delay: .08s; }
+.student-waiting .classroom-dialogue .classroom-dialogue-out { animation-duration: .1s; }
+.student-waiting .classroom-character { --character-height: clamp(5rem, 22vw, 8rem); }
+.student-waiting .classroom-character-art .quest-mascot-frame img { block-size: 100%; inset-block-end: 0; }
+.student-waiting .classroom-star-slot { inset-block-start: 3%; }
+.theme-motifs-waiting {
+  z-index: -1;
+  overflow: clip;
+  border-radius: inherit;
+}
+.theme-motifs-waiting svg { inline-size: var(--motif-size, clamp(2.3rem, 8vw, 7rem)); block-size: auto; opacity: .55; }
+.theme-motifs-waiting svg:nth-child(1) { inset: auto 1.8% 1.7% auto; transform: rotate(-7deg); }
+.theme-motifs-waiting svg:nth-child(2) { inset: auto 10% 0 auto; transform: rotate(9deg); --motif-size: clamp(1.6rem, 5vw, 4.2rem); }
+.theme-motifs-waiting svg:nth-child(3) { inset: 3% 5% auto auto; --motif-size: clamp(2rem, 6vw, 5.5rem); opacity: .38; }
+[data-room-theme='MID_AUTUMN'] .theme-motifs-waiting svg:nth-child(1),
+[data-room-theme='TET'] .theme-motifs-waiting svg:nth-child(1) { inset: 1% auto auto 1%; }
+
+@media (min-width: 820px) {
+  .student-waiting {
+    grid-template: "hud sidekick" auto "welcome sidekick" auto / minmax(0, 63fr) minmax(0, 37fr);
+    align-content: center;
+    min-block-size: clamp(29rem, 80dvh, 56rem);
+  }
+  .student-waiting > .classroom-sidekick { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .5rem; }
+  .student-waiting .classroom-dialogue { min-block-size: 6.5rem; justify-self: center; padding-inline: 1.2rem; }
+  .student-waiting .classroom-dialogue::after { inset: auto 46% -.43rem auto; border-block-start: 0; border-block-end: 2px solid var(--bubble-edge); }
+  .student-waiting .classroom-dialogue strong { font-size: clamp(1.3rem, 2.4vw, 2rem); }
+  .student-waiting .classroom-character { --character-height: clamp(14rem, 45dvh, 32rem); inline-size: 100%; }
+  .student-waiting .classroom-star-slot { inset: 22% auto auto 8%; }
+}
+@media (max-width: 819px) {
+  .student-waiting { grid-template-areas: "hud" "sidekick" "welcome"; }
+  .theme-motifs-waiting svg:nth-child(2) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lobby-profile > .animal-disc, .lobby-wait-dots i { animation: none; }
+}
+[data-reduce-motion] :is(.lobby-profile > .animal-disc, .lobby-wait-dots i) { animation: none; }

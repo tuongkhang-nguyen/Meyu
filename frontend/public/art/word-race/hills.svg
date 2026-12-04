@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 190" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#9ed3b1"/><stop offset="1" stop-color="#d5e7aa"/></linearGradient>
+    <linearGradient id="jade" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#66b69f"/><stop offset="1" stop-color="#a9d2a4"/></linearGradient>
+    <linearGradient id="sunlit" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#7bbf8b"/><stop offset="1" stop-color="#b4d59a"/></linearGradient>
+  </defs>
+  <path d="M0 93C92 93 140 13 252 21c81 6 123 72 218 63 76-7 114-68 199-73 108-7 157 88 259 91 66 2 132-9 192-9v97H0Z" fill="url(#mist)"/>
+  <path d="M0 131c77 0 99-25 168-54 62-27 122-42 176-7 63 41 93 68 170 63 86-6 133-38 192-69 83-43 143-20 200 15 76 45 143 52 214 52v59H0Z" fill="url(#jade)"/>
+  <path d="M127 97c76-29 138-70 207-33 17 9 30 20 49 33-70-23-123-25-183 3-38 18-70 24-96 22m608-58c76-39 134-22 190 12l38 22c-89-15-117-59-228-34" fill="#c4deb0" opacity=".46"/>
+  <path d="M0 147c119 0 157-28 253-31 116-4 133 41 244 32 103-8 159-49 243-45 87 4 101 38 202 42 69 3 127 2 178 2v43H0Z" fill="url(#sunlit)"/>
+  <path d="M65 151c76-7 126-28 195-27m348 16c62-23 112-29 163-23m130 30c62 9 119 5 169 4" fill="none" stroke="#d9e6ae" stroke-width="3" stroke-linecap="round" opacity=".56"/>
+</svg>

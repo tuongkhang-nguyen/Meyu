@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 512 256">
+  <defs>
+    <linearGradient id="wood" x2=".18" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#e69a51"/><stop offset=".34" stop-color="#b16338"/><stop offset=".7" stop-color="#80412c"/><stop offset="1" stop-color="#5f312a"/>
+    </linearGradient>
+    <linearGradient id="lid" x1=".04" x2=".72" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffbd66"/><stop offset=".4" stop-color="#c97741"/><stop offset="1" stop-color="#793f2e"/>
+    </linearGradient>
+    <linearGradient id="side" x2="1" y2=".94" gradientUnits="objectBoundingBox">
+      <stop stop-color="#b56c47"/><stop offset=".55" stop-color="#83442e"/><stop offset="1" stop-color="#502a26"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".1" x2=".9" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff3a7"/><stop offset=".31" stop-color="#ffcc5b"/><stop offset=".58" stop-color="#dd9230"/><stop offset=".79" stop-color="#a85b26"/><stop offset="1" stop-color="#ffc74f"/>
+    </linearGradient>
+    <linearGradient id="inner" x2=".12" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#2e2026"/><stop offset=".8" stop-color="#773c21"/><stop offset="1" stop-color="#ec9950"/>
+    </linearGradient>
+    <g id="rivet">
+      <circle cy="1" r="4" fill="#904d23"/><circle r="3" fill="#fff0a1"/><path d="M-1 1.5Q1.5 1.5 2-1" fill="none" stroke="#db942b" stroke-width="1.2"/>
+    </g>
+  </defs>
+  <!-- The first square is the box. The second is a separate lid with the same hinge point. -->
+  <g stroke-linejoin="round">
+    <path d="M28 116l156 7 46-33-6 115-41 29-150-8z" fill="url(#wood)" stroke="#4a2d30" stroke-width="7"/>
+    <path d="M183 125l47-35-6 115-41 29z" fill="url(#side)" stroke="#6e3d2d" stroke-width="3"/>
+    <path d="M29 116l48-33 152 7-45 36z" fill="#a7572c" stroke="#6b3b27" stroke-width="4"/>
+    <path d="M44 114l37-23 130 5-33 22z" fill="url(#inner)" stroke="#ffe2a0" stroke-opacity=".7" stroke-width="2.5"/>
+    <g fill="none" stroke-linecap="round">
+      <path d="M45 151q37 3 69 7t59 0M47 180q34 4 80 5l43 0M45 208q45 6 71 6t52 1M193 157l24-16m-24 43 24-16m-24 40 26-18" stroke="#562c27" stroke-width="3" opacity=".65"/>
+      <path d="M52 140q27-2 57 5m34 27 20 1m-105 22q32 3 61 4m79-52 14-11m-14 58 14-10" stroke="#f1a259" stroke-width="2.2" opacity=".5"/>
+      <path d="M67 167q18-7 35 0-18 6-29 3m66 35q9-4 19 0m46-42 5-4" stroke="#ed9a54" stroke-width="1.7" opacity=".45"/>
+    </g>
+    <path d="M29 116l155 8 46-33-1 12-44 35-154-8zm4 97 151 8 40-29v13l-41 31-150-9z" fill="url(#gold)" stroke="#9b562c" stroke-width="2"/>
+    <path d="M35 130l15 1 4 95-16-1zm125 6 17 1-1 96-16-1zm43-12 12-9-4 96-12 9z" fill="url(#gold)" stroke="#92522b" stroke-width="2"/>
+    <path d="M40 135l4 83m121-75 1 78" fill="none" stroke="#ffe7a0" stroke-width="2"/>
+    <use href="#rivet" x="43" y="140"/><use href="#rivet" x="45" y="214"/><use href="#rivet" x="167" y="147"/>
+    <use href="#rivet" x="167" y="219"/><use href="#rivet" x="207" y="197"/>
+    <path d="M83 122l39 1 2 30q-16 21-39 3z" fill="url(#gold)" stroke="#914828" stroke-width="3"/>
+    <path d="M98 140a5.4 5.4 0 1 1 7 5l2 8-9-1 1-8z" fill="#643526"/>
+    <path d="M88 127l28 1m-25 27 4 3" stroke="#fff1aa" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(256)" stroke-linejoin="round">
+    <path d="M29 116l45-35q14-46 44-51l85 6q25 5 27 54l-46 35z" fill="url(#lid)" stroke="#4e3030" stroke-width="6"/>
+    <path d="M183 125q-3-39-18-52l38-37q25 5 27 54z" fill="url(#side)" stroke="#6b3d30" stroke-width="2.5"/>
+    <path d="M30 115q9-43 33-51l101 8q17 12 20 52z" fill="url(#lid)" stroke="#8f492d" stroke-width="2.5"/>
+    <path d="M35 100q12-20 25-24l107 7m-124 13q36 2 70 5t59 4m-118 1q29 3 43 2m58-45 29-21m10 33 25-21" fill="none" stroke="#65352a" stroke-width="2.6" opacity=".48" stroke-linecap="round"/>
+    <path d="M51 80q15-9 74-4m-78 27q24 4 33 2m52 3 27 2m25-48 16-14" fill="none" stroke="#ffca74" stroke-linecap="round" stroke-width="2.5" opacity=".7"/>
+    <path d="M28 108l155 9 46-32 2 9-46 36-157-8z" fill="url(#gold)" stroke="#995126" stroke-width="2.5"/>
+    <path d="M35 109q9-38 30-47l45-33 13 2-44 34q-20 8-29 45zm125 8q-1-28-15-44l44-38 16 1-42 38q14 18 14 44z" fill="url(#gold)" stroke="#9e5b2d" stroke-width="2"/>
+    <path d="M39 113l134 8m-131-17q7-27 24-37m100 47q-1-22-9-33" fill="none" stroke="#fff1ac" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M88 103q16-5 31 2l-1 21-30-2z" fill="url(#gold)" stroke="#9a5228" stroke-width="2"/>
+    <path d="M93 108q11-3 20 1" stroke="#fff2a8" fill="none" stroke-width="2"/>
+    <use href="#rivet" x="44" y="101"/><use href="#rivet" x="62" y="73"/><use href="#rivet" x="168" y="105"/><use href="#rivet" x="155" y="77"/>
+  </g>
+</svg>

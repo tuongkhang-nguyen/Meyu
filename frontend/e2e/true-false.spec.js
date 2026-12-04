@@ -3,7 +3,6 @@ import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js
 
 test('a two-card lesson plays both matching and mismatched pictures', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
-  await teacher.getByRole('button', { name: 'Mở thư viện', exact: true }).click()
   await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
   const cards = [
     { word: 'red apple', picture: { kind: 'EMOJI', value: '🍎' } },
@@ -13,11 +12,12 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
     headers: { Origin: baseURL }, data: { name: 'Fruit Match', cards },
   })
   expect(response.status()).toBe(201)
-  await teacher.goto(baseURL + '/lessons/' + (await response.json()).id)
-  await teacher.getByRole('radio', { name: '3 phương án' }).check()
+  await teacher.goto(baseURL + '/lessons/' + (await response.json()).id + '?choices=3')
+  await expect(teacher.getByRole('radio', { name: '3 phương án' })).toBeChecked()
+  await expect(teacher.getByRole('radio', { name: '3 phương án' })).toBeDisabled()
+  await expect(teacher.getByRole('button', { name: 'Tạo phòng', exact: true })).toBeDisabled()
   await teacher.getByRole('radio', { name: 'Đúng/Sai nhanh' }).check()
-  await expect(teacher.getByRole('radio', { name: '2 phương án' })).toBeChecked()
-  await expect(teacher.getByRole('radio', { name: '2 phương án' })).toBeDisabled()
+  await expect(teacher.getByRole('radio', { name: '2 phương án' })).toHaveCount(0)
   await teacher.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
   await nameTeacher(teacher)
   const invite = await inviteLink(teacher)
@@ -48,7 +48,7 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
       await showAnswers(teacher, 1)
       await expect(child.getByRole('heading', { name: `Đáp án là ${expected}!` })).toBeVisible()
       await expect(child.getByRole('region', { name: 'Thẻ đáp án' })).toContainText(card.word)
-      await expect(child.getByRole('img', { name: `${index + 1} trên 2 sao` })).toBeVisible()
+      await expect(child.locator('.reward-strip').getByText((index * 2) + ' sao trò chơi', { exact: true })).toBeVisible()
       await teacher.getByRole('button', { name: index === 0 ? 'Câu tiếp theo' : 'Hoàn thành bài', exact: true }).click()
     }
     expect(answers.sort()).toEqual(['Sai', 'Đúng'])

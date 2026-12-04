@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="625" viewBox="0 0 1000 625">
+  <defs>
+    <linearGradient id="wall" x2=".6" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fbede5"/><stop offset="1" stop-color="#e4ddef"/></linearGradient>
+    <linearGradient id="floor" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#cda59b"/><stop offset="1" stop-color="#f1d6bd"/></linearGradient>
+    <linearGradient id="wood" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f6e1c6"/><stop offset="1" stop-color="#d7ab8a"/></linearGradient>
+    <linearGradient id="cover" x2=".4" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#eeedf8"/><stop offset="1" stop-color="#baaedb"/></linearGradient>
+    <linearGradient id="oak-shadow" x2=".6" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b58a79"/><stop offset="1" stop-color="#e9cbb0"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#fff8dc" stop-opacity=".86"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shadow"><stop stop-color="#654959" stop-opacity=".35"/><stop offset="1" stop-color="#654959" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="background">
+    <path d="M0 0h1000v417H0z" fill="url(#wall)"/>
+    <ellipse cx="397" cy="88" rx="425" ry="227" fill="url(#light)"/>
+    <path d="M0 401h1000v224H0z" fill="url(#floor)"/>
+    <path d="M0 382h1000v23H0z" fill="#baadcc"/>
+    <path d="M0 382h1000" stroke="#eee2ef" stroke-width="3"/>
+    <path d="M98 404 0 549m234-145-78 221m253-221-9 221m185-221 51 221m174-221 140 221M0 460h1000M0 531h1000M0 602h1000" fill="none" stroke="#b4867c" stroke-width="2" opacity=".24"/>
+    <ellipse cx="277" cy="568" rx="186" ry="42" fill="#b78b99" opacity=".20"/>
+    <ellipse cx="277" cy="561" rx="186" ry="42" fill="#d5a9bc"/>
+    <ellipse cx="277" cy="561" rx="169" ry="31" fill="#eac8d4" stroke="#f9dfe1" stroke-width="2"/>
+  </g>
+  <g id="architecture">
+    <path d="M35 260q196-17 386 4m0-24q92-9 187 2" fill="none" stroke="#faf1e2" stroke-width="4" opacity=".58"/>
+    <path d="M80 209v-9m299 9v-9" stroke="#a28da0" stroke-linecap="round" stroke-width="12" opacity=".55"/>
+    <ellipse cx="815" cy="424" rx="174" ry="28" fill="url(#shadow)"/>
+    <path d="M659 398V159q0-29 26-29h268q25 0 25 27v241z" fill="#9b7b91" opacity=".33"/>
+    <path d="M654 398V153q0-25 28-25h267q24 0 24 25v245z" fill="url(#wood)" stroke="#caa085" stroke-width="2"/>
+    <rect x="665" y="170" width="297" height="110" rx="13" fill="url(#oak-shadow)"/>
+    <path d="M681 178h259" stroke="#e8c9b0" stroke-width="3" opacity=".6"/>
+    <path d="M666 292h141v95H666zm151 0h144v95H817z" fill="#e2bac0" stroke="#c99eac" stroke-width="2"/>
+    <path d="M788 320v21m49-21v21" stroke="#f9e9de" stroke-linecap="round" stroke-width="5"/>
+    <path d="M673 399v16m281-16v16" stroke="#b3877e" stroke-linecap="round" stroke-width="9"/>
+  </g>
+  <g id="surfaces">
+    <path id="shelf" data-support-y="188" d="M76 180h304l13 12q3 5-7 9H70q-10 0-6-7z" fill="url(#wood)"/>
+    <path id="wardrobe-display" data-support-y="275" d="M670 266h287l10 10q2 4-7 9H667q-9-1-7-7z" fill="url(#wood)"/>
+    <ellipse cx="287" cy="466" rx="256" ry="39" fill="url(#shadow)"/>
+    <path d="M68 396v-81q0-28 22-32h261q24 2 27 25v88z" fill="#b9abc8" stroke="#aa96b7" stroke-width="3"/>
+    <path d="M84 337v-19q0-18 18-20h236q20 0 22 15v23z" fill="#d7c9e2"/>
+    <path d="M60 403h489v44q-4 10-17 12H76q-14-1-16-13z" fill="url(#wood)" stroke="#c79d8c" stroke-width="2"/>
+    <path d="M89 450v20m423-20v20" stroke="#b58578" stroke-linecap="round" stroke-width="12"/>
+    <path id="bed" data-support-y="412.5" d="M121 344h273q22 0 39 12l106 44q19 15 10 25-6 6-20 7H81q-28-1-27-16 0-8 12-18l43-46q4-6 12-8z" fill="url(#cover)" stroke="#b3a3ca" stroke-width="2"/>
+    <path d="M74 414q53-12 172-9t283 15" fill="none" stroke="#f0e7fa" stroke-width="3" opacity=".8"/>
+    <ellipse cx="602" cy="451" rx="61" ry="19" fill="url(#shadow)"/>
+    <path d="M554 395h91v47q-2 7-9 7h-72q-8 0-10-8z" fill="#e9c6c2" stroke="#c79799" stroke-width="2"/>
+    <path d="M568 404h64v24h-64z" fill="#e1b5b4" stroke="#cb9b9d" stroke-width="2"/>
+    <path d="M594 414h12" stroke="#f9efe3" stroke-width="4" stroke-linecap="round"/>
+    <path id="table" data-support-y="388" d="M558 380h83l11 10q4 6-6 9h-92q-8-1-6-7z" fill="url(#wood)"/>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 144">
+  <rect width="320" height="144" rx="18" fill="#ffe8b8"/>
+  <path d="M0 112q44-24 104 0t110 0 106 4v28H0z" fill="#f5bd75"/>
+  <path d="M17 55q10-17 24-6 15-8 25 6h23m148-29q12-17 26-5 16-12 28 5h15" fill="none" stroke="#fff7e5" stroke-width="7" stroke-linecap="round"/>
+  <path d="M22 144Q58 94 77 28m-47 86q26-20 63-25m-45-3L38 43m20 23 41-21" fill="none" stroke="#99524d" stroke-width="5" stroke-linecap="round"/>
+  <defs><g id="flower"><path fill="#fff18b" d="M0-4c-13-9-5-19 0-9 8-9 16-1 7 6 13 0 12 11 2 9 6 11-5 15-8 5-7 10-16 4-8-4-12 1-12-10-2-10z"/><circle r="3" fill="#df7430"/></g></defs>
+  <use href="#flower" x="76" y="29"/><use href="#flower" x="40" y="50"/><use href="#flower" x="97" y="44"/><use href="#flower" x="91" y="91"/><use href="#flower" x="36" y="108"/>
+  <g transform="rotate(-14 181 91)"><rect x="154" y="52" width="56" height="76" rx="8" fill="#b52f35"/><path d="M155 62l27 26 27-26" fill="none" stroke="#ffbd5a" stroke-width="2"/><circle cx="182" cy="88" r="9" fill="#ffd775"/><path d="M179 88h6m-3-3v6" stroke="#a22a32" stroke-width="2"/></g>
+  <g transform="rotate(12 234 87)"><rect x="208" y="44" width="53" height="77" rx="8" fill="#d64c3e"/><path d="M209 54l26 26 25-26" fill="none" stroke="#ffd775" stroke-width="2"/><circle cx="235" cy="81" r="8" fill="#ffdb86"/></g>
+  <g fill="#bd543d"><path d="M125 40l4 7 7 4-7 4-4 7-4-7-7-4 7-4zm156 51 3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/></g>
+</svg>

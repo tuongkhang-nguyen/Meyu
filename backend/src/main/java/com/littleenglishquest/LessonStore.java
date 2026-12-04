@@ -52,7 +52,7 @@ class LessonStore {
         return suggestions;
     }
 
-    private List<Lesson> orderedLessons() {
+    synchronized List<Lesson> orderedLessons() {
         try {
             Files.createDirectories(directory);
             try (var paths = Files.list(directory)) {
@@ -74,7 +74,7 @@ class LessonStore {
     }
 
     synchronized Lesson create(Lesson.Draft draft) {
-        return write(new Lesson(UUID.randomUUID(), draft, clock.instant()));
+        return write(new Lesson(UUID.randomUUID(), draft, clock.instant(), 1L));
     }
 
     synchronized Lesson createReview(UUID id, String lessonName, List<Lesson.Card> cards) {
@@ -85,14 +85,21 @@ class LessonStore {
         String prefix = "Ôn: ";
         String suffix = " · " + LocalDate.now(clock.withZone(REVIEW_ZONE)).format(REVIEW_DATE);
         String name = fitName(lessonName, 100 - prefix.length() - suffix.length());
-        return write(new Lesson(id, new Lesson.Draft(prefix + name + suffix, "", List.copyOf(cards)), clock.instant()));
+        return write(new Lesson(id, new Lesson.Draft(prefix + name + suffix, "", List.copyOf(cards)), clock.instant(), 1L));
     }
 
-    synchronized Lesson update(UUID id, Lesson.Draft draft) {
-        if (!Files.isRegularFile(lessonPath(id))) {
-            throw new RoomError(NOT_FOUND, "LESSON_NOT_FOUND");
+    synchronized Lesson requireRevision(UUID id, Long revision) {
+        Lesson current = get(id);
+        if (!current.revision().equals(revision)) {
+            throw new RoomError(CONFLICT, "LESSON_CHANGED");
         }
-        return write(new Lesson(id, draft, clock.instant()));
+        return current;
+    }
+
+    synchronized Lesson update(UUID id, Long revision, Lesson.Draft draft) {
+        Lesson current = requireRevision(id, revision);
+        if (current.draft().equals(draft)) return current;
+        return write(new Lesson(id, draft, clock.instant(), current.revision() + 1));
     }
 
     synchronized Lesson duplicate(UUID id) {

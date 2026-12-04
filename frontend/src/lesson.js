@@ -3,9 +3,9 @@ export const maxLessonCards = 30
 
 export const lessonGameGroups = [
   { id: 'listen', label: 'Nghe', modes: ['LISTEN_PICTURE'] },
-  { id: 'look', label: 'Nhìn', modes: ['PICTURE_WORD', 'MEANING_WORD', 'TRUE_FALSE', 'SENTENCE_FRAME'] },
-  { id: 'speak', label: 'Nói', modes: ['SAY_IT'] },
-  { id: 'group', label: 'Chơi nhóm', modes: ['RELAY'] },
+  { id: 'look', label: 'Nhìn', modes: ['PICTURE_WORD', 'WORD_RACE', 'MEANING_WORD', 'TRUE_FALSE', 'SENTENCE_FRAME', 'GUESS_PICTURE'] },
+  { id: 'spell', label: 'Đánh vần', modes: ['MISSING_LETTERS'] },
+  { id: 'speak', label: 'Nói', modes: ['LUCKY_WHEEL'] },
 ]
 
 const pictureModes = ['LISTEN_PICTURE', 'PICTURE_WORD', 'TRUE_FALSE', 'SAY_IT', 'RELAY']
@@ -35,7 +35,8 @@ export function draftChecklist(cards) {
   return {
     count: cards.length,
     words: cards.filter(card => !card.word?.trim()),
-    pictures: cards.filter(card => !card.picture),
+    letterWords: cards.filter(card => card.word?.trim() && !/^[a-z]+(?:[ '’-]+[a-z]+)*$/i.test(card.word.trim())),
+    pictures: cards.filter(card => !card.picture || card.picture.kind === 'PLACEHOLDER'),
     meanings: cards.filter(card => !card.meaning?.trim()),
     blanks: cards.filter(card => {
       const prompt = card.readPrompt ?? ''
@@ -45,14 +46,26 @@ export function draftChecklist(cards) {
   }
 }
 
-export function gameReadiness(mode, count, draft) {
-  const minimum = mode === 'RELAY' ? 4 : mode === 'SAY_IT' ? 1 : mode === 'TRUE_FALSE' ? 2 : count
-  const needsPictures = pictureModes.includes(mode)
-  const requirement = `Từ ${minimum} thẻ${needsPictures ? ' có hình' : mode === 'MEANING_WORD' ? ' có nghĩa' : ''}` +
+export function minimumCards(mode, count) {
+  if (mode === 'WORD_RACE') return 0
+  return mode === 'RELAY' ? 4 : ['SAY_IT', 'MISSING_LETTERS', 'GUESS_PICTURE'].includes(mode) ? 1
+    : ['TRUE_FALSE', 'FIND_OBJECTS', 'LUCKY_WHEEL'].includes(mode) ? 2 : count
+}
+
+export function gameReadiness(mode, count, draft, letters, allowDefaultImages = false) {
+  const spelling = mode === 'MISSING_LETTERS'
+  const mystery = mode === 'GUESS_PICTURE'
+  const minimum = minimumCards(mode, count)
+  if (mode === 'WORD_RACE') {
+    return { requirement: 'Có ít nhất một câu hỏi hợp lệ trong các dạng đã chọn', missing: [], minimum }
+  }
+  const needsPictures = !allowDefaultImages && (pictureModes.includes(mode) || (spelling && (letters?.difficulty ?? 'EASY') === 'EASY'))
+  const requirement = `Từ ${minimum} thẻ${needsPictures || mystery ? ' có hình' : mode === 'MEANING_WORD' ? ' có nghĩa' : ''}` +
     (mode === 'SENTENCE_FRAME' ? ' · mỗi câu có một chỗ trống ___' : '')
   const missing = [
-    draft.count < minimum && `Thiếu ${minimum - draft.count} thẻ`,
+    (mystery ? draft.count - draft.pictures.length : draft.count) < minimum && (mystery ? 'Cần ít nhất 1 từ có hình' : `Thiếu ${minimum - draft.count} thẻ`),
     draft.words.length > 0 && `${draft.words.length} thẻ thiếu từ`,
+    spelling && draft.letterWords?.length > 0 && `${draft.letterWords.length} thẻ có từ không hợp lệ`,
     needsPictures && draft.pictures.length > 0 && `${draft.pictures.length} thẻ thiếu hình`,
     mode === 'MEANING_WORD' && draft.meanings.length > 0 && `${draft.meanings.length} thẻ thiếu nghĩa`,
     mode === 'SENTENCE_FRAME' && draft.blanks.length > 0 && `${draft.blanks.length} câu cần đúng một chỗ trống`,
@@ -61,7 +74,7 @@ export function gameReadiness(mode, count, draft) {
 }
 
 export function lessonRoomDefaults(cardCount) {
-  return { introduceWords: cardCount >= 3, autoReview: true }
+  return { introduceWords: cardCount >= 3 }
 }
 
 export function wordKey(word) {

@@ -5,7 +5,7 @@ import { Picture } from './play.jsx'
 import { fetchJson, messageFor } from './room.js'
 
 const endpoint = '/api/lessons'
-const template = '/Mau_nhap_tu_vung_Little_English_Quest.xlsx'
+const template = '/Mau_nhap_tu_vung_Meyu.xlsx'
 const fields = [
   ['word', 'Từ tiếng Anh', 100],
   ['meaning', 'Nghĩa tiếng Việt', 160],

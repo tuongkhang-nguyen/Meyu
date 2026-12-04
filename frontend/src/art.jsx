@@ -5,8 +5,30 @@ export const animalNames = {
   sheep: 'Cừu', chick: 'Gà con', horse: 'Ngựa', goat: 'Dê',
 }
 
+export const avatarCategories = [
+  { name: 'Con vật', icon: 'rabbit', ids: Object.keys(animalNames) },
+  { name: 'Nhân vật', icon: 'robot', characters: {
+    robot: 'Robot', princess: 'Công chúa', ninja: 'Ninja', astronaut: 'Phi hành gia',
+    superhero: 'Siêu anh hùng', witch: 'Phù thủy', pirate: 'Cướp biển', detective: 'Thám tử',
+  } },
+  { name: 'Đồ ăn', icon: 'strawberry', characters: {
+    strawberry: 'Dâu tây', hamburger: 'Hamburger', pizza: 'Pizza', donut: 'Donut',
+    cupcake: 'Cupcake', icecream: 'Kem', cookie: 'Bánh quy', watermelon: 'Dưa hấu',
+  } },
+  { name: 'Sinh vật kỳ diệu', icon: 'unicorn', characters: {
+    dragon: 'Rồng con', unicorn: 'Kỳ lân', dinosaur: 'Khủng long', phoenix: 'Phượng hoàng',
+    griffin: 'Sư tử chim', mermaid: 'Nàng tiên cá', fairy: 'Tiên nhỏ', yeti: 'Người tuyết Yeti',
+  } },
+  { name: 'Thiên nhiên', icon: 'flower', characters: {
+    sun: 'Mặt trời', moon: 'Mặt trăng', 'night-star': 'Ngôi sao', cloud: 'Đám mây',
+    flower: 'Bông hoa', rainbow: 'Cầu vồng', leaf: 'Chiếc lá', raindrop: 'Giọt mưa',
+  } },
+]
+const extraAvatars = Object.assign({}, ...avatarCategories.map(category => category.characters))
+export const avatarName = id => animalNames[id] ?? extraAvatars[id] ?? 'Nhân vật'
+
 export function participantName({ name, avatar }) {
-  return name || 'Bạn ' + animalNames[avatar]
+  return name || 'Bạn ' + avatarName(avatar)
 }
 
 export function participantLabels(players) {
@@ -18,19 +40,13 @@ export const animalArt = { rabbit: 'a1', duck: 'a2', cow: 'a3', pig: 'a4', sheep
 
 export function Animal({ animal, className = '' }) {
   return <svg className={className} viewBox="0 0 120 120" aria-hidden="true">
-    <use href={'/art/animals.svg#' + (animalArt[animal] ?? animal)} />
-  </svg>
-}
-
-export function GreetingRabbit() {
-  return <svg className="greeting-rabbit" viewBox="0 0 140 120" aria-hidden="true">
-    <use href="/art/animals.svg#a1" width="120" height="120" />
-    <path className="greeting-paw" d="M98 91c-4 1-7-2-6-6l5-19c2-8 6-13 12-12 7 1 10 8 8 15-2 10-11 20-19 22Z"
-      fill="#fff5db" stroke="#594a40" strokeWidth="2.5" />
+    <use href={Object.hasOwn(extraAvatars, animal)
+      ? '/art/avatars.svg#' + animal : '/art/animals.svg#' + (animalArt[animal] ?? animal)} />
   </svg>
 }
 
 const iconPaths = {
+  home: <path d="m3 10 9-7 9 7M5 9v12h5v-6h4v6h5V9" />,
   arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
   link: <><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2" /><path d="M14 11a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2" /></>,
   hand: <path d="M8 14V5a2 2 0 0 1 4 0v6-1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2l-4-5a2 2 0 0 1 3-2l1 1Z" />,
@@ -40,10 +56,17 @@ const iconPaths = {
   heart: <path d="M12 20 4.7 13a4.7 4.7 0 1 1 7.3-5.8 4.7 4.7 0 1 1 7.3 5.8Z" />,
   picked: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" /></>,
   retry: <><path d="M3 4v6h6" /><path d="M3 10a9 9 0 1 1 2 8" /></>,
+  wheel: <><circle cx="12" cy="13" r="8" /><path d="M12 13V5m0 8 7 4m-7-4-7 4M9 2h6l-3 4z" /></>,
+  lock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></>,
+  unlock: <><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 7.5-2m-3.5 9v3" /></>,
+  expand: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />,
+  shrink: <path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5" />,
   eye: <><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.4" /></>,
+  lightbulb: <><path d="M9 18h6m-5 4h4M9 15v-1a6 6 0 1 1 6 0v1" /><path d="M12 1v1M4 5l1 1m14 0 1-1M2 10h1m18 0h1" /></>,
   users: <><circle cx="9" cy="7" r="3" /><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m2-16a3 3 0 0 1 0 6m1 4a5 5 0 0 1 3 4v2" /></>,
   book: <><path d="M4 5h4a4 4 0 0 1 4 4v11a4 4 0 0 0-4-4H4Zm16 0h-4a4 4 0 0 0-4 4v11a4 4 0 0 1 4-4h4Z" /></>,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />,
   plus: <path d="M12 5v14M5 12h14" />,
   up: <path d="m6 15 6-6 6 6" />,
   down: <path d="m6 9 6 6 6-6" />,
@@ -52,7 +75,6 @@ const iconPaths = {
   leave: <path d="M11 4H4v16h7m2-12 4 4-4 4m-4-4h12" />,
   wait: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
   speaker: <><path d="M11 4 5 9H2v6h3l6 5z" /><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" /></>,
-  muted: <><path d="M11 4 5 9H2v6h3l6 5z" /><path d="m16 9 6 6m0-6-6 6" /></>,
 }
 
 export function Icon({ name, size = 20 }) {

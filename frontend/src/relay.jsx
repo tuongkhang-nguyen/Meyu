@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
-import { Animal, EarnedStars, Icon, participantName, Stars } from './art.jsx'
-import { useGameAudio } from './audio.jsx'
-import { Picture } from './play.jsx'
+import { Animal, Icon, participantName, Stars } from './art.jsx'
+import { Picture, TeacherGameHeader } from './play.jsx'
 import { useRoundTiming } from './useRoundTiming.js'
 import './relay.css'
 
@@ -10,7 +9,7 @@ export function RelayBoard({ relay, imageRoot, place, disabled, pendingChoice })
   return <div className="relay-board" role="group" aria-label="Bảng hình chung">
     {relay.slots.map(({ id, anchor, placed }) => <Slot className={'relay-slot' + (place ? ' relay-target' : '')} key={id}
       {...(place && { type: 'button', disabled, 'aria-label': 'Đặt cạnh ' + anchor.word, onClick: () => place(id) })}>
-      <span className="relay-anchor" role="img" aria-label={anchor.word}>
+      <span className="relay-anchor" data-pointer-target={'relay:' + id} data-pointer-art="" role="img" aria-label={anchor.word}>
         <Picture picture={anchor.picture} imageRoot={imageRoot} lamp />
       </span>
       <span className="relay-placed">
@@ -26,12 +25,11 @@ export function RelayBoard({ relay, imageRoot, place, disabled, pendingChoice })
   </div>
 }
 
-export function RelayChild({ view, choose, connected, pendingChoice, liveReveal }) {
+export function RelayChild({ view, choose, connected, pendingChoice, liveReveal, readOnly }) {
   const { room, round, relay } = view
   const { stage, finder, receiver, carried, canAct } = relay
   const imageRoot = '/api/rooms/' + room.code + '/images/'
-  const phase = useRoundTiming(room.timing)
-  const { startEffects, playEffect } = useGameAudio()
+  const phase = useRoundTiming(room.timing, readOnly)
   const [mistake, setMistake] = useState(null)
   const active = stage === 'PLACE' || stage === 'READY' ? receiver : finder
   const showPartner = active && stage !== 'PLACED' && !(active.avatar === view.avatar && active.name === participantName(view))
@@ -44,20 +42,18 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
     PLACED: 'Hai bạn đã xong lượt!',
   }[stage]
   const wrongHere = mistake?.stage === stage && mistake.attempt === round.attemptId
-  const blocked = !connected || Boolean(pendingChoice)
+  const blocked = readOnly || !connected || Boolean(pendingChoice)
   async function act(choice) {
     setMistake(null)
-    startEffects('tap')
     const result = await choose(choice)
     if (result?.error?.code === 'RELAY_TRY_AGAIN') {
       setMistake({ stage, attempt: round.attemptId })
-      playEffect('soft')
     }
   }
   return <section className="child-page play-board relay-play">
     <div className="round-progress">
       <span>Lượt {round.number}/{room.totalRounds}</span>
-      <Stars count={room.stars} total={room.totalRounds} compact animate={Boolean(liveReveal?.earnedStar)} />
+      {!view.rewards && <Stars count={room.stars} total={room.totalRounds} compact animate={Boolean(liveReveal?.earnedStar)} />}
     </div>
     <div className="relay-cue" data-active={canAct}>
       {showPartner && <span className={'question-mascot ' + active.avatar} aria-hidden="true">
@@ -68,8 +64,9 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
         {showPartner && <p>{active.name}</p>}
       </div>
     </div>
-    {stage === 'FIND' && phase !== 'question' && <div className="option-grid two-options vocabulary-options choices-enter">
-      {round.options.map((choice, index) => <div className="play-option" key={choice} style={{ '--choice-order': index }}>
+    {stage === 'FIND' && phase !== 'question' && <div className="option-grid two-options vocabulary-options choices-enter"
+      data-preparing={!unlocked || undefined}>
+      {round.options.map((choice, index) => <div className="play-option" key={choice}>
         <button type="button" className="animal-button" disabled={blocked || !unlocked || !canAct}
           aria-label={'Hình ' + (index + 1)} onClick={() => act(choice)}>
           <Picture picture={round.pictures[choice]} imageRoot={imageRoot} lamp />
@@ -88,26 +85,24 @@ export function RelayChild({ view, choose, connected, pendingChoice, liveReveal 
   </section>
 }
 
-export function RelayTeacherRound({ view, imageRoot, stageTitle, stage: lessonStage }) {
+export function RelayTeacherRound({ view, imageRoot, stageTitle, stage: lessonStage, board }) {
   const { relay, room, round } = view
   const { stage, finder, receiver } = relay
   return <>
-    <div className="teacher-round-meta">
-      <h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Tìm hình tiếp sức</h2>
-      <div className="teacher-round-index"><span>Câu {round.number}/{room.totalRounds}</span>{lessonStage}</div>
-      <EarnedStars count={room.stars} total={room.totalRounds} />
-    </div>
-    {(stage === 'FIND' || stage === 'PLACE') && <div className="teacher-prompt">
+    <TeacherGameHeader title="Tìm hình tiếp sức" number={round.number} total={room.totalRounds} titleRef={stageTitle}>
+      {lessonStage}
+    </TeacherGameHeader>
+    {(stage === 'FIND' || stage === 'PLACE') && <div className="teacher-prompt teacher-question-bar">
       <p className="reading-label"><Icon name="book" /> Câu cô đọc qua Meet</p>
       <p className="prompt" lang="en">
         {(stage === 'PLACE' ? receiver.name : finder.name) + ', ' + view.prompt}
       </p>
     </div>}
-    <RelayBoard relay={relay} imageRoot={imageRoot} />
+    {board ?? <RelayBoard relay={relay} imageRoot={imageRoot} />}
   </>
 }
 
-export function RelayTeacherControls({ view, blocked, pendingCommand, command, observe }) {
+export function RelayTeacherControls({ view, blocked, pendingCommand, command }) {
   const { relay, room, round } = view
   const { stage, finder, receiver } = relay
   const status = {
@@ -117,10 +112,9 @@ export function RelayTeacherControls({ view, blocked, pendingCommand, command, o
     PLACE: receiver?.name + ' đang đặt hình.',
     PLACED: 'Hai bé đã hoàn thành lượt.',
   }[stage]
-  return <section className="round-control teacher-livebar relay-control" aria-label="Điều khiển lượt tiếp sức">
+  return <section className="round-control relay-control" aria-label="Điều khiển lượt tiếp sức">
       <strong className="round-control-status" role="status">{status}</strong>
       <div className="round-control-actions">
-        {observe}
         {stage === 'READY' && <button type="button" className="button primary round-primary" disabled={blocked}
           onClick={() => command('RELAY_HANDOFF')}>
           <Icon name="arrow" /> {pendingCommand === 'RELAY_HANDOFF' ? 'Đang trao lượt…' : 'Trao lượt'}

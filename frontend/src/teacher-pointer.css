@@ -1,0 +1,14 @@
+.teacher-pointer-overlay { position: fixed; inset: 0; z-index: 14; overflow: clip; pointer-events: none; }
+.live-teacher-pointer { position: absolute; inset: 0 auto auto 0; }
+.live-teacher-pointer[data-sliding] { transition: transform 34ms linear; }
+.live-teacher-pointer svg { display: block; margin: -2px 0 0 -2px; fill: #ffaf37; stroke: #fff9dc; stroke-width: 2; filter: drop-shadow(0 1px 2px #63390588); }
+.teacher-pointer-label {
+  position: absolute; inset: 15px auto auto 17px; padding: 1px 6px; border: 1px solid #fff9dc;
+  border-radius: 12px; background: #ffd272; color: #542e06; font-size: .75rem; font-weight: 800;
+}
+.teacher-pointer-trail i { position: absolute; inset: -3px auto auto -3px; width: 6px; height: 6px; border-radius: 50%; background: #ffb341; box-shadow: 0 0 5px #fff1bf; opacity: 0; }
+.live-teacher-pointer::before { content: ''; position: absolute; inset: -9px auto auto -9px; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #ffc35d; box-shadow: 0 0 7px #ffd27299; opacity: 0; }
+.live-teacher-pointer[data-focused]::before { opacity: .85; }
+.teacher-pointer-pulse { position: absolute; inset: -11px auto auto -11px; width: 22px; height: 22px; border: 2px solid #e87712; border-radius: 50%; opacity: 0; }
+.teacher-pointer-toggle[aria-pressed="true"] { outline: 2px solid var(--brand); outline-offset: -2px; }
+[data-live-pointer] :is([data-pointer-board], [data-pointer-target]) { cursor: crosshair; }

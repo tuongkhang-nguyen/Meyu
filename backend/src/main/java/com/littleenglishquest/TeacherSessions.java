@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,23 +27,39 @@ class TeacherSessions {
     private static final Duration WINDOW = Duration.ofMinutes(1);
     private static final int BROWSER_LIMIT = 5;
     private static final int NETWORK_LIMIT = 60;
+    private static final int ROOM_ENTRY_LIMIT = 120;
     private static final int MAX_NETWORKS = 4096;
     private enum Role { TEACHER, CHILD }
     private record Attempts(Instant expiresAt, int failures) {}
     private final byte[] accessCode;
+    private final boolean localDevelopment;
     private final Clock clock;
     private final byte[] networkSalt = new byte[32];
     private final LinkedHashMap<String, Attempts> networks = new LinkedHashMap<>();
+    private final LinkedHashMap<String, Attempts> roomEntries = new LinkedHashMap<>();
     private Instant sweepAt = Instant.MIN;
 
-    TeacherSessions(@Value("${quest.teacher-access-code}") String accessCode, Clock clock) {
-        this.accessCode = accessCode.getBytes(StandardCharsets.UTF_8);
+    TeacherSessions(@Value("${quest.teacher-access-code}") String accessCode,
+                    @Value("${quest.local-development}") boolean localDevelopment,
+                    @Value("${server.address}") String bindAddress,
+                    @Value("${server.forward-headers-strategy}") String forwardHeaders,
+                    Clock clock) {
+        this.accessCode = accessCode.isBlank() ? new byte[0] : accessCode.getBytes(StandardCharsets.UTF_8);
+        this.localDevelopment = localDevelopment && "none".equalsIgnoreCase(forwardHeaders)
+            && switch (bindAddress.toLowerCase(Locale.ROOT)) {
+                case "127.0.0.1", "::1", "[::1]" -> true;
+                default -> false;
+            };
         this.clock = clock;
         new SecureRandom().nextBytes(networkSalt);
     }
 
     boolean needsCode() {
-        return accessCode.length != 0;
+        return accessCode.length != 0 || !localDevelopment;
+    }
+
+    boolean canUnlock() {
+        return accessCode.length != 0 || localDevelopment;
     }
 
     boolean isTeacher(HttpServletRequest request) {
@@ -66,42 +83,70 @@ class TeacherSessions {
     }
 
     String unlock(HttpServletRequest request, String code) {
-        HttpSession session = request.getSession();
+        if (!canUnlock()) throw new RoomError(FORBIDDEN, "TEACHER_ACCESS_UNCONFIGURED");
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            if (accessCode.length != 0) verifyCode(request, null, code);
+            session = request.getSession();
+            synchronized (session) {
+                return grantTeacher(request, session);
+            }
+        }
         synchronized (session) {
             Object role = session.getAttribute(ROLE);
             if (role == Role.CHILD) {
                 throw new RoomError(FORBIDDEN, "LIBRARY_TEACHER_ONLY");
             }
             if (role != Role.TEACHER) {
-                if (needsCode()) verifyCode(request, session, code);
-                request.changeSessionId();
-                session.setAttribute(ROLE, Role.TEACHER);
+                if (accessCode.length != 0) verifyCode(request, session, code);
+                return grantTeacher(request, session);
             }
             return session.getId();
         }
     }
 
+    private String grantTeacher(HttpServletRequest request, HttpSession session) {
+        request.changeSessionId();
+        session.setAttribute(ROLE, Role.TEACHER);
+        return session.getId();
+    }
+
     private synchronized void verifyCode(HttpServletRequest request, HttpSession session, String code) {
         Instant now = clock.instant();
-        if (!now.isBefore(sweepAt)) {
-            networks.values().removeIf(attempts -> !now.isBefore(attempts.expiresAt()));
-            sweepAt = now.plus(WINDOW);
-        }
+        expireAttempts(now);
         String network = networkKey(request.getRemoteAddr());
-        Attempts browser = current((Attempts) session.getAttribute(ATTEMPTS), now);
+        Attempts browser = current(session == null ? null : (Attempts) session.getAttribute(ATTEMPTS), now);
         Attempts shared = current(networks.get(network), now);
         if (browser.failures() >= BROWSER_LIMIT || shared.failures() >= NETWORK_LIMIT) {
             throw new RoomError(TOO_MANY_REQUESTS, "TEACHER_ACCESS_LIMIT");
         }
         byte[] received = Objects.toString(code, "").getBytes(StandardCharsets.UTF_8);
         if (MessageDigest.isEqual(accessCode, received)) {
-            session.removeAttribute(ATTEMPTS);
+            if (session != null) session.removeAttribute(ATTEMPTS);
             return;
         }
-        session.setAttribute(ATTEMPTS, new Attempts(browser.expiresAt(), browser.failures() + 1));
+        request.getSession().setAttribute(ATTEMPTS, new Attempts(browser.expiresAt(), browser.failures() + 1));
         if (!networks.containsKey(network) && networks.size() >= MAX_NETWORKS) networks.pollFirstEntry();
         networks.put(network, new Attempts(shared.expiresAt(), shared.failures() + 1));
         throw new RoomError(FORBIDDEN, "TEACHER_ACCESS_CODE");
+    }
+
+    synchronized void checkRoomEntry(HttpServletRequest request) {
+        Instant now = clock.instant();
+        expireAttempts(now);
+        String network = networkKey(request.getRemoteAddr());
+        Attempts bucket = current(roomEntries.get(network), now);
+        if (bucket.failures() >= ROOM_ENTRY_LIMIT || roomEntries.size() >= MAX_NETWORKS && !roomEntries.containsKey(network)) {
+            throw new RoomError(TOO_MANY_REQUESTS, "ROOM_ENTRY_LIMIT");
+        }
+        roomEntries.put(network, new Attempts(bucket.expiresAt(), bucket.failures() + 1));
+    }
+
+    private void expireAttempts(Instant now) {
+        if (now.isBefore(sweepAt)) return;
+        networks.values().removeIf(attempts -> !now.isBefore(attempts.expiresAt()));
+        roomEntries.values().removeIf(attempts -> !now.isBefore(attempts.expiresAt()));
+        sweepAt = now.plus(WINDOW);
     }
 
     private static Attempts current(Attempts attempts, Instant now) {

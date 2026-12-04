@@ -1,0 +1,64 @@
+{
+  "id": "classroom",
+  "version": 1,
+  "name": "Classroom fixture",
+  "status": "DEVELOPMENT",
+  "aspectRatio": 1.6,
+  "compatibleTopics": ["SCHOOL"],
+  "compatibleCategories": ["SCHOOL_SUPPLIES", "FIXTURES", "FURNITURE", "ACCESSORY", "GENERAL"],
+  "fallbackId": "magic-playground",
+  "capacity": {"min": 2, "max": 9},
+  "layers": [
+    {"id": "walls", "order": 0, "role": "BACKGROUND"},
+    {"id": "surfaces", "order": 1, "role": "SURFACES"},
+    {"id": "objects", "order": 2, "role": "VOCABULARY_OBJECTS", "interactive": true},
+    {"id": "effects", "order": 3, "role": "INTERACTION_EFFECTS"}
+  ],
+  "zones": [
+    {
+      "id": "wall", "semanticType": "WALL", "layerId": "objects", "capacity": 2,
+      "bounds": {"x": 0, "y": 0, "width": 1, "height": 0.5},
+      "slots": [
+        {"id": "door", "zoneId": "wall", "bounds": {"x": 0, "y": 0, "width": 0.25, "height": 0.5},
+         "maxWidth": 0.25, "maxHeight": 0.5, "alignment": "BOTTOM_CENTER", "sizes": ["LARGE"],
+         "categories": ["FIXTURES"], "canonicalWords": ["door"], "layerId": "objects"},
+        {"id": "window", "zoneId": "wall", "bounds": {"x": 0.5, "y": 0, "width": 0.25, "height": 0.25},
+         "maxWidth": 0.25, "maxHeight": 0.25, "alignment": "CENTER", "sizes": ["LARGE"],
+         "categories": ["FIXTURES"], "canonicalWords": ["window"], "layerId": "objects"}
+      ]
+    },
+    {
+      "id": "desk-left", "semanticType": "DESK", "layerId": "objects", "capacity": 1,
+      "compatibleCategories": ["SCHOOL_SUPPLIES"],
+      "bounds": {"x": 0, "y": 0.5, "width": 0.25, "height": 0.25},
+      "slots": [
+        {"id": "pencil-space", "zoneId": "desk-left", "bounds": {"x": 0, "y": 0.5, "width": 0.125, "height": 0.125},
+         "maxWidth": 0.125, "maxHeight": 0.125, "alignment": "BOTTOM_CENTER", "sizes": ["SMALL"],
+         "categories": ["SCHOOL_SUPPLIES"], "layerId": "objects"}
+      ]
+    },
+    {
+      "id": "desk-right", "semanticType": "DESK", "layerId": "objects", "capacity": 1,
+      "bounds": {"x": 0.5, "y": 0.5, "width": 0.25, "height": 0.25}
+    },
+    {
+      "id": "shelf", "semanticType": "SHELF", "layerId": "objects", "capacity": 1,
+      "bounds": {"x": 0.75, "y": 0.25, "width": 0.25, "height": 0.25}
+    },
+    {
+      "id": "floor", "semanticType": "FLOOR", "layerId": "objects", "capacity": 2,
+      "bounds": {"x": 0, "y": 0.75, "width": 1, "height": 0.25},
+      "slots": [
+        {"id": "bookcase", "zoneId": "floor", "bounds": {"x": 0.75, "y": 0.75, "width": 0.25, "height": 0.25},
+         "maxWidth": 0.25, "maxHeight": 0.25, "alignment": "BOTTOM_CENTER", "sizes": ["LARGE"],
+         "canonicalWords": ["bookcase"], "layerId": "objects"},
+        {"id": "bag-space", "zoneId": "floor", "bounds": {"x": 0.5, "y": 0.75, "width": 0.25, "height": 0.25},
+         "maxWidth": 0.25, "maxHeight": 0.25, "alignment": "BOTTOM_CENTER", "sizes": ["MEDIUM"], "layerId": "objects"}
+      ]
+    },
+    {
+      "id": "display", "semanticType": "GENERAL_DISPLAY", "layerId": "objects", "capacity": 2,
+      "bounds": {"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5}
+    }
+  ]
+}

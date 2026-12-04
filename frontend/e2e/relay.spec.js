@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild } from './room-entry.js'
+import { inviteLink, nameChild, expectGameplayInViewport } from './room-entry.js'
 
 test('two pupils take turns finding and placing pictures on the same board', async ({ browser, baseURL }) => {
   const sessions = await Promise.all([
@@ -14,7 +14,6 @@ test('two pupils take turns finding and placing pictures on the same board', asy
     const board = page => page.getByRole('group', { name: 'Bảng hình chung' })
     const lessonName = 'Tiếp sức · Màu sắc'
     await teacher.goto(baseURL + '/lessons')
-    await button(teacher, 'Mở thư viện').click()
     await expect(button(teacher, 'Bài học mới')).toBeVisible()
     const saved = await teacher.request.post(baseURL + '/api/lessons', {
       headers: { Origin: baseURL },
@@ -48,6 +47,7 @@ test('two pupils take turns finding and placing pictures on the same board', asy
 
     await expect(teacher.locator('.teacher-prompt .prompt')).toHaveText('An, Find “red”.')
     await expect(heading(an, 'Con tìm hình nhé!')).toBeVisible()
+    await expectGameplayInViewport(an)
     await expect(heading(bao, 'Đến lượt bạn tìm hình')).toBeVisible()
     await expect(button(bao, 'Hình 1')).toBeDisabled()
     expect(await an.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
@@ -87,8 +87,8 @@ test('two pupils take turns finding and placing pictures on the same board', asy
     await button(an, 'Đặt cạnh yellow').tap()
     await button(teacher, 'Hoàn thành bài').click()
     const report = teacher.getByRole('region', { name: 'Tổng kết của lớp' })
-    await expect(report.getByRole('button', { name: 'Xem màn hình An' })).toBeVisible()
-    await expect(report.getByRole('button', { name: 'Xem màn hình Bảo' })).toBeVisible()
+    await expect(report.getByText('An', { exact: true })).toBeVisible()
+    await expect(report.getByText('Bảo', { exact: true })).toBeVisible()
     for (const pupil of [an, bao]) {
       await expect(heading(pupil, 'Cả lớp đã học xong!')).toBeVisible()
       await expect(board(pupil).getByRole('img', { name: 'red', exact: true })).toBeVisible()

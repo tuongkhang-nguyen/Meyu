@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 400" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="light"><stop stop-color="#fff6c4" stop-opacity=".85"/><stop offset="1" stop-color="#fff6c4" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cloud" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fffef3"/><stop offset="1" stop-color="#e5f6eb"/></linearGradient>
+    <path id="puff" d="M0 34C2 26 15 24 27 25C29 11 45 5 54 13C63-4 87-5 98 12C116 7 131 16 134 26C154 24 163 28 161 33C158 44 8 44 0 34Z"/>
+  </defs>
+  <ellipse cx="866" cy="77" rx="235" ry="148" fill="url(#light)"/>
+  <circle cx="866" cy="76" r="39" fill="#fff5c2" opacity=".24"/>
+  <circle cx="866" cy="76" r="30" fill="#fff8d6"/>
+  <g stroke="#fff7cd" stroke-linecap="round" stroke-width="2.5" opacity=".6"><path d="M869 24v-8m47 62h11m-10-44 7-6m-106 5-7-7m53 103v7m-49-56h-11m103 36 7 7"/></g>
+  <g fill="url(#cloud)">
+    <use href="#puff" transform="translate(35 94) scale(1.36 .82)" opacity=".93"/>
+    <use href="#puff" transform="translate(348 49) scale(.73 .62)" opacity=".79"/>
+    <use href="#puff" transform="translate(531 123) scale(1.1 .79)" opacity=".77"/>
+    <use href="#puff" transform="translate(909 115) scale(1.12 .65)" opacity=".92"/>
+    <use href="#puff" transform="translate(199 158) scale(.63 .4)" opacity=".51"/>
+  </g>
+  <g fill="none" stroke="#fffdf1" stroke-width="2.6" stroke-linecap="round" opacity=".72"><path d="M71 140h95m11 0h21m186-61h57m131 78h49m337-11h69m9 0h20"/></g>
+  <g fill="none" stroke="#39928d" stroke-width="1.6" stroke-linecap="round" opacity=".55"><path d="M701 86q9-2 13 5 3-8 12-9m9 14q5 0 7 4 3-5 9-5m-56 8q4-1 6 3 2-4 6-4"/></g>
+</svg>

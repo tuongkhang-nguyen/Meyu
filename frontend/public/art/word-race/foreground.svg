@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 72" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="base" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#69a85c"/><stop offset="1" stop-color="#246b51"/></linearGradient>
+    <linearGradient id="blade" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b6d872"/><stop offset="1" stop-color="#4c9855"/></linearGradient>
+    <g id="tuft"><path d="M22 42C15 26 7 20 0 18c1-4 13-5 23 9-4-12-4-22 0-27 7 4 11 17 10 27 5-11 15-17 23-13-3 7-12 14-15 27Z" fill="url(#blade)"/><path d="m27 34-6-20m15 20 8-13" stroke="#dce996" stroke-width="1.7" opacity=".6"/></g>
+    <g id="bloom"><path d="M0 31Q7 18 2 2" fill="none" stroke="#63a653" stroke-width="2.4"/><path d="M3 23q-8-2-10-9 9 0 11 7m0-2q5-8 11-7-3 7-11 9" fill="#89be65"/><path d="M2-3c-7-7-13 2-7 6-7 5 0 13 6 7 6 8 13-1 7-6 7-6-1-13-6-7Z" fill="currentColor"/><circle cx="2" cy="4" r="2.7" fill="#f8bf54"/></g>
+  </defs>
+  <path d="M0 48c47 0 56-15 117-11s99 17 151 12 88-15 143-15 97 13 154 12 86-15 144-13 104 17 151 15 63 0 100 0v24H0Z" fill="url(#base)"/>
+  <path d="M0 60c72 0 79-9 143-5 65 4 93 6 151 1 45-4 89-8 132-4 82 8 109 10 172 5 52-4 69-10 119-8 66 2 94 13 143 11 36-2 62 0 100 0v12H0Z" fill="#255c49" opacity=".72"/>
+  <use href="#tuft" transform="translate(35 19) scale(1.15)"/><use href="#tuft" transform="translate(136 24) scale(.85)"/><use href="#tuft" transform="translate(251 33) scale(.9)"/><use href="#tuft" transform="translate(390 19)"/>
+  <use href="#tuft" transform="translate(535 30) scale(.87)"/><use href="#tuft" transform="translate(629 24) scale(1.05)"/><use href="#tuft" transform="translate(780 28)"/><use href="#tuft" transform="translate(890 36) scale(.76)"/>
+  <use href="#bloom" transform="translate(106 28) scale(.88)" color="#fff2c3"/><use href="#bloom" transform="translate(116 42) scale(.72)" color="#f5a488"/><use href="#bloom" transform="translate(349 32)" color="#ffe597"/>
+  <use href="#bloom" transform="translate(462 41) scale(.74)" color="#f5a488"/><use href="#bloom" transform="translate(697 25) scale(.94)" color="#fff5d4"/><use href="#bloom" transform="translate(711 38) scale(.76)" color="#ffdc83"/><use href="#bloom" transform="translate(846 38) scale(.78)" color="#f6aa8e"/>
+  <path d="m174 58 15-3m16 6 9-2m97 0 18-2m150 4 15-2m94-3 9-2m141 2 18 2m74 3 14 2" stroke="#a7ca6b" stroke-width="2" stroke-linecap="round" opacity=".74"/>
+</svg>

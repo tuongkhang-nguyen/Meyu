@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 155" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#abd16e"/><stop offset="1" stop-color="#5da45e"/></linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#95c765"/><stop offset="1" stop-color="#6aaa54"/></linearGradient>
+    <path id="grass" d="M0 9q6-3 10 0-3-5-1-8 5 2 7 8 3-5 8-5-1 4-3 6"/>
+  </defs>
+  <path d="M0 79c95 0 179-55 300-56 129-1 160 64 271 59C662 77 713 5 816 6c106 1 190 73 304 73v76H0Z" fill="url(#field)"/>
+  <path d="M112 64c85-28 173-58 260-28-139-11-164 39-300 47m612-38c86-52 156-42 225-11-115-21-156 19-225 11" fill="#dcdf8d" opacity=".55"/>
+  <path d="M0 105c122 0 146-17 247-18 187-3 246 33 375 26 114-7 144-39 253-37 107 3 133 29 245 29v50H0Z" fill="url(#near)"/>
+  <path d="M411 113c75 14 170 21 264 8-70 19-161 21-249 8-35-5-68-8-106-8 29-10 54-15 91-8m532-20c36 8 67 20 134 22-69 8-119-9-163-13-36-3-68 3-107 10 44-19 91-30 136-19" fill="#d2db90" opacity=".62"/>
+  <g fill="#508e5c" opacity=".55"><use href="#grass" x="105" y="101"/><use href="#grass" x="223" y="64"/><use href="#grass" x="364" y="91"/><use href="#grass" x="523" y="101"/><use href="#grass" x="649" y="88"/><use href="#grass" x="778" y="57"/><use href="#grass" x="1042" y="101"/></g>
+  <g fill="#eef1a7" opacity=".83"><path d="M173 70l15-1-9 3m30 1 13-2-7 4m118-26 12 2-10 1m363 29 17-3-9 5m139-29 12 2-11 1M48 116l17-3-6 5m944 6 19 2-12 2"/></g>
+</svg>

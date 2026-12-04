@@ -3,7 +3,6 @@ import { inviteLink, nameChild, nameTeacher } from './room-entry.js'
 
 test('children report speaking and the teacher finalizes their marks', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
-  await teacher.getByRole('button', { name: 'Mở thư viện', exact: true }).click()
   await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
   const saved = await teacher.request.post(baseURL + '/api/lessons', {
     headers: { Origin: baseURL },
@@ -33,8 +32,8 @@ test('children report speaking and the teacher finalizes their marks', async ({ 
     await first.getByRole('button', { name: 'Con nói xong rồi!' }).tap()
     await second.getByRole('button', { name: 'Con nói xong rồi!' }).click()
     await expect(teacher.locator('.round-control-status strong')).toHaveText('2/2 bé đã báo nói xong')
-    const an = teacher.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình An', exact: true }) })
-    const bao = teacher.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình Bảo', exact: true }) })
+    const an = teacher.getByRole('listitem').filter({ has: teacher.getByText('An', { exact: true }) })
+    const bao = teacher.getByRole('listitem').filter({ has: teacher.getByText('Bảo', { exact: true }) })
     await an.getByRole('button', { name: 'Đã nói được' }).click()
     await bao.getByRole('button', { name: 'Thử thêm' }).click()
     await expect(an.getByRole('button', { name: 'Đã nói được' })).toHaveAttribute('aria-pressed', 'true')
@@ -104,7 +103,7 @@ test('the teacher can invite one speaker, switch pupils and clear the invitation
     await expect(listen(binh, 'An')).toBeVisible()
     await expect(teacher.getByRole('button', { name: 'Xong lượt', exact: true })).toHaveCount(1)
     await an.getByRole('button', { name: 'Con nói xong rồi!' }).click()
-    const anRow = teacher.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình An' }) })
+    const anRow = teacher.getByRole('listitem').filter({ has: teacher.getByText('An', { exact: true }) })
     await anRow.getByRole('button', { name: 'Đã nói được', exact: true }).click()
     await teacher.getByRole('button', { name: 'Đổi bạn sang Bình', exact: true }).click()
     await expect(turn(binh)).toBeVisible()

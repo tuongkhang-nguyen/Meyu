@@ -1,21 +1,53 @@
 const messages = {
+  PDF_SIZE: 'Tệp PDF vượt quá 100 MB. Cô chọn tệp nhỏ hơn nhé.',
+  PDF_FORMAT: 'Tệp PDF không hợp lệ hoặc bị lỗi. Cô thử mở tệp trên máy rồi chọn lại.',
+  PDF_PASSWORD: 'PDF đang được bảo vệ. Cô chọn bản PDF có thể mở mà không cần mật khẩu.',
+  PDF_PAGES: 'Tệp PDF cần có từ 1 đến 300 trang.',
+  PDF_RANGE: 'Cô kiểm tra số trang PDF. Phạm vi thủ công có tối đa 100 trang.',
+  PDF_SCOPE: 'Phạm vi này cần có từ vựng. Nếu có hơn 800 từ, cô chọn một chủ đề.',
+  PDF_LIMIT: 'Đã đạt giới hạn xử lý. Cô thử chọn ít trang hơn hoặc chia thành nhiều lượt.',
+  PDF_TIMEOUT: 'Đã hết thời gian xử lý PDF. Cô thử chọn một chủ đề hoặc thu hẹp phạm vi trang.',
+  PDF_RESOURCE: 'Máy chủ gặp lỗi khi xử lý PDF. Cô thử lại sau ít phút.',
+  PDF_BUSY: 'Máy chủ đang xử lý PDF. Cô chờ một chút rồi thử lại nhé.',
+  PDF_SESSION: 'Bản xem trước đã hết hạn hoặc không còn mở. Cô phân tích PDF lại nhé.',
+  PDF_CANDIDATE: 'Ảnh đã chọn không còn hợp lệ cho từ này. Cô chọn lại ảnh nhé.',
+  PDF_PAGE_RENDER: 'Chưa thể xem trang PDF này. Cô thử chọn trang khác.',
+  PDF_CROP: 'Vùng cắt quá nhỏ hoặc nằm ngoài trang. Cô khoanh ảnh lại nhé.',
+  WHEEL_SETTINGS: 'Cô kiểm tra số ô, số lượt và câu hỏi gợi ý nhé.',
+  WHEEL_NEEDS_WORDS: 'Cần ít nhất hai từ hợp lệ cho chế độ vòng quay này.',
+  WHEEL_CONFIRM_FEWER: 'Cô xác nhận dùng số ô hiện có hoặc chọn thêm từ nhé.',
+  WHEEL_SPIN_DENIED: 'Con chờ cô cho phép quay nhé!',
+  WHEEL_PICK_PUPIL: 'Cô chọn bé thực hiện lượt này nhé.',
+  FIND_SCENE_CONFIRM_FALLBACK: 'Cô xác nhận dùng Sân chơi phép thuật hoặc chọn lại bối cảnh nhé.',
+  FIND_SCENE_CHANGED: 'Nội dung hoặc ảnh đã thay đổi. Cô bấm Tạo lại bố cục rồi thử lại nhé.',
+  SCENE_TEMPLATE_UNAVAILABLE: 'Chưa mở được sân chơi. Cô thử lại sau nhé.',
+  FIND_ALREADY_ANSWERED: 'Con đã chọn rồi, mình chờ câu tiếp theo nhé!',
+  FIND_AWAITING_REVEAL: 'Còn bé đang chờ công bố. Cô công bố kết quả hoặc xác nhận tiếp tục nhé.',
+  FIND_NEEDS_IMAGES: 'Cần ít nhất 2 từ có ảnh thật và khác nhau. Cô chọn thêm từ hoặc đổi ảnh nhé.',
+  FIND_CONFIRM_FEWER: 'Số ảnh hợp lệ thấp hơn số đồ vật cô chọn. Cô giảm số đồ vật hoặc xác nhận dùng số ảnh còn lại.',
   ROOM_NOT_FOUND: 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.',
   ROOM_FULL: 'Phòng đã đủ 6 bé. Hãy báo cô nhé!',
+  ROOM_FULL_ONE_TO_ONE: 'Phòng học 1–1 đã có một bé. Hãy báo cô nhé!',
+  WEBSITE_SETTINGS_INVALID: 'Kiểm tra tên website, lời chào và các lựa chọn rồi lưu lại.',
+  WEBSITE_LOGO_INVALID: 'Tải lại logo trước khi lưu.',
   ROOM_CLOSED: 'Cô đã đóng phòng chơi.',
   ROOM_EXPIRED: 'Phòng chơi đã hết hạn.',
   ROOM_EXTENSION_LIMIT: 'Phòng đã đạt thời gian tối đa. Cô có thể mở phòng mới.',
   ROOM_FINISHED: 'Lớp đã chơi xong rồi!',
-  INVALID_AVATAR: 'Con hãy chọn một con vật trong phòng nhé!',
+  INVALID_AVATAR: 'Con hãy chọn một nhân vật trong phòng nhé!',
   PLAYER_NOT_FOUND: 'Cô hãy chọn lại bé từ danh sách trong phòng.',
-  PLAYER_REMOVED: 'Cô đã mời con ra khỏi phòng, con có thể chọn con vật để vào lại nhé!',
+  PLAYER_REMOVED: 'Cô đã mời con ra khỏi phòng, con có thể chọn nhân vật để vào lại nhé!',
   REJOIN_INVALID: 'Mã vào lại đã hết hạn hoặc chưa đúng. Con nhờ cô cấp mã mới nhé!',
-  REJOIN_LIMIT: 'Phòng đã thử nhiều mã. Con chờ một phút rồi nhờ cô thử lại nhé!',
+  REJOIN_LIMIT: 'Con chờ một phút rồi thử lại hoặc nhờ cô giúp nhé!',
+  ROOM_ENTRY_LIMIT: 'Con chờ một phút rồi thử vào phòng lại nhé!',
+  ROOM_CREATE_LIMIT: 'Đã đạt giới hạn phòng học. Cô hãy đóng phòng không còn sử dụng hoặc thử lại sau.',
   REJOIN_ALREADY_JOINED: 'Trình duyệt này đã có một chỗ trong phòng.',
   TEACHER_ONLY: 'Cô mở link điều khiển trong trình duyệt đã dùng để tạo phòng nhé.',
   ORIGIN_DENIED: 'Cô mở lại link trên địa chỉ web của lớp rồi thử thao tác lại nhé.',
   TEACHER_SESSION: 'Đây là phiên giáo viên. Hãy mở link mời trong trình duyệt khác để thử vai bé.',
   CHILD_ONLY: 'Con cần tham gia phòng trước.',
   TEACHER_ACCESS_CODE: 'Mã giáo viên chưa đúng. Cô kiểm tra lại nhé.',
+  TEACHER_ACCESS_UNCONFIGURED: 'Quyền giáo viên chưa được cấu hình. Cô liên hệ người quản lý nhé.',
   TEACHER_ACCESS_LIMIT: 'Cô chờ một phút rồi nhập lại mã giáo viên nhé.',
   NO_PLAYERS: 'Cô mời ít nhất một bé vào phòng rồi bấm Bắt đầu nhé.',
   RELAY_NEEDS_PLAYERS: 'Cần ít nhất hai bé để bắt đầu tiếp sức.',
@@ -26,18 +58,34 @@ const messages = {
   PLAYER_NAME_REQUIRED: 'Con điền tên trước nhé!',
   LIBRARY_TEACHER_ONLY: 'Cô mở thư viện bằng trình duyệt của mình rồi vào phiên giáo viên nhé.',
   LESSON_NOT_FOUND: 'Cô về Thư viện bài học và chọn lại bài cần mở nhé.',
+  LESSON_CHANGED: 'Bài học đã được cập nhật ở nơi khác. Bản nháp của cô vẫn ở đây.',
   LESSON_INVALID: 'Cô kiểm tra các ô được đánh dấu nhé.',
+  CURRICULUM_INVALID: 'Cô kiểm tra các mục bên dưới.',
+  CURRICULUM_NOT_FOUND: 'Giáo trình này không còn trong thư viện.',
+  CURRICULUM_CODE: 'Mã giáo trình không hợp lệ.',
+  CURRICULUM_CODE_USED: 'Mã này đang được sử dụng. Cô chọn mã khác nhé.',
+  CURRICULUM_CHANGED: 'Giáo trình đã thay đổi. Cô mở lại giáo trình hoặc xem trước tệp một lần nữa.',
+  CURRICULUM_PREVIEW_REQUIRED: 'Cô xem trước tệp Excel rồi xác nhận lại nhé.',
+  CURRICULUM_IMAGE_FIELDS: 'Cô nhập tên ảnh và kiểm tra mã ảnh.',
+  CURRICULUM_SELECTION: 'Cô kiểm tra lại bài học và nội dung phù hợp với trò đã chọn.',
   LESSON_SIZE: 'Một bài có thể lưu tối đa 30 thẻ.',
   LESSON_NAME: 'Tên bài dài tối đa 100 ký tự.',
   LESSON_NOTE: 'Chủ đề hoặc ghi chú dài tối đa 500 ký tự.',
   READ_PROMPT: 'Câu đọc cần nằm trên một dòng và dài tối đa 240 ký tự.',
+  SENTENCE_NO_QUESTIONS: 'Chưa có câu hợp lệ cho chế độ này. Cô thêm câu hoặc đổi chế độ nhé.',
   SENTENCE_FRAME_BLANK: 'Câu cần đúng một chỗ trống gồm ba dấu gạch dưới (___).',
   REQUIRED_NAME: 'Cô hãy đặt tên bài.',
   REQUIRED_WORD: 'Nhập một từ hoặc cụm từ tiếng Anh.',
   REQUIRED_PICTURE: 'Chọn hoặc tải lên một hình cho thẻ này.',
   REQUIRED_MEANING: 'Nhập nghĩa tiếng Việt cho thẻ này.',
   NOT_ENOUGH_CARDS: 'Số thẻ phải ít nhất bằng số phương án mỗi vòng.',
+  MYSTERY_NEEDS_OPTIONS: 'Cô chọn thêm từ khác nhau, giảm số phương án hoặc chọn Nói đáp án.',
   INVALID_GAME_SETTINGS: 'Cô hãy chọn kiểu chơi và số phương án mỗi vòng.',
+  GAME_RETIRED: 'Trò này đã ngừng mở lượt mới. Cô chọn trò khác nhé.',
+  RACE_SOLO_ONLY: 'Word Race hiện chỉ hỗ trợ một bé.',
+  RACE_NEEDS_VOCABULARY: 'Word Race cần ít nhất hai từ vựng và một hình hợp lệ.',
+  RACE_SELECT_TYPES: 'Cô chọn ít nhất một dạng thử thách cho Word Race.',
+  RACE_NO_QUESTIONS: 'Các dạng Word Race đã chọn chưa có câu hợp lệ trong bài này. Cô chọn lại dạng thử thách hoặc đổi nội dung.',
   DUPLICATE_PROMPT: 'Hai thẻ có câu đọc giống nhau. Cô hãy đổi câu đọc.',
   IMAGE_FORMAT: 'Hãy chọn một ảnh JPG, PNG hoặc WebP hợp lệ.',
   IMAGE_SIZE: 'Ảnh tải lên cần nhỏ hơn hoặc bằng 5 MB.',
@@ -61,6 +109,9 @@ const messages = {
   STALE_PAUSE: 'Trạng thái “Cô đang nói” vừa đổi. Cô xem lại nút rồi thử tiếp nhé.',
   STALE_GAME: 'Bài trong phòng vừa thay đổi. Cô mở lại phần chọn bài nhé.',
   ROUND_NOT_READY: 'Chờ các thẻ sẵn sàng rồi chọn nhé!',
+  LETTERS_INVALID_WORD: 'Dùng chữ cái tiếng Anh. Có thể giữ khoảng trắng, dấu nối hoặc dấu nháy giữa các chữ.',
+  LETTERS_QUESTION_COUNT: 'Chọn ít nhất một câu và không vượt quá số thẻ của bài.',
+  STALE_LETTER: 'Ô chữ vừa thay đổi. Con chọn ô đang trống nhé!',
   INVALID_CHOICE: 'Con nhìn lại các thẻ đang hiện rồi chạm một đáp án nhé!',
   ALREADY_CHOSEN: 'Con đã chọn hình cho lượt này rồi.',
   WAITING_FOR_CHOICES: 'Cô có thể chờ thêm hoặc mở đáp án ngay.',
@@ -77,6 +128,8 @@ export const connectionMessages = {
   connected: 'Đã kết nối',
   checking: 'Đang kiểm tra kết nối…',
   reconnecting: 'Mất kết nối · Đang nối lại…',
+  fallback: 'Phòng vẫn hoạt động · Đang cập nhật định kỳ',
+  offline: 'Chưa kết nối được với phòng · Đang thử lại…',
 }
 
 export const maxDisplayName = 32
@@ -85,24 +138,6 @@ export function isPlayerName(name) {
   const value = name.trim()
   return value.length <= maxDisplayName && /[^\p{White_Space}\p{Cf}]/u.test(value) && !/[\p{Cc}\u2028\u2029]/u.test(value)
 }
-const audioKey = 'little-english-quest.audio'
-
-export function audioPreference() {
-  try {
-    return globalThis.localStorage?.getItem(audioKey) !== 'off'
-  } catch {
-    return true
-  }
-}
-
-export function saveAudioPreference(enabled) {
-  try {
-    globalThis.localStorage?.setItem(audioKey, enabled ? 'on' : 'off')
-  } catch {
-    // The in-memory setting still applies.
-  }
-}
-
 export function choiceAudioText(round, mode, choice) {
   if (mode === 'LISTEN_PICTURE') return round.choiceWords?.[choice]
   if (mode === 'FARM') return choice
@@ -156,6 +191,28 @@ export function acceptSnapshot(current, incoming) {
     current.room.revision >= incoming.room.revision) ? current : incoming
 }
 
+export function teachingBoardView(view) {
+  const { room, intro, round, players, revealedCard } = view
+  const pupil = players[0]
+  if (!pupil || (!intro && !round)) return null
+  const listening = room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM'
+  const revealed = room.state === 'ROUND_REVEALED'
+  const letters = pupil.letters && { ...pupil.letters, hints: round.letters.hints }
+  return {
+    room, intro,
+    round: letters ? { ...round, letters } : round,
+    avatar: pupil.avatar, selection: pupil.selection, correct: pupil.correct,
+    spokenReady: pupil.spokenReady, rewards: pupil.rewards,
+    spokenPrompt: listening && !revealed ? view.prompt : null,
+    answer: view.answer, answerWord: revealedCard?.word, answerMeaning: revealedCard?.meaning,
+    answerPrompt: revealedCard?.prompt, answerPicture: revealedCard?.picture,
+    readiness: room.state === 'ROUND_OPEN' ? players.map(player => ({
+      id: player.id, avatar: player.avatar,
+      submitted: player.letters?.complete ?? player.spokenReady ?? (player.selection != null),
+    })) : null,
+  }
+}
+
 export function attemptKey(round) {
   return round ? round.attemptId : 'lobby'
 }
@@ -163,11 +220,6 @@ export function attemptKey(round) {
 export function roomRoute(path) {
   const match = /^\/(join|teacher)\/([A-HJ-NP-Z2-9]{8})\/?$/i.exec(path)
   return match ? { page: match[1].toLowerCase(), code: match[2].toUpperCase() } : null
-}
-
-export function screenRoute(path) {
-  const match = /^\/teacher\/([A-HJ-NP-Z2-9]{8})\/screen\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i.exec(path)
-  return match ? { code: match[1].toUpperCase(), playerId: match[2].toLowerCase() } : null
 }
 
 export function roomReportText({ report, lessonName, nameFor }) {

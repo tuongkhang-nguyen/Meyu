@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu } from './room-entry.js'
+import { inviteLink, nameChild, createFarmRoom, showAnswers, openTeacherMenu } from './room-entry.js'
 
 test('two children share an avatar and play another lesson in the same room', async ({ browser, baseURL }) => {
   test.setTimeout(75_000)
@@ -12,8 +12,7 @@ test('two children share an avatar and play another lesson in the same room', as
   try {
     const [teacher, child, friend, guest] = await Promise.all(sessions.map(session => session.newPage()))
     await teacher.goto(baseURL)
-    await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
-    await nameTeacher(teacher)
+    await createFarmRoom(teacher)
     const invite = await inviteLink(teacher)
     const roomApi = invite.replace('/join/', '/api/rooms/')
     const lessonName = 'Thời tiết · Luyện nói'
@@ -26,7 +25,7 @@ test('two children share an avatar and play another lesson in the same room', as
     await child.goto(invite)
     await nameChild(child, 'Học viên')
     await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
-    await expect(child.getByText('Con vào phòng rồi. Mình đợi các bạn nhé!', { exact: true })).toBeVisible()
+    await expect(child.getByText('Đang chờ cô bắt đầu...', { exact: true })).toBeVisible()
     await expect(teacher.locator('.roster-count')).toHaveText('1/6 bé')
     await friend.goto(invite)
     await nameChild(friend, 'Học viên')
@@ -36,10 +35,10 @@ test('two children share an avatar and play another lesson in the same room', as
     expect(original.players.map(player => player.avatar)).toEqual(['rabbit', 'rabbit'])
     expect(original.players[0].id).not.toBe(original.players[1].id)
     const lobby = page => page.getByRole('list', { name: 'Các bạn trong phòng' })
-    const self = page => lobby(page).locator('[data-self="true"]')
+    const self = page => page.locator('.lobby-profile')
     for (const page of [child, friend]) {
-      await expect(lobby(page).getByRole('listitem')).toHaveCount(2)
-      await expect(self(page).getByText('Con', { exact: true })).toBeVisible()
+      await expect(lobby(page).getByRole('listitem')).toHaveCount(1)
+      await expect(self(page).getByText('Đã vào phòng', { exact: true })).toBeVisible()
       for (const avatar of await lobby(page).locator('use').all()) {
         await expect(avatar).toHaveAttribute('href', '/art/animals.svg#a1')
       }
@@ -90,23 +89,38 @@ test('two children share an avatar and play another lesson in the same room', as
       await expect(page.getByText('Con ở lại phòng nhé, cô có thể mở trò tiếp theo.')).toBeVisible()
     }
     await expect(child.locator('.finish-scene')).toHaveCSS('animation-name', 'finish-scene')
-    await expect(child.locator('.finish-sparks .star').first()).toHaveCSS('animation-name', 'finish-spark')
+    await expect(child.locator('.reward-particles[data-kind=complete] .reward-particle')).toHaveCount(10)
     await expect(child.locator('.finish-mascot use')).toHaveAttribute('href', '/art/animals.svg#a1')
-    await expect(child.locator('.finish-mascot')).toHaveCSS('animation-name', 'mascot-celebration')
+    const mascot = child.locator('.finish-mascot')
+    await expect(mascot).toHaveCSS('animation-iteration-count', '2')
+    const [firstJump, rest, nextJump] = await mascot.evaluate(element => {
+      const [animation] = element.getAnimations()
+      animation.pause()
+      const frames = [400, 2000, 3150].map(time => {
+        animation.currentTime = time
+        return getComputedStyle(element).transform
+      })
+      animation.play()
+      return frames
+    })
+    expect(firstJump).not.toBe('none')
+    expect(rest).toBe('none')
+    expect(nextJump).toBe(firstJump)
     await expect(friend.locator('.finish-mascot')).toHaveCSS('animation-name', 'none')
     await expect(friend.locator('.finish-scene')).toHaveCSS('animation-name', 'none')
-    await expect(friend.locator('.finish-score').first()).toHaveCSS('animation-name', 'none')
+    await expect(friend.locator('.reward-summary > div').first()).toHaveCSS('animation-name', 'none')
     await friend.getByRole('button', { name: 'Về phòng chờ' }).click()
-    await expect(friend.getByRole('heading', { name: 'Phòng học của cô Mai', exact: true })).toBeVisible()
+    await expect(friend.getByRole('heading', { name: 'Chào mừng Bảo!', exact: true })).toBeVisible()
     await expect(lobby(friend).getByRole('listitem').first()).toContainText('An')
     await expect(friend).toHaveURL(invite)
     await friend.getByRole('button', { name: 'Xem lại kết quả' }).click()
-    await expect(friend.locator('.personal-total')).toHaveText('0/3')
+    await expect(friend.locator('.reward-summary > div').filter({ hasText: 'Câu đúng' }).locator('dd')).toHaveText('0/1')
     await expect(friend.getByRole('region', { name: 'Các câu con làm sai' }).locator('li')).toHaveCount(1)
     await friend.getByRole('button', { name: 'Về phòng chờ' }).click()
     await child.reload()
     await expect(child.locator('.finish-scene')).toHaveCSS('animation-name', 'none')
-    await expect(child.locator('.finish-mascot')).toHaveCSS('animation-name', 'none')
+    await expect(child.locator('.reward-particles')).toHaveCount(0)
+    await expect(mascot).toHaveCSS('animation-name', 'none')
     const waiting = await (await friend.request.get(roomApi)).json()
     expect(waiting.room).toMatchObject({ gameId: original.room.gameId, state: 'FINISHED' })
     await guest.goto(invite)
@@ -114,12 +128,13 @@ test('two children share an avatar and play another lesson in the same room', as
 
     await teacher.getByRole('button', { name: 'Chọn trò tiếp theo' }).click()
     const picker = teacher.getByRole('dialog', { name: 'Chọn bài và kiểu chơi' })
+    await picker.getByRole('button', { name: 'Đổi nội dung' }).click()
     const contents = picker.getByRole('combobox', { name: 'Nội dung chơi' })
     await expect(contents.getByRole('option', { name: lessonName })).toBeAttached()
     await contents.selectOption({ label: lessonName })
-    const apply = picker.getByRole('button', { name: 'Dùng trò này' })
-    await apply.click()
-    await expect(picker.getByRole('alert')).toContainText('Số thẻ phải ít nhất bằng số phương án')
+    const apply = picker.getByRole('button', { name: 'Áp dụng thay đổi' })
+    await expect(apply).toBeDisabled()
+    await expect(picker.getByRole('status')).toHaveText('Cấu hình này cần ít nhất 2 thẻ.')
     await expect(child.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
     await picker.getByRole('combobox', { name: 'Kiểu chơi' }).selectOption('SAY_IT')
     await apply.click()
@@ -140,13 +155,13 @@ test('two children share an avatar and play another lesson in the same room', as
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
     await expect(teacher.getByRole('heading', { name: 'sunny', exact: true })).toBeVisible()
     for (const page of [child, friend]) {
-      await expect(page.getByRole('img', { name: '0 trên 1 sao' })).toBeVisible()
+      await expect(page.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
       await page.getByRole('button', { name: 'Con nói xong rồi!' }).click()
     }
     const roster = teacher.getByRole('list', { name: 'Các bé trong phòng' })
-    await roster.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình An', exact: true }) })
+    await roster.getByRole('listitem').filter({ has: teacher.getByText('An', { exact: true }) })
       .getByRole('button', { name: 'Đã nói được' }).click()
-    await roster.getByRole('listitem').filter({ has: teacher.getByRole('button', { name: 'Xem màn hình Bảo', exact: true }) })
+    await roster.getByRole('listitem').filter({ has: teacher.getByText('Bảo', { exact: true }) })
       .getByRole('button', { name: 'Thử thêm' }).click()
     await teacher.getByRole('button', { name: 'Xong vòng này' }).click()
     await expect(child.locator('.choice-status')).toHaveText('Đúng rồi!')

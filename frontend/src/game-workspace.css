@@ -1,0 +1,137 @@
+/* Live rooms share the viewport budget. Editing pages and room setup dialogs keep normal document flow. */
+.room-frame[data-room-state] {
+  --game-stage-budget: calc(100vh - 220px);
+  --game-stage-budget: calc(100dvh - 220px);
+}
+.teacher-page[data-room-state] {
+  --game-stage-budget: calc(100vh - 245px);
+  --game-stage-budget: calc(100dvh - 245px);
+}
+.teacher-page[data-room-state^='ROUND_'] { padding-block: 8px 12px; }
+.teacher-page[data-room-state^='ROUND_'] .teacher-top { padding-block: 6px; }
+.teacher-workspace[data-live-round='true'] .teacher-main { padding: clamp(8px, 1.1vw, 16px); }
+.teacher-game-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .65rem;
+  min-block-size: 36px;
+  margin-block-end: .45rem;
+}
+.teacher-game-header h2 { margin: 0; margin-inline-end: auto; font-size: var(--text-lg); }
+.game-question-index { color: var(--brand-strong); font-weight: 800; white-space: nowrap; }
+.teacher-question-bar {
+  grid-template-areas: 'label prompt audio';
+  grid-template-columns: auto minmax(0, max-content) auto;
+  align-items: center;
+  margin-block: .55rem .65rem;
+  padding-inline: .55rem;
+  border-inline-start: 3px solid var(--brand);
+  border-radius: .5rem;
+  background: var(--brand-soft);
+}
+.teacher-question-bar .prompt { font-size: var(--text-xl); }
+.teacher-answer-bar .speaker-control { max-width: 100%; }
+.teacher-game-header + .teacher-answer-bar { margin-top: -.35rem; }
+.find-class-progress { margin: 0; font-size: var(--text-sm); font-weight: 750; }
+.roster .roster-publish { grid-column: 1 / -1; justify-self: start; min-height: 44px; }
+.classroom-sidebar, .teacher-workspace-main { min-block-size: 0; }
+.room-frame[data-room-state] .child-topbar { min-block-size: 56px; }
+.room-frame[data-room-state] .child-room-content { padding-block: .45rem .8rem; }
+.room-frame[data-room-state='FINISHED'] .room-scene {
+  max-inline-size: 15rem;
+  padding-block: 0;
+}
+/* The same percentages remain authoritative for every object and hit area. */
+[data-room-state^='ROUND_'] .find-round .magic-objects {
+  height: clamp(calc(var(--playground-rows) * 90px), calc(var(--game-stage-budget) - 44px),
+    calc(var(--playground-rows) * clamp(108px, 18cqw, 155px)));
+}
+.teacher-page[data-room-state^='ROUND_'] .find-round .magic-objects {
+  height: clamp(calc(var(--playground-rows) * 90px), calc(var(--game-stage-budget) - 105px),
+    calc(var(--playground-rows) * clamp(108px, 18cqw, 155px)));
+}
+[data-room-state^='ROUND_'] .find-round { gap: .45rem; }
+[data-room-state^='ROUND_'] .find-question { min-block-size: 64px; }
+[data-room-state^='ROUND_'] .find-question button { min-inline-size: 64px; min-block-size: 64px; }
+[data-room-state^='ROUND_'] .find-feedback { min-block-size: 2.5em; }
+[data-room-state^='ROUND_'] .find-class-progress + .find-actions { justify-content: flex-end; }
+[data-room-state^='ROUND_'] .mystery-teacher-layout .mystery-board {
+  --board-height: clamp(150px, calc(var(--game-stage-budget) - 144px), 36rem);
+}
+[data-room-state^='ROUND_'] .mystery-child-layout .mystery-board {
+  --board-height: clamp(165px, calc(var(--game-stage-budget) - 48px), 36rem);
+  width: min(100%, calc(var(--board-height) * 4 / 3));
+}
+[data-room-state^='ROUND_'] .mystery-stage:has(.mystery-word-options) .mystery-board,
+[data-room-state^='ROUND_'] .mystery-stage:has(.mystery-answer) .mystery-board {
+  --board-height: clamp(145px, calc(var(--game-stage-budget) - 192px), 32rem);
+}
+[data-room-state^='ROUND_'] .mystery-word-options { width: min(100%, 38rem); }
+[data-room-state^='ROUND_'] .child-room-content .play-board { padding: clamp(9px, 1.7vw, 18px); }
+[data-room-state^='ROUND_'] .child-room-content .play-board .round-progress { margin-bottom: .4rem; }
+[data-room-state^='ROUND_'] .child-room-content .play-board .round-question-content > h1 {
+  margin-block: .3rem .6rem;
+  font-size: var(--text-xl);
+}
+[data-room-state^='ROUND_'] .child-room-content .option-grid:not(.shared-answer-grid) {
+  column-gap: clamp(6px, 1.5vw, 16px);
+  row-gap: 10px;
+}
+[data-room-state^='ROUND_'] .child-room-content .option-grid .animal-button {
+  min-block-size: 64px; min-inline-size: 0; padding-block: clamp(5px, 1.6vmin, 14px);
+}
+[data-room-state='ROUND_OPEN'] .child-room-content :is(.option-grid .tile-chosen, .letter-blank[data-active='true']) {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface-raised));
+  box-shadow: inset 0 0 0 1px var(--warning);
+}
+[data-room-state='ROUND_OPEN'] .child-room-content .tile-badge.chosen { background: var(--warning); }
+[data-room-state^='ROUND_'] .child-room-content .vocabulary-options :is(.choice-image, .vocabulary-animal) {
+  block-size: clamp(64px, min(22dvh, 22vw), 155px);
+}
+[data-room-state^='ROUND_'] .child-room-content .option-grid .animal-button > svg {
+  max-block-size: clamp(66px, 22dvh, 160px);
+}
+[data-room-state^='ROUND_'] .child-room-content .round-question[data-expanded] {
+  padding-block: clamp(10px, 3dvh, 34px);
+}
+[data-room-state^='ROUND_'] .letter-picture { width: clamp(112px, min(34vw, 29dvh), 220px); }
+[data-room-state^='ROUND_'] .letter-picture :is(.choice-image, .vocabulary-animal) {
+  width: 100%; height: auto; max-height: min(19dvh, 145px);
+}
+[data-room-state^='ROUND_'] .letter-board { gap: .55rem; }
+[data-room-state^='ROUND_'] .letter-feedback { min-block-size: 56px; }
+[data-room-state] .finish-scene { max-block-size: clamp(130px, 26dvh, 260px); }
+[data-room-state] .finish-review ol { max-block-size: min(27dvh, 18rem); overflow: auto; overscroll-behavior: contain; }
+
+@media (min-width: 981px) {
+  .teacher-page[data-room-state] .classroom-sidebar {
+    max-block-size: calc(100vh - 112px);
+    max-block-size: calc(100dvh - 112px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+    scrollbar-gutter: stable;
+  }
+  .teacher-page[data-room-state='FINISHED'] .teacher-workspace-main > .class-report {
+    max-block-size: clamp(15rem, calc(100dvh - 340px), 46rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+@container (max-width: 475px) {
+  .teacher-question-bar { grid-template-areas: 'label label' 'prompt audio'; grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (min-width: 540px) {
+  .mystery-teacher-layout .mystery-round-header {
+    grid-template-columns: minmax(0, 1fr) minmax(11rem, 40%);
+    align-items: center;
+    gap: .65rem;
+  }
+  .mystery-teacher-layout .mystery-round-header .teacher-game-header { margin: 0; border: 0; padding: 0; }
+}
+@media (max-width: 620px) {
+  .teacher-game-header { gap: .25rem .5rem; }
+  [data-room-state^='ROUND_'] .find-class-progress + .find-actions { justify-content: flex-start; }
+}

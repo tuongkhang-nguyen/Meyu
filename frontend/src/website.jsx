@@ -1,0 +1,42 @@
+import React, { createContext, useContext, useEffect, useState } from 'react'
+import { BRAND_NAME } from './brand.js'
+import { lessonGameGroups, lessonRoomDefaults } from './lesson.js'
+import { useRouteUrl } from './navigation.js'
+import { fetchJson, roomRoute } from './room.js'
+import { teachingDefaults } from './website-preferences.js'
+
+const endpoint = '/api/website-settings'
+export const websiteManageUrl = endpoint + '/manage'
+export const lessonGames = lessonGameGroups.flatMap(group => group.modes)
+export const teachingGames = [...lessonGames, 'FIND_OBJECTS']
+export const defaultBranding = { name: BRAND_NAME, welcome: 'Cô dạy sáng tạo, bé học say mê', logoUrl: null, palette: 'GARDEN', theme: 'DEFAULT', reduceMotion: false }
+const Branding = createContext(defaultBranding)
+
+export function WebsiteBrandingProvider({ children }) {
+  const [branding, setBranding] = useState(defaultBranding)
+  const pathname = useRouteUrl().split('?')[0]
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchJson(endpoint, undefined, controller.signal).then(appearance => {
+      if (controller.signal.aborted) return
+      setBranding(appearance)
+    }).catch(() => { /* Keep the built-in identity while the server is unavailable. */ })
+    return () => controller.abort()
+  }, [])
+  useEffect(() => {
+    const inRoom = roomRoute(pathname)
+    document.documentElement.dataset.websitePalette = inRoom ? 'GARDEN' : branding.palette
+    document.documentElement.toggleAttribute('data-reduce-motion', !inRoom && Boolean(branding.reduceMotion))
+  }, [pathname, branding.palette, branding.reduceMotion])
+  function applySettings({ branding: { name, welcome, logoId, palette }, theme, reduceMotion }) {
+    setBranding({ name, welcome, logoUrl: logoId ? endpoint + '/logo?v=' + logoId : null, palette, theme, reduceMotion })
+  }
+  return <Branding.Provider value={{ ...branding, applySettings }}>
+    {children}
+  </Branding.Provider>
+}
+
+export const useWebsiteBranding = () => useContext(Branding)
+export function roomOpeningOptions(cardCount) {
+  return { oneToOne: teachingDefaults().oneToOne, ...lessonRoomDefaults(cardCount) }
+}

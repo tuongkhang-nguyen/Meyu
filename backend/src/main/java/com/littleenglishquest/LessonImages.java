@@ -5,12 +5,16 @@ import static org.springframework.http.HttpStatus.*;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -25,29 +29,79 @@ import org.springframework.web.multipart.MultipartFile;
 class LessonImages {
     private static final int MAX_UPLOAD = 5 * 1024 * 1024;
     private static final long MAX_PIXELS = 16_000_000;
-    private static final int MAX_SIDE = 1200;
+    private static final int MAX_LESSON_SIDE = 1280;
     private static final Set<String> FORMATS = Set.of("JPEG", "PNG", "WEBP");
     private final Path directory;
+    private final ObjectImageCache objectImages;
+    private record ImageVersion(UUID id, FileTime modified, long size) {}
+    private final LinkedHashMap<ImageVersion, MysteryImage.Analysis> mysteryCache = new LinkedHashMap<>(32, .75f, true);
 
     LessonImages(@Value("${quest.data-dir}") String storage) {
         directory = Path.of(storage).resolve("images");
+        objectImages = new ObjectImageCache(Path.of(storage).resolve("derived").resolve("object-images"), ObjectImageCache.VERSION);
     }
 
     Lesson.Picture upload(MultipartFile file) {
+        return new Lesson.Picture(Lesson.PictureKind.UPLOAD, storeImage(file, directory, MAX_LESSON_SIDE).toString());
+    }
+
+    record Imported(UUID id, boolean created) {}
+
+    synchronized Imported storePdfImage(byte[] png) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(png);
+            var identifier = java.nio.ByteBuffer.wrap(hash);
+            UUID id = new UUID(identifier.getLong(), identifier.getLong());
+            Path target = imagePath(directory, id);
+            if (Files.isRegularFile(target)) return new Imported(id, false);
+            Files.createDirectories(directory);
+            Path temporary = Files.createTempFile(directory, "image-", ".tmp");
+            try {
+                Files.write(temporary, png);
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+            return new Imported(id, true);
+        } catch (IOException | java.security.NoSuchAlgorithmException failure) {
+            throw LessonStore.storageError();
+        }
+    }
+
+    void removeUncommittedPdfImage(UUID id) throws IOException {
+        Files.deleteIfExists(imagePath(directory, id));
+    }
+
+    static UUID storeImage(MultipartFile file, Path directory) {
+        return storeImage(file, directory, 1200);
+    }
+
+    private static UUID storeImage(MultipartFile file, Path directory, int maxSide) {
         if (file.getSize() > MAX_UPLOAD) {
             throw new RoomError(PAYLOAD_TOO_LARGE, "IMAGE_SIZE");
         }
-        BufferedImage decoded = decode(file);
+        byte[] bytes;
+        try (var input = file.getInputStream()) {
+            bytes = input.readNBytes(MAX_UPLOAD + 1);
+        } catch (IOException failure) {
+            throw new RoomError(BAD_REQUEST, "IMAGE_FORMAT");
+        }
+        if (bytes.length > MAX_UPLOAD) throw new RoomError(PAYLOAD_TOO_LARGE, "IMAGE_SIZE");
+        BufferedImage decoded = decode(bytes);
+        int orientation = ImageOrientation.read(bytes);
         int width = decoded.getWidth();
         int height = decoded.getHeight();
-        double scale = Math.min(1, (double) MAX_SIDE / Math.max(width, height));
-        int scaledWidth = Math.max(1, (int) Math.round(width * scale));
-        int scaledHeight = Math.max(1, (int) Math.round(height * scale));
+        double scale = Math.min(1, (double) maxSide / Math.max(width, height));
+        int orientedWidth = orientation >= 5 ? height : width;
+        int orientedHeight = orientation >= 5 ? width : height;
+        int scaledWidth = Math.max(1, (int) Math.round(orientedWidth * scale));
+        int scaledHeight = Math.max(1, (int) Math.round(orientedHeight * scale));
         var normalized = new BufferedImage(scaledWidth, scaledHeight, BufferedImage.TYPE_INT_ARGB);
         Graphics2D drawing = normalized.createGraphics();
         try {
             drawing.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            drawing.drawImage(decoded, 0, 0, scaledWidth, scaledHeight, null);
+            drawing.scale((double) scaledWidth / orientedWidth, (double) scaledHeight / orientedHeight);
+            drawing.drawImage(decoded, ImageOrientation.transform(orientation, width, height), null);
         } finally {
             drawing.dispose();
             decoded.flush();
@@ -63,7 +117,7 @@ class LessonImages {
                         throw LessonStore.storageError();
                     }
                 }
-                Files.move(temporary, imagePath(id), StandardCopyOption.ATOMIC_MOVE);
+                Files.move(temporary, imagePath(directory, id), StandardCopyOption.ATOMIC_MOVE);
             } finally {
                 Files.deleteIfExists(temporary);
             }
@@ -72,11 +126,11 @@ class LessonImages {
         } finally {
             normalized.flush();
         }
-        return new Lesson.Picture(Lesson.PictureKind.UPLOAD, id.toString());
+        return id;
     }
 
-    private static BufferedImage decode(MultipartFile file) {
-        try (var original = file.getInputStream(); var input = new MemoryCacheImageInputStream(original)) {
+    private static BufferedImage decode(byte[] bytes) {
+        try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
                 throw new RoomError(BAD_REQUEST, "IMAGE_FORMAT");
@@ -104,7 +158,68 @@ class LessonImages {
     }
 
     Path get(UUID id) {
-        Path path = imagePath(id);
+        return requireImage(directory, id);
+    }
+
+    ObjectImageCache.Asset objectImage(UUID id, String fingerprint) {
+        return objectImages.prepare(imagePath(directory, id), fingerprint);
+    }
+
+    ObjectImageCache.Asset objectImage(UUID id, String fingerprint, boolean generate) {
+        return objectImages.prepare(imagePath(directory, id), fingerprint, generate);
+    }
+
+    Path derivedObjectImage(String key) {
+        return objectImages.get(key);
+    }
+
+    SmartPlacement.ImageSize objectImageSize(String key) {
+        try (var input = ImageIO.createImageInputStream(derivedObjectImage(key).toFile())) {
+            if (input == null) return null;
+            var readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) return null;
+            var reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0), height = reader.getHeight(0);
+                return new SmartPlacement.ImageSize(width, height, trimPadding(width), trimPadding(height));
+            } finally { reader.dispose(); }
+        } catch (IOException | RoomError unavailable) {
+            return null;
+        }
+    }
+
+    // Smart Trim adds six percent padding on each side of the foreground.
+    private static int trimPadding(int trimmed) {
+        return Math.max(1, (int) Math.round(trimmed * .06 / 1.12));
+    }
+
+    MysteryImage.Analysis mysteryAnalysis(UUID id) {
+        try {
+            Path path = get(id);
+            var attributes = Files.readAttributes(path, BasicFileAttributes.class);
+            var version = new ImageVersion(id, attributes.lastModifiedTime(), attributes.size());
+            synchronized (mysteryCache) {
+                if (mysteryCache.containsKey(version)) return mysteryCache.get(version);
+            }
+            BufferedImage image = ImageIO.read(path.toFile());
+            MysteryImage.Analysis analysis = null;
+            if (image != null) {
+                try { analysis = MysteryImage.inspect(image); }
+                finally { image.flush(); }
+            }
+            synchronized (mysteryCache) {
+                mysteryCache.put(version, analysis);
+                if (mysteryCache.size() > 192) mysteryCache.pollFirstEntry();
+            }
+            return analysis;
+        } catch (IOException | RuntimeException failure) {
+            return null;
+        }
+    }
+
+    static Path requireImage(Path directory, UUID id) {
+        Path path = imagePath(directory, id);
         if (!Files.isRegularFile(path)) {
             throw new RoomError(NOT_FOUND, "IMAGE_NOT_FOUND");
         }
@@ -125,7 +240,7 @@ class LessonImages {
         }
     }
 
-    private Path imagePath(UUID id) {
+    static Path imagePath(Path directory, UUID id) {
         return directory.resolve(id + ".png");
     }
 }

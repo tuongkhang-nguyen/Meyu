@@ -12,6 +12,8 @@ Mở hai terminal tại thư mục dự án. Khởi động backend trước.
 
 ```powershell
 cd backend
+$env:QUEST_LOCAL_DEVELOPMENT = 'true'
+$env:QUEST_DATA_DIR = [IO.Path]::GetFullPath((Join-Path (Get-Location) '..\data'))
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -19,7 +21,7 @@ cd backend
 
 ```sh
 cd backend
-sh ./mvnw spring-boot:run
+QUEST_LOCAL_DEVELOPMENT=true QUEST_DATA_DIR="$(pwd)/../data" sh ./mvnw spring-boot:run
 ```
 
 **Frontend (cả hai hệ điều hành)**
@@ -31,6 +33,8 @@ npm run dev
 ```
 
 Mở [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite chuyển tiếp REST và WebSocket tới backend cục bộ ở cổng 8080.
+
+Với cấu hình local ở trên, nếu chưa đặt `TEACHER_ACCESS_CODE`, nút **Bắt đầu buổi học** tự mở phiên giáo viên. Chỉ dùng cấu hình này khi thử trên máy local.
 
 Nếu cổng 5173 bận, chạy `npm run dev -- --port 5174` trong `frontend/` và mở [http://127.0.0.1:5174](http://127.0.0.1:5174).
 Trong PowerShell, có thể dùng `npm.cmd run dev -- --port 5174` để truyền tham số cổng trực tiếp.
@@ -44,6 +48,24 @@ Trong PowerShell, có thể dùng `npm.cmd run dev -- --port 5174` để truyề
 5. Bấm **Lưu bài** bất kỳ lúc nào, kể cả khi còn thẻ thiếu dữ liệu. **Xem trước** cho cô thử vòng đầu dưới giao diện của bé. Trên màn soạn, **Tạo phòng** kiểm tra nội dung trước khi hỏi tên cô. Nếu một thẻ chưa hợp lệ, màn hình nêu tên thẻ và đưa con trỏ đến mục cần sửa. Nút **Lưu và tạo phòng** xuất hiện khi bài đang có thay đổi chưa lưu.
 
 Server mở một vòng chính cho mỗi thẻ theo thứ tự cô đã sắp xếp và xáo các lựa chọn trong từng vòng. Phòng giữ phiên bản bài tại lúc mở, vì vậy cô có thể tiếp tục sửa bài gốc cho nhóm khác trong thư viện.
+
+### Điền chữ còn thiếu
+
+Trong thư viện bài học, bấm **Tạo phòng** rồi chọn **Điền chữ còn thiếu**. Trong trình soạn, trò nằm trong nhóm **Đánh vần** của **Thư viện trò chơi**. Cô chọn mức **Dễ**, **Vừa** hoặc **Khó** và số câu theo thứ tự thẻ. Mức Dễ cần hình cho các thẻ được chọn. Mức Vừa dùng hình nếu có. Mức Khó cho cô tắt hình trong câu hỏi.
+
+Cô đọc từ qua Meet. Bé chọn ô trống rồi chạm khối chữ để điền. Bé có thể thử lại và đọc cả từ sau khi ghép xong. Màn cô hiện tiến độ từng bé. **Hiện gợi ý** đánh dấu hai chữ để bé cân nhắc cho từng ô. Cô dùng các nút hiện đáp án, bỏ qua, chuyển câu và chơi lại của phòng.
+
+### Cài đặt website
+
+Trong **Thư viện bài học → Cài đặt website → Giao diện**, chọn **Mặc định**, **Tết**, **Trung Thu**, **Halloween dễ thương** hoặc **Giáng sinh**. Chọn theo dịp lễ sẽ tải màu gợi ý. Cô có thể chọn bảng màu khác hoặc bấm **Đặt lại màu của mẫu**. Trên điện thoại, bấm **Xem trước màn bé**. Bấm **Áp dụng giao diện** để dùng mẫu cho trang chủ và phòng mới, hoặc **Hủy** để trở lại mẫu đang dùng. Các phòng đã mở giữ màu và hình trang trí lúc tạo, kể cả khi tải lại trang.
+
+**Khôi phục giao diện mặc định** đặt lại màu và hình trang trí. Cô chỉnh tên, lời chào và logo trong **Nhận diện website**, rồi bấm **Lưu thay đổi**.
+
+Các mẫu theo dịp lễ có họa tiết riêng ở thanh đầu phòng của cô và bé, cùng tranh trang trí bên dưới khu chơi của bé. Bản xem trước hiển thị cả họa tiết và bảng màu đã chọn.
+
+**Mặc định buổi học** điền sẵn khi cô mở phòng mới từ bài học. **Dạy 1–1** giữ một chỗ cho bé. Cô vẫn đổi được kiểu chơi, số phương án, giới thiệu từ và vòng ôn khi tạo từng phòng. Cô có thể sắp xếp và ẩn trò trong menu bài học. Bài chơi thử Farm Animals có lối mở riêng ở trang chủ. **Dùng 2D** áp dụng cho bàn học trong phòng mở sau khi lưu. Máy bé tiếp tục dùng lựa chọn giảm chuyển động và âm thanh riêng.
+
+Cấu hình nằm trong `QUEST_DATA_DIR/website-settings.json`, logo nằm trong `QUEST_DATA_DIR/website-logos/`. Sao lưu cả hai cùng dữ liệu bài học. **Khôi phục mặc định** chỉ đặt lại cấu hình website.
 
 ### Nhập từ Excel
 
@@ -61,6 +83,16 @@ Trong **Thư viện bài học**, bấm **Nhập từ Excel** để tạo bản 
 - Lựa chọn, tên bé và kết quả chỉ nằm trong RAM. Sau khi đổi trò, cô mở **Tổng kết các trò trước** để xem, sao chép hoặc tạo bài ôn từ trò đã chơi. Các tổng kết còn đến khi cô đóng phòng hoặc phòng hết hạn. Bài ôn được cô tạo chỉ lưu từ vựng, nghĩa, hình và câu đọc.
 - Khi hoàn thành, mỗi bé xem số câu mình trả lời đúng và các câu có lần trả lời cuối bị sai. Mỗi câu tính lần nộp cuối, và câu bỏ qua vẫn nằm trong tổng số câu. **Về phòng chờ** giữ bé trong phòng để đợi trò tiếp theo. Bé cũng có thể mở lại kết quả trong lúc chờ.
 - Trong **Tiếp sức thắp đèn**, hai thẻ đầu của bài là hai mốc trên bảng. Mỗi thẻ còn lại là một lượt, lần lượt dùng mốc trái rồi mốc phải. Một bé tìm hình qua câu cô đọc. Khi hình vào giỏ, cô bấm **Trao lượt** để bạn thứ hai đặt hình cạnh mốc theo chỉ dẫn. Hình đặt đúng hiện trên bảng của cả lớp. Cô bấm **Lượt tiếp theo** để đổi vai, hoặc **Bỏ qua lượt** khi cần. Tổng kết của trò tiếp sức là bảng chung và số sao của lớp.
+
+### Bàn học cho một cô và một bé
+
+Mở bài **Nghe và chạm hình** và bật **Giới thiệu từ trước khi chơi**. Ví dụ, với thẻ `umbrella`, bấm **Chọn hình có sẵn** và chọn ☂️. Dùng một ảnh tải lên cho thẻ khác. Vào phòng bằng một trình duyệt cho cô và một hồ sơ trình duyệt khác cho bé. Màn bé có bàn 3D ở phần giới thiệu có hình và trong trò nghe, còn màn cô dùng giao diện điều khiển hiện tại.
+
+1. Trong phần giới thiệu, cô bấm **Chỉ vào hình** rồi đọc mẫu qua Meet. Bé thấy dấu chỉ trên thẻ.
+2. Cô dùng **Thẻ tiếp theo** đến thẻ cuối, bấm **Vào chơi** rồi đọc câu yêu cầu. Bé chạm hình hoặc dùng Tab và Enter. Khi phòng nhận lượt, hai màn cập nhật lựa chọn. Cô bấm **Hiện đáp án** để công bố.
+3. Cô có thể **Chỉ vào hình** hoặc bấm **Nói về hình này** sau khi công bố. Bé giữ nguyên hình để trả lời qua Meet, rồi bấm **Con nói xong rồi**. Cô bấm **Kết thúc lượt nói** hoặc chuyển thẳng sang câu tiếp theo.
+
+Bàn dùng bản tĩnh 2D khi trình duyệt thiếu WebGL hoặc bật giảm chuyển động. Các nút chọn vẫn nằm trên trang web. Tải lại trang giữ bước học và lời nhắc hiện tại. Hiệu ứng vẫy chào và chỉ hình phát khi bé nhận cập nhật trực tiếp.
 
 ## Thử vai cô và hai bé
 
@@ -144,10 +176,12 @@ Sao lưu cả hai thư mục con. Ảnh được đặt tên bằng ID ngẫu nh
 
 ## Chạy trên một domain
 
+Nếu dùng máy Windows cá nhân làm server, xem [chạy qua VS Code Public Port hoặc Cloudflare Tunnel](docs/hosting-windows.md) để build, bật/tắt và thử bằng điện thoại dùng 4G/5G.
+
 1. Đóng gói backend và build frontend theo hướng dẫn trên. Đặt `TEACHER_ACCESS_CODE` trong môi trường server và cấp mã riêng cho giáo viên. Bản cục bộ cho phép để trống. Link mời chỉ mang mã phòng.
    Nếu nhập sai nhiều lần liên tiếp, cô chờ một phút rồi thử lại. Nhiều cô có thể dùng cùng mạng và sửa lỗi gõ thông thường.
 2. Khi reverse proxy kết thúc TLS, đặt `SESSION_COOKIE_SECURE=true` và `FORWARD_HEADERS_STRATEGY=framework`. Giữ backend ở loopback nếu proxy chạy cùng máy. Proxy cần loại bỏ header `Forwarded` do client gửi và tự đặt các header `X-Forwarded-*` từ request thực để Spring xác định đúng origin.
-3. Đặt `QUEST_DATA_DIR` tới volume bền vững rồi chạy một tiến trình backend bằng `java -jar backend/target/little-english-quest-1.0.0.jar`. Dùng cùng một domain HTTPS để phục vụ `frontend/dist/` và chuyển nguyên đường dẫn `/api/*`, `/ws/*` tới backend. Cần bật WebSocket upgrade và fallback `index.html` cho `/lessons`, `/lessons/{id}`, `/join/{roomCode}`, `/teacher/{roomCode}` và bản xem **Quan sát bé** tại `/teacher/{roomCode}/screen/{playerId}`.
+3. Đặt `QUEST_DATA_DIR` tới volume bền vững rồi chạy một tiến trình backend bằng `java -jar backend/target/little-english-quest-1.0.0.jar`. Dùng cùng một domain HTTPS để phục vụ `frontend/dist/` và chuyển nguyên đường dẫn `/api/*`, `/ws/*` tới backend. Cần bật WebSocket upgrade và fallback `index.html` cho `/lessons`, `/lessons/{id}`, `/website-settings`, `/join/{roomCode}`, `/teacher/{roomCode}` và bản xem **Quan sát bé** tại `/teacher/{roomCode}/screen/{playerId}`.
 
 Ví dụ với Caddy chạy cùng máy. Thay domain và đường dẫn bằng giá trị của máy chủ. [Tài liệu Caddy về reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 

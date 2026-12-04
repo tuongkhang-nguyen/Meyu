@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="625" viewBox="0 0 1000 625">
+  <defs>
+    <linearGradient id="plaster" x2=".82" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f5e5cb"/><stop offset=".56" stop-color="#fff4df"/><stop offset="1" stop-color="#e9eee0"/>
+    </linearGradient>
+    <linearGradient id="oak" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f7dfbb"/><stop offset=".65" stop-color="#e9c999"/><stop offset="1" stop-color="#d8ad7d"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d6ad7c"/><stop offset="1" stop-color="#b48b68"/>
+    </linearGradient>
+    <linearGradient id="floor" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#cfab89"/><stop offset=".38" stop-color="#edd1a8"/><stop offset="1" stop-color="#f4dec0"/>
+    </linearGradient>
+    <linearGradient id="recess" x2="1" y2=".6" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d1b49b"/><stop offset=".26" stop-color="#eee0c6"/><stop offset="1" stop-color="#fff1d4"/>
+    </linearGradient>
+    <linearGradient id="light" x2=".55" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffcf0" stop-opacity=".88"/><stop offset="1" stop-color="#fff7d6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mint" x2=".4" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#93bfae"/><stop offset="1" stop-color="#638e82"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#75563f" stop-opacity=".27"/><stop offset="1" stop-color="#75563f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fffdf0" stop-opacity=".84"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g id="background">
+    <path fill="url(#plaster)" d="M0 0h1000v365H0z"/>
+    <ellipse cx="769" cy="154" rx="305" ry="156" fill="url(#glow)"/>
+    <path fill="url(#floor)" d="M0 350h1000v275H0z"/>
+    <path fill="#c2d5c2" d="M0 326h1000v28H0z"/>
+    <path fill="#e5eee0" d="M0 326h1000v5H0z"/>
+    <path fill="#b58467" opacity=".25" d="M0 354h1000v4H0z"/>
+    <g fill="none" stroke="#b99072" stroke-width="1.6" opacity=".24">
+      <path d="M119 357 1 626m231-269L133 626m208-269-53 269m164-269-15 269m121-269 20 269m86-269 57 269m51-269 98 269m11-269 119 241"/>
+      <path d="M0 397h1000M0 448h1000M0 522h1000M0 609h1000"/>
+    </g>
+    <path d="M740 216 911 215 1000 400v159L575 444z" fill="url(#light)" opacity=".44"/>
+    <ellipse cx="451" cy="552" rx="133" ry="42" fill="#c6d8c7" opacity=".71"/>
+    <ellipse cx="451" cy="550" rx="111" ry="30" fill="none" stroke="#edf0dc" stroke-width="3" opacity=".8"/>
+  </g>
+  <g id="architecture">
+    <!-- Recesses reserve the silhouettes of the door and window for vocabulary art. -->
+    <path fill="#b3917d" opacity=".09" d="M32 361V95q0-28 25-28h111q25 0 25 25v269z"/>
+    <path fill="#fcf2df" d="M34 352V91q0-24 25-24h109q22 0 22 24v261z"/>
+    <path fill="url(#recess)" opacity=".38" d="M44 348V96q0-18 17-18h103q16 0 16 18v252z"/>
+    <path fill="#bd9d80" opacity=".15" d="M32 348h160l21 12H20z"/>
+    <rect x="727" y="50" width="198" height="179" rx="24" fill="#fdf3dc" opacity=".48"/>
+    <rect x="737" y="60" width="178" height="157" rx="17" fill="url(#recess)" opacity=".24"/>
+    <ellipse cx="839" cy="139" rx="81" ry="76" fill="url(#glow)" opacity=".62"/>
+    <rect x="289" y="88" width="395" height="163" rx="21" fill="#988269" opacity=".15"/>
+    <rect x="286" y="81" width="395" height="159" rx="19" fill="url(#oak)"/>
+    <rect x="295" y="90" width="377" height="140" rx="13" fill="url(#mint)"/>
+    <path d="M307 100h347" stroke="#b6d9c2" stroke-width="2" opacity=".72"/>
+    <rect x="278" y="236" width="411" height="13" rx="6" fill="url(#edge)"/>
+    <path d="M331 38Q485 75 653 39" fill="none" stroke="#aa8d73" stroke-width="2" opacity=".56"/>
+    <path d="M370 45l22 6-17 18zm73 13 23 2-13 19zm77 0 23-4-7 21zm77-7 22-7-5 22z" fill="#dabc99" opacity=".69"/>
+    <path d="M444 58l22 2-13 19zm76 0 23-4-7 21z" fill="#b4cdb4"/>
+  </g>
+  <g id="surfaces">
+    <ellipse cx="338" cy="469" rx="174" ry="37" fill="url(#shadow)"/>
+    <ellipse cx="630" cy="492" rx="170" ry="38" fill="url(#shadow)"/>
+    <path fill="url(#edge)" d="M222 392h18l-8 82q-4 8-11 4zm204 0h17l12 79q-2 9-11 8zM515 410h18l-8 90q-4 9-11 4zm203 0h18l12 88q-2 8-11 7z"/>
+    <path fill="#af8f71" opacity=".7" d="M244 407h9l-4 52h-9zm165 0h8l7 49h-9zm139 20h9l-5 48h-10zm151 0h9l6 49h-10z"/>
+    <path fill="#ca9f77" d="M197 381h268v12q-2 9-15 10H211q-13-1-14-10zm297 20h268v14q-3 8-14 9H507q-11-1-13-10z"/>
+    <path id="desk-left-top" data-support-y="380" fill="url(#oak)" d="M220 359h220q9 0 14 9l10 16q4 7-6 8H204q-10-1-6-8l11-17q5-8 11-8z"/>
+    <path id="desk-right-top" data-support-y="400" fill="url(#oak)" d="M518 380h220q9 0 14 9l10 16q4 7-6 8H502q-10-1-6-8l11-17q5-8 11-8z"/>
+    <path d="M215 386h232m63 21h232" stroke="#fff1d6" stroke-width="2" opacity=".78"/>
+    <path d="M247 369q72 7 139-2m-119 8q88 6 153-2m119 17q82 6 146-3m-117 7q79 5 135-2" fill="none" stroke="#c9a477" opacity=".42"/>
+    <path fill="#b89d7e" opacity=".22" d="M808 300h132v14H808zm0 61h132v15H808z"/>
+    <path d="M822 300v15m103-15v15m-103 45v15m103-15v15" stroke="#a78366" stroke-width="8" stroke-linecap="round"/>
+    <path id="shelf-upper-top" data-support-y="295" fill="url(#oak)" d="M812 289h122l9 9H804z"/>
+    <path id="shelf-lower-top" data-support-y="355" fill="url(#oak)" d="M812 349h122l9 9H804z"/>
+    <path d="M804 298h139v7H804zm0 60h139v7H804z" fill="url(#edge)"/>
+  </g>
+</svg>

@@ -3,14 +3,74 @@ package com.littleenglishquest;
 import static com.littleenglishquest.GameDeck.Mode.*;
 import static org.assertj.core.api.Assertions.*;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
+import tools.jackson.databind.json.JsonMapper;
 
 class LessonDeckTest {
     @TempDir Path storage;
+
+    @Test
+    void lessonsSavedBeforeRevisionsCanBeOpenedAndUpdated() throws Exception {
+        var id = UUID.randomUUID();
+        Path directory = Files.createDirectory(storage.resolve("lessons"));
+        Files.writeString(directory.resolve(id + ".json"), """
+            {"id":"%s","draft":{"name":"Old lesson","note":"","cards":[]},"updatedAt":"2026-01-01T00:00:00Z"}
+            """.formatted(id));
+        var lessons = new LessonStore(storage.toString(), JsonMapper.builder().build(), Clock.systemUTC());
+        assertThat(lessons.get(id).revision()).isZero();
+        var updated = lessons.update(id, 0L, new Lesson.Draft("New title", "", List.of()));
+        assertThat(updated.revision()).isEqualTo(1);
+        assertThat(lessons.get(id).draft().name()).isEqualTo("New title");
+    }
+
+    @Test
+    void missingLettersKeepSeparatorsAndAlwaysOfferTheNeededLetters() {
+        for (var difficulty : MissingLetters.Difficulty.values()) {
+            for (String word : List.of("I", "go", "apple", "ice-cream", "red  apple", "can't", "AAAA-AAAA", "A".repeat(100))) {
+                var puzzle = MissingLetters.create(word, difficulty);
+                var view = puzzle.view(null, false, false);
+                assertThat(puzzle.blanks()).isNotEmpty();
+                assertThat(puzzle.options()).doesNotHaveDuplicates();
+                assertThat(String.join("", puzzle.cells())).isEqualTo(word.toUpperCase(java.util.Locale.ROOT));
+                assertThat(puzzle.blanks().size()).isLessThanOrEqualTo(difficulty == MissingLetters.Difficulty.HARD ? 4
+                    : difficulty == MissingLetters.Difficulty.NORMAL ? 2 : 1);
+                assertThat(view.options()).hasSize(difficulty == MissingLetters.Difficulty.EASY ? 3
+                    : difficulty == MissingLetters.Difficulty.NORMAL ? (puzzle.blanks().size() == 1 ? 4 : 6)
+                    : puzzle.blanks().size() + 4);
+                for (int index : puzzle.blanks()) {
+                    assertThat(puzzle.cells().get(index)).matches("[A-Z]");
+                    assertThat(view.options()).contains(puzzle.cells().get(index));
+                    assertThat(view.cells().get(index)).isEqualTo("_");
+                }
+            }
+        }
+    }
+
+    @Test
+    void missingLettersValidateSelectedCardsAndKeepTheLessonUnchanged() {
+        var decks = new LessonDecks(new LessonImages(storage.toString()));
+        var original = decks.draft(new Lesson.Draft("Words", "", List.of(
+            new Lesson.Card("apple", "", null, ""), new Lesson.Card("12 cats", "", null, ""))));
+        var hard = new MissingLetters.Settings(MissingLetters.Difficulty.HARD, 1, false);
+        var deck = decks.build(original, MISSING_LETTERS, 2, hard);
+        assertThat(deck.questions()).hasSize(1);
+        assertThat(deck.sourceCards()).isEqualTo(original.cards());
+        assertThat(deck.questions().getFirst().cluePicture()).isNull();
+        assertThat(original.cards()).hasSize(2);
+        assertThatThrownBy(() -> decks.build(original, MISSING_LETTERS, 2, null))
+            .isInstanceOfSatisfying(Lesson.Invalid.class, error ->
+                assertThat(error.issues).extracting(Lesson.Issue::code).contains("REQUIRED_PICTURE", "LETTERS_INVALID_WORD"));
+        assertThatThrownBy(() -> decks.build(original, MISSING_LETTERS, 2,
+            new MissingLetters.Settings(MissingLetters.Difficulty.NORMAL, 3, true)))
+            .isInstanceOfSatisfying(RoomError.class, error -> assertThat(error.code).isEqualTo("LETTERS_QUESTION_COUNT"));
+    }
 
     @Test
     void orderedCardsProduceTwoChoicesAndSeparateReadingPromptFromAnswer() {
@@ -46,9 +106,6 @@ class LessonDeckTest {
             assertThat(question.answerWord()).isEqualTo(target.word());
             assertThat(question.clue()).isEqualTo(question.answer().equals("true") ? target.word() : cards.get(1 - index).word());
             assertThat(question.prompt()).contains(question.clue()).endsWith("?");
-            var review = deck.review(index);
-            assertThat(review.answer()).isNotEqualTo(question.answer());
-            assertThat(review.cluePicture()).isEqualTo(target.picture());
         }
         var three = List.of(cards.getFirst(), cards.getLast(), card("pear", "", "🍐", ""));
         assertThat(decks.build(decks.draft(new Lesson.Draft("Fruit", "", three)), TRUE_FALSE, 2).questions())
@@ -73,7 +130,7 @@ class LessonDeckTest {
     }
 
     @Test
-    void sentenceFrameKeepsTheBlankAndBuildsTheCompletedAnswerForReview() {
+    void sentenceFrameKeepsTheBlankAndBuildsTheCompletedAnswer() {
         var decks = new LessonDecks(new LessonImages(storage.toString()));
         var cards = List.of(
             new Lesson.Card("red apple", "", null, "I see a ___."),
@@ -82,13 +139,12 @@ class LessonDeckTest {
         var draft = decks.draft(new Lesson.Draft("Fruit", "", cards));
         for (int count : List.of(2, 3)) {
             var deck = decks.build(draft, SENTENCE_FRAME, count);
-            for (var question : List.of(deck.questions().getFirst(), deck.review(0))) {
-                assertThat(question.clue()).isEqualTo("I see a ___.");
-                assertThat(question.prompt()).isEqualTo("I see a red apple.");
-                assertThat(question.answerPrompt()).isEqualTo(question.prompt());
-                assertThat(question.options()).hasSize(count);
-                assertThat(question.labels()).containsEntry(question.answer(), "red apple");
-            }
+            var question = deck.questions().getFirst();
+            assertThat(question.clue()).isEqualTo("I see a ___.");
+            assertThat(question.prompt()).isEqualTo("I see a red apple.");
+            assertThat(question.answerPrompt()).isEqualTo(question.prompt());
+            assertThat(question.options()).hasSize(count);
+            assertThat(question.labels()).containsEntry(question.answer(), "red apple");
         }
     }
 

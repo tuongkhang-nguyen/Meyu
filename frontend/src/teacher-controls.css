@@ -1,0 +1,62 @@
+.teacher-workspace.adaptive-teacher-workspace {
+  --teacher-controls-gap: .5rem;
+  grid-template-areas: 'main classroom' 'main controls';
+  grid-template-rows: auto 1fr;
+  align-content: start;
+}
+.teacher-workspace.adaptive-teacher-workspace > .classroom-sidebar {
+  display: flex; flex-direction: column;
+  max-block-size: none; overflow: visible; padding: 0; align-self: stretch;
+}
+.adaptive-teacher-workspace .roster ul { max-block-size: clamp(7rem, 25dvh, 14rem); }
+
+.adaptive-teacher-workspace .teacher-control-panel {
+  grid-area: controls; min-inline-size: 0; display: flex; flex-direction: column; gap: var(--teacher-controls-gap);
+  padding: .65rem; background: var(--surface-raised); color: var(--ink);
+  border: 1px solid var(--line); border-radius: .9rem;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.teacher-control-actions:empty, .teacher-control-panel :is(.round-control-actions, .teacher-round-secondary):empty {
+  display: none;
+}
+.teacher-control-panel .teacher-control-actions > :is(.round-control, .teacher-action-bar, .teacher-actions),
+.teacher-control-panel :is(.round-control-actions, .teacher-round-secondary, .find-actions, .mystery-actions, .mystery-actions-main, .mystery-actions-secondary),
+.teacher-control-panel .teacher-control-tools {
+  display: flex; align-items: stretch; flex-direction: column; gap: var(--teacher-controls-gap); min-inline-size: 0;
+}
+.teacher-control-panel .teacher-control-actions > :is(.round-control, .teacher-action-bar, .teacher-actions) {
+  margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+}
+.teacher-control-panel .round-control-progress { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .55rem; }
+.teacher-control-panel :is(.find-class-progress, .mystery-action-status, .round-control-status) { font-size: var(--text-sm); }
+.teacher-control-panel .teacher-control-tools { border-block-start: 1px solid var(--line); padding-block-start: .5rem; }
+.teacher-control-panel .teacher-control-actions:empty + .teacher-control-tools { border: 0; padding: 0; }
+.teacher-control-panel :is(.button, .round-primary) { min-block-size: 2.55rem; justify-content: center; font-size: var(--text-sm); }
+.teacher-control-panel .button.primary { font-weight: 900; }
+.teacher-primary-actions { display: flex; align-items: stretch; gap: var(--teacher-controls-gap); }
+.teacher-primary-actions > .round-primary { flex: 1 1 auto; min-width: 0; }
+.teacher-primary-actions > .teacher-more-actions { flex: none; width: 2.6rem; padding: 0; }
+.teacher-actions-popup {
+  position: fixed; inset: auto; margin: 0; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px);
+  padding: .4rem; border: 1px solid var(--control-border); border-radius: .72rem;
+  background: var(--surface-raised); color: var(--ink); box-shadow: 0 4px 18px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.teacher-actions-popup:popover-open { display: grid; gap: .25rem; }
+.teacher-actions-popup:not([style]) { visibility: hidden; }
+.teacher-control-panel .teacher-actions-popup .button { justify-content: flex-start; }
+.adaptive-teacher-workspace .teacher-primary-actions { width: 100%; }
+.teacher-control-panel .find-actions .teacher-speaking-toggle { order: 1; }
+.teacher-control-panel .teacher-menu { max-inline-size: 100%; }
+.teacher-control-panel .teacher-menu > summary { justify-content: center; }
+
+@media (max-width: 980px) {
+  .teacher-workspace.adaptive-teacher-workspace {
+    grid-template-areas: 'main' 'controls' 'classroom'; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
+  }
+  .adaptive-teacher-workspace .teacher-control-panel,
+  .adaptive-teacher-workspace .teacher-control-panel .teacher-control-tools,
+  .adaptive-teacher-workspace .teacher-control-panel :is(.teacher-control-actions > *, .round-control-actions, .teacher-round-secondary, .find-actions, .mystery-actions, .mystery-actions-main, .mystery-actions-secondary) {
+    flex-flow: row wrap; align-items: center;
+  }
+  .adaptive-teacher-workspace .teacher-control-panel .teacher-control-tools { border: 0; padding: 0; }
+}

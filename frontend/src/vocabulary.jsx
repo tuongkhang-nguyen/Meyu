@@ -1,23 +1,42 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { animalArt, animalNames, Icon } from './art.jsx'
+import { CatalogSearch, CatalogStatus, LessonCover } from './catalog-ui.jsx'
 import { ExcelImport } from './excel-import.jsx'
 import { Picture, RoundGame, vocabularyModes } from './play.jsx'
+import { LetterOptions, MissingLettersPreview } from './missing-letters.jsx'
 import { fetchJson, maxDisplayName, messageFor } from './room.js'
-import { draftChecklist, gameReadiness, lessonGameGroups, lessonGamePreference, lessonRoomDefaults,
-  maxLessonCards, quickWords, rememberLessonGame } from './lesson.js'
+import { lessonGames, roomOpeningOptions } from './website.jsx'
+import { RevealOptions } from './reveal-options.jsx'
+import { teachingDefaults } from './website-preferences.js'
+import { WebsiteSettingsPage } from './website-settings.jsx'
+import { ValidationDialog } from './validation-dialog.jsx'
+import { go, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
+import { curriculumApi, gamesPath, studyPath } from './curriculum-data.js'
+import { ImagePicker } from './image-picker.jsx'
+import { MysteryOptions, MysteryPreview, mysteryOptionsInvalid, mysterySettings } from './mystery-picture.jsx'
+import { LuckyWheelOptions, LuckyWheelRound, wheelBlocked, wheelSettings } from './lucky-wheel.jsx'
+import { SentenceModeField, SentencePreview, sentenceCount, useSentenceModes } from './sentence-round.jsx'
+import { mixedRace, RaceOptionFields, raceCount, raceTypes, useRaceOptions } from './word-race/race-options.jsx'
+import { RaceQuestion } from './word-race/race-question.jsx'
+import { draftChecklist, gameReadiness, lessonGameGroups, lessonGamePreference,
+  maxLessonCards, minimumCards, quickWords, rememberLessonGame } from './lesson.js'
+
+const CurriculumLibrary = lazy(() => import('./curriculum.jsx'))
+const TeachingWorkflow = lazy(() => import('./teaching.jsx'))
+const GameLibrary = lazy(() => import('./teaching.jsx').then(module => ({ default: module.GameLibrary })))
 
 const endpoint = '/api/lessons'
 const imageRoot = endpoint + '/images/'
 const emptyDraft = { name: '', note: '', cards: [] }
 const emptyCard = { word: '', meaning: '', picture: null, readPrompt: '' }
-const emojis = ['☀️', '🌧️', '☁️', '🌈', '🌙', '⭐', '🟥', '🟦', '🟨', '🟩', '🟪', '🍎', '🍌', '🍊', '🍇', '🥕', '🚗', '🚲', '📚', '👟', '🐱', '🐶']
+const emojis = ['☀️', '🌧️', '☂️', '☁️', '🌈', '🌙', '⭐', '🟥', '🟦', '🟨', '🟩', '🟪', '🍎', '🍌', '🍊', '🍇', '🥕', '🚗', '🚲', '📚', '👟', '🐱', '🐶']
 const pictures = [
   ...emojis.map(value => ({ label: value, picture: { kind: 'EMOJI', value } })),
   ...Object.entries(animalArt).map(([animal, value]) => ({ label: animalNames[animal], picture: { kind: 'ANIMAL', value } })),
 ]
 
 const teacherNameKey = 'little-english-quest.teacherName'
-const preferredTeacherName = () => sessionStorage.getItem(teacherNameKey) ?? ''
+const preferredTeacherName = () => sessionStorage.getItem(teacherNameKey) || teachingDefaults().teacherName
 
 function TeacherNameField({ value, setValue, disabled }) {
   return <label className="teacher-name-field">Tên giáo viên
@@ -26,105 +45,121 @@ function TeacherNameField({ value, setValue, disabled }) {
   </label>
 }
 
-export function RoomOptionFields({ options, setOption, disabled, mode }) {
-  return <fieldset className="room-play-options" disabled={disabled}>
+export function RoomOptionFields({ options, setOption, disabled, mode, maxLetters, preparation = false, cards, raceAvailability, children }) {
+  const teachingFormat = useId()
+  return <>
+    {mode === 'WORD_RACE' && <RaceOptionFields options={options} setOption={setOption} disabled={disabled} availability={raceAvailability} />}
+    {mode === 'MISSING_LETTERS' && maxLetters != null && <LetterOptions value={options.letters}
+      onChange={value => setOption('letters', value)} disabled={disabled} max={maxLetters} />}
+    {mode === 'GUESS_PICTURE' && <MysteryOptions value={options.mystery} disabled={disabled} cards={cards}
+      onChange={value => setOption('mystery', value)} />}
+    {mode === 'LUCKY_WHEEL' && <LuckyWheelOptions value={options.wheel} disabled={disabled} cards={cards}
+      onChange={value => setOption('wheel', value)} />}
+    {mode !== 'FIND_OBJECTS' && <RevealOptions autoReveal={options.autoReveal} disabled={disabled}
+      manualOnly={mode === 'SAY_IT' || mode === 'LUCKY_WHEEL' || mode === 'GUESS_PICTURE' && mysterySettings(options.mystery).answerMode === 'SPOKEN'}
+      setAutoReveal={value => setOption('autoReveal', value)} />}
+    {children}
+    {mode === 'WORD_RACE' && <p>Word Race dành cho một cô và một bé.</p>}
+    {mode !== 'WORD_RACE' && options.oneToOne != null && <fieldset className="room-play-options teaching-format-cards" disabled={disabled}>
+      <legend>Hình thức dạy</legend>
+      {[true, false].map(oneToOne => <label key={String(oneToOne)}>
+        <input type="radio" name={teachingFormat} aria-label={oneToOne ? 'Một cô – một bé' : 'Lớp nhiều học sinh'}
+          aria-describedby={preparation ? teachingFormat + oneToOne : undefined} checked={oneToOne === (mode !== 'RELAY' && options.oneToOne)}
+          disabled={oneToOne && mode === 'RELAY'} onChange={() => setOption('oneToOne', oneToOne)} />
+        {preparation && (oneToOne ? <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="7" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2" /></svg>
+          : <Icon name="users" />)}
+        <span><span>{oneToOne ? 'Một cô – một bé' : 'Lớp nhiều học sinh'}</span>
+          {preparation && <small id={teachingFormat + oneToOne}>{oneToOne ? 'Dạy cá nhân 1–1' : 'Dạy theo nhóm'}</small>}
+        </span>
+      </label>)}
+    </fieldset>}
+    {mode !== 'GUESS_PICTURE' && mode !== 'FIND_OBJECTS' && mode !== 'LUCKY_WHEEL' && <fieldset className="room-play-options" disabled={disabled}>
     <legend>Trước khi chơi</legend>
     <label>
       <input type="checkbox" checked={options.introduceWords} onChange={event => setOption('introduceWords', event.target.checked)} />
       Giới thiệu từ trước khi chơi
     </label>
-    {mode !== 'RELAY' && <label>
-      <input type="checkbox" checked={options.autoReview} onChange={event => setOption('autoReview', event.target.checked)} />
-      Tự chèn vòng ôn
-    </label>}
-  </fieldset>
+    </fieldset>}
+  </>
 }
 
-function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption, mode }) {
+function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption, mode, cards }) {
+  const raceAvailability = useRaceOptions(mode === 'WORD_RACE', { draft: { name: 'Word Race', cards } })
+  const needsWords = mode === 'GUESS_PICTURE' && mysteryOptionsInvalid(options.mystery, cards)
+    || mode === 'LUCKY_WHEEL' && wheelBlocked(cards, options.wheel)
+    || mode === 'WORD_RACE' && !raceCount(options.raceSettings, raceAvailability)
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
   const [accessCode, setAccessCode] = useState('')
-  return <dialog ref={dialogRef} className="close-room-dialog host-name-dialog" aria-labelledby="host-name-title">
+  const isWheel = mode === 'LUCKY_WHEEL'
+  const teacherFields = <>
+    <TeacherNameField value={teacherName} setValue={setTeacherName} />
+    {needsCode && <label className="teacher-name-field">Mã giáo viên
+      <input type="password" required autoComplete="off" value={accessCode}
+        onChange={event => setAccessCode(event.target.value)} />
+    </label>}
+  </>
+  return <dialog ref={dialogRef} className={'close-room-dialog host-name-dialog' + (isWheel ? ' wheel-preparation' : '')} aria-labelledby="host-name-title">
     <form onSubmit={event => {
       event.preventDefault()
       const name = teacherName.trim()
-      if (!name) return
+      if (!name || needsWords) return
       sessionStorage.setItem(teacherNameKey, name)
       dialogRef.current.close()
       onCreate(name, accessCode)
       setAccessCode('')
     }}>
       <h2 id="host-name-title">Đặt tên giáo viên</h2>
-      <TeacherNameField value={teacherName} setValue={setTeacherName} />
-      {needsCode && <label className="teacher-name-field">Mã giáo viên
-        <input type="password" required autoComplete="off" value={accessCode}
-          onChange={event => setAccessCode(event.target.value)} />
-      </label>}
-      <RoomOptionFields options={options} setOption={setOption} mode={mode} />
+      {!isWheel && teacherFields}
+      <RoomOptionFields options={options} setOption={setOption} mode={mode} cards={cards} raceAvailability={raceAvailability}>
+        {isWheel && teacherFields}
+      </RoomOptionFields>
       <div className="create-actions">
         <button type="button" className="button secondary" onClick={() => dialogRef.current.close()}>Hủy</button>
-        <button className="button primary" disabled={!teacherName.trim()}>Tạo phòng <Icon name="arrow" /></button>
+        <button className="button primary" disabled={!teacherName.trim() || needsWords}>Tạo phòng <Icon name="arrow" /></button>
       </div>
     </form>
   </dialog>
 }
 
-export function FarmRoomForm() {
-  const hostDialog = useRef(null)
-  const [needsCode, setNeedsCode] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  const [options, setOptions] = useState({ introduceWords: false, autoReview: false })
-
-  async function prepareRoom() {
-    setPending(true)
-    setError('')
-    try {
-      const settings = await fetchJson('/api/teacher-settings')
-      setNeedsCode(settings.requiresAccessCode && !settings.teacher)
-      hostDialog.current.showModal()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function createRoom(teacherName, accessCode) {
-    setPending(true)
-    setError('')
-    try {
-      const view = await fetchJson('/api/rooms', { accessCode, teacherName, ...options })
-      location.assign('/teacher/' + view.room.code)
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending(false)
-    }
-  }
-
-  return <div className="farm-room-form">
-    <button type="button" className="button quiet hero-button" disabled={pending} onClick={prepareRoom}>
-      {pending ? 'Đang mở phòng…' : 'Bài chơi thử'}
-    </button>
-    <TeacherNameDialog dialogRef={hostDialog} needsCode={needsCode} onCreate={createRoom} options={options}
-      setOption={(name, value) => setOptions(current => ({ ...current, [name]: value }))} />
-    {error && <p className="error" role="alert">{error}</p>}
-  </div>
-}
-
-export function TeacherLibrary({ lessonId }) {
+export function TeacherLibrary({ lessonId, websitePage = false }) {
+  const url = useRouteUrl()
+  const params = new URLSearchParams(url.split('?')[1])
+  const view = params.get('view')
   const [settings, setSettings] = useState(null)
   const [accessCode, setAccessCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [openingAttempt, setOpeningAttempt] = useState(0)
 
   useEffect(() => {
+    if (view !== 'curricula' || (!params.has('start') && !params.has('games'))) return
+    if (params.has('games') && !params.get('game') && !params.get('book')) {
+      go(gamesPath, { replace: true })
+      return
+    }
+    go(studyPath({ game: params.get('game'), book: params.get('book'), unit: params.get('unit'), lesson: params.get('lesson'),
+      source: params.has('book') ? 'curriculum' : null, q: params.get('q'), level: params.get('level') }), { replace: true })
+  }, [url])
+
+  useEffect(() => {
+    if (view === 'games') return
     const controller = new AbortController()
-    fetchJson('/api/teacher-settings', undefined, controller.signal).then(setSettings).catch(failure => {
-      if (!controller.signal.aborted) setError(failure.message)
-    })
+    async function openLibrary() {
+      try {
+        let current = await fetchJson('/api/teacher-settings', undefined, controller.signal)
+        if (!current.teacher && !current.child && current.supportsLibrary && !current.requiresAccessCode) {
+          await fetchJson('/api/teacher-session', {}, controller.signal)
+          current = { ...current, teacher: true }
+        }
+        if (!controller.signal.aborted) setSettings(current)
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(failure.message)
+      }
+    }
+    openLibrary()
     return () => controller.abort()
-  }, [])
+  }, [openingAttempt, view === 'games'])
 
   async function unlock(event) {
     event.preventDefault()
@@ -141,20 +176,35 @@ export function TeacherLibrary({ lessonId }) {
     }
   }
 
-  return <main className="shell room-content vocabulary-editor">
-    {settings?.teacher ? (lessonId ? <OpenLesson id={lessonId} /> : <LibraryList />) : <>
-      <div className="page-heading"><h1>Thư viện bài học</h1><a className="button quiet" href="/">Về trang chủ</a></div>
+  return <main className={'shell room-content vocabulary-editor workspace-shell' + (!lessonId && !websitePage ? ' workspace-wide catalog-shell' : '') +
+    (websitePage ? ' workspace-wide' : '') +
+    (websitePage ? ' settings-workspace' : '')}>
+    {view === 'games' || settings?.teacher ? <>
+      <Suspense fallback={<CatalogStatus loading>Đang tải nội dung…</CatalogStatus>}>
+        {websitePage ? <WebsiteSettingsPage /> : lessonId ? <OpenLesson key={lessonId} id={lessonId} />
+          : view === 'curricula' ? <CurriculumLibrary />
+            : view === 'study' ? <TeachingWorkflow QuickRoom={QuickRoom} />
+              : view === 'games' ? <GameLibrary /> : <LibraryList />}
+      </Suspense>
+    </>
+      : !settings && !error ? <p role="status">{websitePage ? 'Đang mở cài đặt…' : 'Đang mở thư viện…'}</p> : <>
+      <div className="page-heading"><h1>{websitePage ? 'Cài đặt website' : 'Thư viện bài học'}</h1><a className="button quiet" href="/">Về trang chủ</a></div>
       {error && <p className="error" role="alert">{error}</p>}
-      {!settings && !error && <p role="status">Đang mở thư viện…</p>}
+      {!settings && error && <button type="button" className="button secondary" onClick={() => {
+        setError('')
+        setOpeningAttempt(attempt => attempt + 1)
+      }}>Thử lại</button>}
       {settings && !settings.supportsLibrary && <p className="error" role="alert">{messageFor('VOCABULARY_UNAVAILABLE')}</p>}
-      {settings?.child && <p className="error" role="alert">{messageFor('LIBRARY_TEACHER_ONLY')}</p>}
-      {settings?.supportsLibrary && !settings.child && <form className="panel library-unlock" onSubmit={unlock}>
-        <h2>Phiên giáo viên</h2>
-        {settings.requiresAccessCode && <label className="access-code">Mã giáo viên
+      {settings?.child && <p className="error" role="alert">
+        Trình duyệt này đang dùng phiên học sinh. Cô mở trang chủ bằng cửa sổ ẩn danh hoặc hồ sơ trình duyệt khác để bắt đầu buổi học.
+      </p>}
+      {settings?.canUnlock === false && !settings.child && <p className="error" role="alert">{messageFor('TEACHER_ACCESS_UNCONFIGURED')}</p>}
+      {settings?.supportsLibrary && settings.requiresAccessCode && settings.canUnlock !== false && !settings.child && <form className="panel library-unlock" onSubmit={unlock}>
+        <label className="access-code">Mã giáo viên
           <input type="password" required autoComplete="off" value={accessCode}
             onChange={event => setAccessCode(event.target.value)} />
-        </label>}
-        <button className="button primary" disabled={busy}>Mở thư viện <Icon name="arrow" /></button>
+        </label>
+        <button className="button primary" disabled={busy}>Xác nhận mã <Icon name="arrow" /></button>
       </form>}
     </>}
   </main>
@@ -166,6 +216,7 @@ function LibraryList() {
   const [error, setError] = useState('')
   const [roomFor, setRoomFor] = useState(null)
   const [importedDraft, setImportedDraft] = useState(null)
+  const [query, setQuery] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -174,6 +225,7 @@ function LibraryList() {
     })
     return () => controller.abort()
   }, [])
+  useEffect(() => { if (lessons) restoreScroll() }, [Boolean(lessons)])
 
   async function change(operation, lesson) {
     if (working) return
@@ -190,7 +242,7 @@ function LibraryList() {
           ? await fetchJson(endpoint, emptyDraft)
           : await fetchJson(endpoint + '/' + lesson.id + '/duplicate', {})
         if (operation === 'duplicate') rememberLessonGame(created.id, lessonGamePreference(lesson.id))
-        location.assign('/lessons/' + created.id)
+        go('/lessons/' + created.id)
       }
     } catch (failure) {
       setError(failure.message)
@@ -205,12 +257,17 @@ function LibraryList() {
     setError('')
     try {
       const view = await fetchJson(endpoint + '/' + lesson.id + '/rooms', settings)
-      location.assign('/teacher/' + view.room.code)
+      go('/teacher/' + view.room.code)
     } catch (failure) {
       if (failure.issues?.length) {
         const query = new URLSearchParams({ mode: settings.mode, choices: String(settings.choiceCount), check: '1',
-          intro: settings.introduceWords ? '1' : '0', review: settings.autoReview ? '1' : '0' })
-        location.assign('/lessons/' + lesson.id + '?' + query)
+          intro: settings.introduceWords ? '1' : '0', oneToOne: settings.oneToOne ? '1' : '0' })
+        if (settings.letters) {
+          query.set('difficulty', settings.letters.difficulty ?? 'EASY')
+          query.set('rounds', settings.letters.questionCount ?? '')
+          query.set('showPicture', settings.letters.showPicture === false ? '0' : '1')
+        }
+        go('/lessons/' + lesson.id + '?' + query)
         return
       }
       setError(failure.message)
@@ -221,9 +278,11 @@ function LibraryList() {
 
   if (importedDraft) return <LessonEditor lesson={importedDraft} />
 
-  return <>
-    <div className="page-heading library-heading">
-      <h1>Thư viện bài học</h1>
+  const matching = lessons?.filter(lesson => [lesson.name, lesson.note].filter(Boolean).join(' ')
+    .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  return <section className="curriculum-library catalog-page">
+    <header className="page-heading curriculum-heading">
+      <div><nav className="workspace-crumbs" aria-label="Đường dẫn"><a href="/">Trang chủ</a></nav><h1>Thư viện bài học</h1></div>
       <div className="create-actions">
         <ExcelImport cards={emptyDraft.cards} disabled={working} onImport={(cards, name) => {
           setImportedDraft({ draft: { ...emptyDraft, name, cards } })
@@ -233,49 +292,52 @@ function LibraryList() {
           <Icon name="plus" /> Bài học mới
         </button>
       </div>
-    </div>
+    </header>
+    {Boolean(lessons?.length) && <div className="catalog-toolbar">
+      <CatalogSearch label="Tìm bài học của tôi" value={query} onChange={setQuery} />
+    </div>}
     {error && <p className="error" role="alert">{error}</p>}
-    {!lessons && !error && <p role="status">Đang tải bài học…</p>}
-    {lessons?.length === 0 && <section className="panel library-empty">
-      <span className="step-icon mint"><Icon name="book" size={24} /></span>
-      <p>Bắt đầu bằng một bài học mới.</p>
-    </section>}
-    <ul className="lesson-list">{lessons?.map(lesson => <LibraryLesson key={lesson.id} lesson={lesson} busy={working}
+    {!lessons && !error && <CatalogStatus loading>Đang tải bài học…</CatalogStatus>}
+    {matching?.length === 0 && <CatalogStatus>{lessons.length ? 'Không tìm thấy bài học phù hợp.' : 'Bắt đầu bằng một bài học mới.'}</CatalogStatus>}
+    {Boolean(matching?.length) && <ul className="catalog-grid">{matching.map(lesson => <LibraryLesson key={lesson.id} lesson={lesson} busy={working}
       open={roomFor === lesson.id} onToggle={() => setRoomFor(roomFor === lesson.id ? null : lesson.id)}
-      onChange={operation => change(operation, lesson)} openRoom={settings => createRoom(lesson, settings)} />)}</ul>
-  </>
-}
-
-function LessonCover({ lessonId }) {
-  const cover = useRef(null)
-  const [picture, setPicture] = useState(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return
-      observer.disconnect()
-      fetchJson(endpoint + '/' + lessonId, undefined, controller.signal)
-        .then(lesson => { if (!controller.signal.aborted) setPicture(lesson.draft.cards.find(card => card.picture)?.picture) })
-        .catch(() => { /* Keep the default cover when the image information is unavailable. */ })
-    }, { rootMargin: '160px' })
-    observer.observe(cover.current)
-    return () => { controller.abort(); observer.disconnect() }
-  }, [lessonId])
-  return <span ref={cover} className="lesson-cover" aria-hidden="true">
-    {picture ? <Picture picture={picture} imageRoot={imageRoot} /> : <Icon name="book" size={27} />}
-  </span>
+      onChange={operation => change(operation, lesson)} openRoom={settings => createRoom(lesson, settings)} />)}</ul>}
+  </section>
 }
 
 function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom }) {
-  const [settings, setSettings] = useState(() => lessonGamePreference(lesson.id))
+  function opening() {
+    const requested = new URLSearchParams(location.search).get('game')
+    const next = lessonGamePreference(lesson.id)
+    return lessonGames.includes(requested) ? { ...next, mode: requested } : next
+  }
+  const [settings, setSettings] = useState(opening)
+  const [pictureStatus, setPictureStatus] = useState(null)
+  const checkPictures = open && ['GUESS_PICTURE', 'LUCKY_WHEEL'].includes(settings.mode)
+  useEffect(() => {
+    if (!checkPictures) return
+    const controller = new AbortController()
+    setPictureStatus(null)
+    fetchJson(endpoint + '/' + lesson.id, undefined, controller.signal).then(({ draft }) => {
+      const { count, pictures } = draftChecklist(draft.cards)
+      if (!controller.signal.aborted) setPictureStatus({ eligible: count - pictures.length, missing: pictures.length, cards: draft.cards })
+    }).catch(error => {
+      if (!controller.signal.aborted) setPictureStatus({ error: error.message })
+    })
+    return () => controller.abort()
+  }, [checkPictures, lesson.id])
   const href = '/lessons/' + lesson.id
   const name = lesson.name || 'Bài chưa đặt tên'
   function updateSettings(fields) {
     const next = { ...settings, ...fields }
     setSettings(next)
-    rememberLessonGame(lesson.id, next)
+    const saved = lessonGamePreference(lesson.id)
+    rememberLessonGame(lesson.id, {
+      mode: fields.mode ?? saved.mode,
+      choiceCount: fields.choiceCount ?? saved.choiceCount,
+    })
   }
-  return <li className="panel lesson-list-item">
+  return <li className="panel catalog-card catalog-managed-lesson" data-expanded={open || undefined}>
     <LessonCover lessonId={lesson.id} />
     <div className="lesson-list-copy">
       <a href={href} aria-label={'Mở bài ' + (lesson.name || 'chưa đặt tên')}><h2>{name}</h2></a>
@@ -284,52 +346,100 @@ function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom }) {
     </div>
     <div className="lesson-list-actions">
       <button type="button" className="button secondary lesson-room-launch" disabled={busy} aria-expanded={open}
-        onClick={onToggle}>Tạo phòng <Icon name="arrow" size={17} /></button>
+        onClick={() => { if (!open) setSettings(opening()); onToggle() }}>Tạo phòng <Icon name="arrow" size={17} /></button>
       <details className="lesson-menu">
         <summary className="button quiet" aria-label={'Thao tác bài ' + name}><Icon name="more" /></summary>
         <div className="lesson-menu-actions">
           <a className="button quiet" href={href}>Mở bài</a>
+          {lesson.cardCount >= 2 && <a className="button quiet"
+            href={studyPath({ game: 'FIND_OBJECTS', source: 'lessons', saved: lesson.id, configure: '1' })}>Chơi Tìm đồ vật</a>}
           <button type="button" className="button quiet" disabled={busy} onClick={() => onChange('duplicate')}>Nhân bản</button>
           <button type="button" className="button quiet danger-action" disabled={busy} onClick={() => onChange('delete')}>Xóa</button>
         </div>
       </details>
     </div>
-    {open && <QuickRoom busy={busy} cardCount={lesson.cardCount} settings={settings} updateSettings={updateSettings} openRoom={openRoom} />}
+    {open && <QuickRoom busy={busy} cardCount={lesson.cardCount} sentenceLessonId={lesson.id} settings={settings} updateSettings={updateSettings}
+      {...(checkPictures && { pictureStatus })} openRoom={openRoom} />}
   </li>
 }
 
-function QuickRoom({ busy, openRoom, cardCount, settings, updateSettings }) {
+function QuickRoom({ busy, openRoom, cardCount, settings, updateSettings, allowedModes, defaultLetters, existingRoom, pictureStatus, preparation, cards, findObjects, showModePicker = true, roomBlocked = false, sentenceKind: configuredSentenceKind, sentenceLessonId, sentenceCardLimit, raceScope }) {
   const { mode, choiceCount } = settings
+  const isWheel = mode === 'LUCKY_WHEEL'
   const fixedCount = vocabularyModes[mode].fixedChoiceCount
+  const isSentence = mode === 'SENTENCE_FRAME'
+  const [pickedSentence, setPickedSentence] = useState(null)
+  const sentenceResult = useSentenceModes(isSentence && sentenceLessonId && '/api/lessons/sentence-modes', { lessonId: sentenceLessonId })
+  const sentenceModes = sentenceResult?.data
+  const sentenceKind = isSentence ? configuredSentenceKind ?? pickedSentence
+    ?? (sentenceCount(sentenceModes, 'FILL') === 0 && sentenceCount(sentenceModes, 'ORDER') > 0 ? 'ORDER' : 'FILL') : null
+  const choices = sentenceKind === 'ORDER' ? 2 : fixedCount ?? choiceCount
+  const minimum = configuredSentenceKind || sentenceKind === 'ORDER' ? 1 : minimumCards(mode, choices)
+  const sentenceBlocked = isSentence && sentenceLessonId && !(sentenceCount(sentenceModes, sentenceKind) > 0)
+  const insufficientCards = cardCount < minimum || sentenceKind === 'FILL' && sentenceCardLimit != null && sentenceCardLimit < choices
+  const picturesPending = mode === 'GUESS_PICTURE' && pictureStatus !== undefined && !pictureStatus?.eligible
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
-  const [options, setOptions] = useState(() => lessonRoomDefaults(cardCount))
-  return <form className="quick-room" onSubmit={event => {
-    event.preventDefault()
-    const name = teacherName.trim()
-    if (!name || busy) return
-    sessionStorage.setItem(teacherNameKey, name)
-    openRoom({ mode, choiceCount: fixedCount ?? choiceCount, teacherName: name, ...options })
-  }}>
-    <TeacherNameField value={teacherName} setValue={setTeacherName} disabled={busy} />
-    <label>Kiểu chơi
-      <select value={mode} disabled={busy} onChange={event => updateSettings({ mode: event.target.value })}>
-        {Object.entries(vocabularyModes).map(([key, game]) => <option key={key} value={key}>{game.title}</option>)}
-      </select>
-    </label>
-    <label>Phương án mỗi vòng
-      <select value={fixedCount ?? choiceCount} disabled={busy || fixedCount != null}
-        onChange={event => updateSettings({ choiceCount: Number(event.target.value) })}>
-        {fixedCount === 0 ? <option value={0}>Cô đánh giá từng bé</option> : <>
-          <option value={2}>2 phương án</option><option value={3}>3 phương án</option>
-        </>}
-      </select>
-    </label>
-    {mode === 'RELAY' && <p>{vocabularyModes.RELAY.help}</p>}
-    <RoomOptionFields options={options} disabled={busy} mode={mode}
-      setOption={(name, value) => setOptions(current => ({ ...current, [name]: value }))} />
-    <button className="button primary" disabled={busy || !teacherName.trim()}>
+  const [options, setOptions] = useState(() => roomOpeningOptions(cardCount))
+  const isRace = mode === 'WORD_RACE'
+  const raceAvailability = useRaceOptions(isRace, raceScope ?? (sentenceLessonId && { lessonId: sentenceLessonId }))
+  const playOptions = { ...options, autoReveal: Boolean(options.autoReveal), allowDefaultImages: false, letters: options.letters ?? defaultLetters,
+    ...(isRace && { raceSettings: options.raceSettings ?? mixedRace }),
+    ...(mode === 'GUESS_PICTURE' && { mystery: mysterySettings(options.mystery) }),
+    ...(mode === 'LUCKY_WHEEL' && { wheel: wheelSettings(options.wheel), introduceWords: false, allowDefaultImages: false }) }
+  const needsWords = mode === 'GUESS_PICTURE' && mysteryOptionsInvalid(playOptions.mystery, cards ?? pictureStatus?.cards)
+    || isWheel && wheelBlocked(cards ?? pictureStatus?.cards ?? [], playOptions.wheel)
+    || isRace && !raceCount(playOptions.raceSettings, raceAvailability)
+  const teacherField = <TeacherNameField value={teacherName} setValue={setTeacherName} disabled={busy} />
+  const actions = <>
+    <button className="button primary" type="submit" disabled={busy || roomBlocked || sentenceBlocked || insufficientCards || picturesPending || needsWords || !teacherName.trim()}>
       {busy ? 'Đang mở phòng…' : 'Mở phòng'} <Icon name="arrow" />
     </button>
+    {existingRoom && <button className="button secondary" type="submit" value="current" disabled={busy || roomBlocked || sentenceBlocked || insufficientCards || needsWords} formNoValidate>
+      Dùng phòng hiện tại · {existingRoom}
+    </button>}
+  </>
+  return <form className={'quick-room' + (isWheel ? ' wheel-preparation' : '')} aria-label="Thông tin phòng học" onSubmit={event => {
+    event.preventDefault()
+    const name = teacherName.trim()
+    const useCurrent = event.nativeEvent.submitter?.value === 'current'
+    if (busy || roomBlocked || sentenceBlocked || insufficientCards || picturesPending || needsWords || (!name && !useCurrent)) return
+    if (name) sessionStorage.setItem(teacherNameKey, name)
+    openRoom({ mode, choiceCount: choices, teacherName: name, ...playOptions, findObjects,
+      ...(findObjects && { autoReveal: findObjects.revealMode === 'AUTO' }),
+      ...(isSentence && { sentence: { kind: sentenceKind }, allowDefaultImages: false }),
+      wheel: mode === 'LUCKY_WHEEL' ? playOptions.wheel : undefined, oneToOne: mode === 'WORD_RACE' || mode !== 'RELAY' && options.oneToOne }, useCurrent)
+  }}>
+    {!isWheel && teacherField}
+    {showModePicker && !findObjects && <label>Kiểu chơi
+      <select value={mode} disabled={busy} onChange={event => updateSettings({ mode: event.target.value })}>
+        {(allowedModes ?? lessonGames).map(key => <option key={key} value={key}>{vocabularyModes[key].title}</option>)}
+      </select>
+    </label>}
+    {isSentence && sentenceLessonId && <SentenceModeField kind={sentenceKind} data={sentenceModes}
+      disabled={busy || !sentenceModes} onChange={setPickedSentence} />}
+    {isSentence && sentenceLessonId && sentenceResult?.error && <p role="alert">{sentenceResult.error.message}</p>}
+    {sentenceBlocked && !sentenceResult?.error && <p role="status">{sentenceModes ? 'Chế độ này chưa có câu phù hợp.' : 'Đang kiểm tra câu…'}</p>}
+    {mode !== 'MISSING_LETTERS' && sentenceKind !== 'ORDER' && fixedCount == null && <label>Phương án mỗi vòng
+      <select value={choices} disabled={busy}
+        onChange={event => updateSettings({ choiceCount: Number(event.target.value) })}>
+        <option value={2} disabled={(!configuredSentenceKind || sentenceCardLimit != null) && (sentenceCardLimit ?? cardCount) < minimumCards(mode, 2)}>2 phương án</option>
+        <option value={3} disabled={(!configuredSentenceKind || sentenceCardLimit != null) && (sentenceCardLimit ?? cardCount) < minimumCards(mode, 3)}>3 phương án</option>
+        {sentenceKind === 'FILL' && <option value={4} disabled={(!configuredSentenceKind || sentenceCardLimit != null) && (sentenceCardLimit ?? cardCount) < 4}>4 phương án</option>}
+      </select>
+    </label>}
+    {insufficientCards && <p role="status">Cấu hình này cần ít nhất {sentenceKind === 'FILL' && sentenceCardLimit != null ? choices : minimum} thẻ. Cô đổi cấu hình hoặc thêm thẻ nhé.</p>}
+    {mode === 'GUESS_PICTURE' && pictureStatus !== undefined && <p role={pictureStatus?.error ? 'alert' : 'status'}>
+      {pictureStatus?.error ?? (pictureStatus
+        ? `${pictureStatus.eligible} từ có ảnh để chơi.${pictureStatus.missing ? ` Bỏ qua ${pictureStatus.missing} từ thiếu ảnh.` : ''}`
+        : 'Đang kiểm tra ảnh…')}
+    </p>}
+    {mode === 'RELAY' && <p>{vocabularyModes.RELAY.help}</p>}
+    <RoomOptionFields options={playOptions} disabled={busy} mode={mode} maxLetters={cardCount} preparation={preparation} raceAvailability={raceAvailability}
+      cards={cards ?? pictureStatus?.cards}
+      setOption={(name, value) => setOptions(current => ({ ...current, [name]: value }))}>
+      {isWheel && teacherField}
+    </RoomOptionFields>
+    {isWheel ? <div className="create-actions">{actions}</div> : actions}
   </form>
 }
 
@@ -361,22 +471,35 @@ function cardLabel(card, index) {
   return word ? `Thẻ “${word}”` : `Thẻ ${index + 1}`
 }
 
-function lessonIssueMessage(failure, cards) {
-  const issue = failure.issues?.[0]
-  if (issue?.cardIndex == null) return failure.message
-  const label = cardLabel(cards[issue.cardIndex], issue.cardIndex)
-  return issue.code === 'REQUIRED_PICTURE' ? label + ' chưa có hình.' : label + '. ' + messageFor(issue.code)
-}
-
 function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
   const fileInput = useRef(null)
+  const libraryButton = useRef(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [picker, setPicker] = useState(false)
+  const [library, setLibrary] = useState(false)
+  const [catalog, setCatalog] = useState({})
+
+  useEffect(() => {
+    if (!library) return
+    const controller = new AbortController()
+    fetchJson(curriculumApi + '/images', undefined, controller.signal).then(assets => {
+      if (!controller.signal.aborted) setCatalog({ assets })
+    }).catch(failure => {
+      if (!controller.signal.aborted) setCatalog({ error: failure.message })
+    })
+    return () => controller.abort()
+  }, [library])
+
+  function closeLibrary() {
+    setLibrary(false)
+    libraryButton.current?.focus()
+  }
 
   function pick(next) {
     setError('')
     setPicker(false)
+    setLibrary(false)
     change(next)
   }
 
@@ -404,11 +527,15 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
     <span className="field-label">Hình minh họa</span>
     <div className="picture-editor">
       <div className="picture-thumbnail">
-        {picture ? <Picture picture={picture} imageRoot={imageRoot} label="Hình minh họa của thẻ" /> : <Icon name="image" size={28} />}
+        <Picture picture={picture} imageRoot={imageRoot} label="Hình minh họa của thẻ" />
       </div>
       <div className="picture-actions">
         <button type="button" className="button secondary" aria-expanded={picker} disabled={uploading}
-          onClick={() => setPicker(!picker)}>{picture ? 'Đổi hình có sẵn' : 'Chọn hình có sẵn'}</button>
+          onClick={() => { setLibrary(false); setPicker(!picker) }}>{picture ? 'Đổi hình có sẵn' : 'Chọn hình có sẵn'}</button>
+        <button ref={libraryButton} type="button" className="button secondary" aria-expanded={library} disabled={uploading}
+          onClick={() => { setCatalog({}); setPicker(false); setLibrary(!library) }}>
+          <Icon name="image" /> Chọn từ kho ảnh
+        </button>
         <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp"
           aria-label="Chọn tệp ảnh" onChange={upload} />
         <button type="button" className="button secondary" disabled={uploading} onClick={() => fileInput.current.click()}>
@@ -417,6 +544,9 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
         {picture && <button type="button" className="button quiet" disabled={uploading} onClick={() => pick(null)}>Gỡ hình</button>}
       </div>
     </div>
+    {library && <ImagePicker {...catalog} busy={uploading}
+      value={picture?.kind === 'UPLOAD' ? catalog.assets?.find(asset => asset.id === picture.value)?.key : undefined}
+      onUse={asset => { closeLibrary(); pick({ kind: 'UPLOAD', value: asset.id }) }} onCancel={closeLibrary} />}
     {picker && <div className="picture-palette" role="group" aria-label="Hình có sẵn">
       {pictures.map(({ label, picture: option }) => <button key={option.value} type="button" className="button secondary"
         aria-label={'Chọn hình ' + label} aria-pressed={picture?.value === option.value && picture?.kind === option.kind}
@@ -427,12 +557,12 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
   </div>
 }
 
-function CardEditor({ card, index, total, mode, change, move, remove, transfer, issue }) {
+function CardEditor({ card, index, total, mode, orderingSentence, change, move, remove, transfer, issue }) {
   const detail = useRef(null)
   const meaningIssue = issue(index, 'meaning')
   const promptIssue = issue(index, 'readPrompt')
   const needsDetail = Boolean(meaningIssue || promptIssue)
-  const sentenceFrame = mode === 'SENTENCE_FRAME'
+  const sentenceFrame = mode === 'SENTENCE_FRAME' && !orderingSentence
   useEffect(() => {
     if (needsDetail) detail.current.open = true
   }, [needsDetail])
@@ -440,12 +570,12 @@ function CardEditor({ card, index, total, mode, change, move, remove, transfer, 
     !card.word.trim() && 'Thiếu từ tiếng Anh',
     mode === 'MEANING_WORD' && !card.meaning.trim() && 'Thiếu nghĩa tiếng Việt',
     sentenceFrame && !(card.readPrompt ?? '').includes('___') && 'Thiếu câu có chỗ trống',
-    !sentenceFrame && mode !== 'MEANING_WORD' && !card.picture && 'Thiếu hình',
+    mode !== 'SENTENCE_FRAME' && mode !== 'MEANING_WORD' && !card.picture && 'Thiếu hình',
   ].filter(Boolean)
   const fields = [
     ['word', 'Từ hoặc cụm từ tiếng Anh', 100, 'rainy'],
     ['meaning', 'Nghĩa tiếng Việt', 160, 'Có mưa'],
-    ['readPrompt', sentenceFrame ? 'Câu có chỗ trống ___' : 'Câu đọc qua Meet', 240,
+    ['readPrompt', orderingSentence ? 'Câu tiếng Anh' : sentenceFrame ? 'Câu có chỗ trống ___' : 'Câu đọc qua Meet', 240,
       sentenceFrame ? 'I see a ___.' : 'It is rainy today.'],
   ]
   function textField([field, label, maxLength, placeholder]) {
@@ -489,17 +619,21 @@ function CardEditor({ card, index, total, mode, change, move, remove, transfer, 
   </li>
 }
 
-function GameSettings({ mode, setMode, choiceCount, setChoiceCount, checks }) {
+function GameSettings({ mode, setMode, sentenceKind, setSentenceKind, sentenceModes, choiceCount, setChoiceCount, checks, letterChecks, letters, setLetters, allowDefaultImages, cards, wheel, setWheel }) {
   const fixedCount = vocabularyModes[mode].fixedChoiceCount
   return <section className="panel vocabulary-panel">
     <fieldset>
-      <legend>Kiểu chơi</legend>
+      <legend>Thư viện trò chơi</legend>
       <div className="game-groups">
-        {lessonGameGroups.map(group => <section key={group.id} className="game-group" data-group={group.id} aria-labelledby={'game-group-' + group.id}>
-          <h2 id={'game-group-' + group.id}>{group.label}</h2>
+        {lessonGameGroups.map(group => <section key={group.id} className="game-group" data-group={group.id} aria-labelledby={group.label ? 'game-group-' + group.id : undefined}>
+          {group.label && <h2 id={'game-group-' + group.id}>{group.label}</h2>}
           <div className="game-grid">{group.modes.map(code => {
             const game = vocabularyModes[code]
-            const { missing } = gameReadiness(code, choiceCount, checks)
+            const readiness = gameReadiness(code, choiceCount,
+              code === 'MISSING_LETTERS' ? letterChecks : checks, code === mode ? letters : undefined, allowDefaultImages)
+            const missing = code === 'SENTENCE_FRAME' && mode === code
+              ? sentenceModes && !(sentenceCount(sentenceModes, sentenceKind) > 0) ? ['Chưa có câu phù hợp với chế độ này.'] : []
+              : readiness.missing
             const requirements = code === 'RELAY' ? [...missing, messageFor('RELAY_NEEDS_PLAYERS')] : missing
             const description = 'game-help-' + code
             const issues = requirements.length ? 'game-requirement-' + code : null
@@ -508,7 +642,7 @@ function GameSettings({ mode, setMode, choiceCount, setChoiceCount, checks }) {
                 aria-label={game.title} aria-describedby={issues ? description + ' ' + issues : description} />
               <span className="step-icon"><Icon name={game.icon} size={23} /></span>
               <strong>{game.title}</strong>
-              <span id={description} className="game-help">{game.help}</span>
+              <span id={description} className="game-help">{game.help}{game.skill && <small className="game-skill">{game.skill}</small>}</span>
               {issues && <span id={issues} className="game-missing">
                 <Icon name="wait" size={16} /> {requirements.join(' · ')}
               </span>}
@@ -517,13 +651,19 @@ function GameSettings({ mode, setMode, choiceCount, setChoiceCount, checks }) {
         </section>)}
       </div>
     </fieldset>
-    <fieldset className="choice-settings" disabled={fixedCount != null}>
+    {mode === 'SENTENCE_FRAME' && <SentenceModeField kind={sentenceKind} data={sentenceModes} disabled={!sentenceModes} onChange={setSentenceKind} />}
+    {mode === 'GUESS_PICTURE' && <p>{checks.count - checks.pictures.length} từ có ảnh để chơi.
+      {checks.pictures.length > 0 && ` Bỏ qua ${checks.pictures.length} từ thiếu ảnh.`}</p>}
+    {mode === 'LUCKY_WHEEL' && <LuckyWheelOptions cards={cards} value={wheel} onChange={setWheel} />}
+    {mode === 'MISSING_LETTERS' ? <LetterOptions value={letters} onChange={setLetters} max={checks.count} />
+      : fixedCount == null && !(mode === 'SENTENCE_FRAME' && sentenceKind === 'ORDER') && <fieldset className="choice-settings">
       <legend>Phương án mỗi vòng</legend>
-      {(fixedCount == null ? [2, 3] : [fixedCount]).map(count => <label key={count}>
-        <input type="radio" name="choice-count" checked={(fixedCount ?? choiceCount) === count} onChange={() => setChoiceCount(count)} />
-        {count === 0 ? 'Cô đánh giá từng bé' : `${count} phương án`}
+      {[2, 3].map(count => <label key={count}>
+        <input type="radio" name="choice-count" checked={choiceCount === count}
+          disabled={checks.count < minimumCards(mode, count)} onChange={() => setChoiceCount(count)} />
+        {count} phương án
       </label>)}
-    </fieldset>
+    </fieldset>}
   </section>
 }
 
@@ -578,35 +718,59 @@ function LessonEditor({ lesson }) {
     const mode = query.get('mode')
     const saved = lessonGamePreference(lesson.id)
     return {
-      mode: Object.hasOwn(vocabularyModes, mode) ? mode : saved.mode,
+      mode: lessonGames.includes(mode) ? mode : saved.mode,
       choiceCount: query.has('choices') ? query.get('choices') === '3' ? 3 : 2 : saved.choiceCount,
       check: query.get('check') === '1',
       introduceWords: query.has('intro') ? query.get('intro') === '1' : undefined,
-      autoReview: query.has('review') ? query.get('review') === '1' : undefined,
+      oneToOne: query.has('oneToOne') ? query.get('oneToOne') === '1' : undefined,
+      letters: {
+        difficulty: ['EASY', 'NORMAL', 'HARD'].includes(query.get('difficulty')) ? query.get('difficulty') : 'EASY',
+        questionCount: /^[1-9][0-9]?$/.test(query.get('rounds') ?? '') ? Math.min(30, Number(query.get('rounds'))) : null,
+        showPicture: query.get('showPicture') !== '0',
+      },
     }
   })
   const [mode, setMode] = useState(initialSettings.mode)
   const [choiceCount, setChoiceCount] = useState(initialSettings.choiceCount)
+  const [letters, setLetters] = useState(initialSettings.letters)
+  const allowDefaultImages = false
   const [roomOverrides, setRoomOverrides] = useState({
-    introduceWords: initialSettings.introduceWords, autoReview: initialSettings.autoReview,
+    introduceWords: initialSettings.introduceWords, oneToOne: initialSettings.oneToOne,
   })
-  const suggestedOptions = lessonRoomDefaults(cards.length)
+  const suggestedOptions = roomOpeningOptions(cards.length)
   const roomOptions = {
+    autoReveal: Boolean(roomOverrides.autoReveal),
     introduceWords: roomOverrides.introduceWords ?? suggestedOptions.introduceWords,
-    autoReview: roomOverrides.autoReview ?? suggestedOptions.autoReview,
+    oneToOne: mode !== 'RELAY' && (roomOverrides.oneToOne ?? suggestedOptions.oneToOne),
+    ...(mode === 'GUESS_PICTURE' && { mystery: mysterySettings(roomOverrides.mystery) }),
+    ...(mode === 'LUCKY_WHEEL' && { wheel: wheelSettings(roomOverrides.wheel), introduceWords: false, allowDefaultImages: false }),
+    ...(mode === 'WORD_RACE' && { raceSettings: roomOverrides.raceSettings ?? mixedRace, raceQuestions: roomOverrides.raceQuestions ?? 10, oneToOne: true }),
   }
   const [preview, setPreview] = useState(null)
   const [operation, setOperation] = useState(null)
   const [uploads, setUploads] = useState(0)
   const [issues, setIssues] = useState([])
+  const [validationError, setValidationError] = useState(null)
   const [error, setError] = useState('')
   const draft = { name, note, cards: cards.map(({ key, ...card }) => card) }
   const draftKey = JSON.stringify(draft)
   const [savedKey, setSavedKey] = useState(lesson.id ? draftKey : null)
   const [lessonId, setLessonId] = useState(lesson.id)
+  const [revision, setRevision] = useState(lesson.revision)
+  const [conflict, setConflict] = useState(false)
   const dirty = savedKey !== draftKey
+  useNavigationGuard(dirty && (lessonId != null || Boolean(name || note || cards.length)))
   const checks = draftChecklist(cards)
-  const { minimum, missing } = gameReadiness(mode, choiceCount, checks)
+  const letterChecks = draftChecklist(letters.questionCount == null ? cards : cards.slice(0, letters.questionCount))
+  const [pickedSentenceKind, setPickedSentenceKind] = useState(null)
+  const sentenceResult = useSentenceModes(mode === 'SENTENCE_FRAME' && '/api/lessons/sentence-modes', { draft })
+  const sentenceModes = sentenceResult?.data
+  const sentenceKind = pickedSentenceKind ?? (sentenceCount(sentenceModes, 'FILL') === 0 && sentenceCount(sentenceModes, 'ORDER') > 0 ? 'ORDER' : 'FILL')
+  const readiness = gameReadiness(mode, choiceCount, mode === 'MISSING_LETTERS' ? letterChecks : checks, letters, allowDefaultImages)
+  const ordering = mode === 'SENTENCE_FRAME' && sentenceKind === 'ORDER'
+  const minimum = ordering ? 1 : readiness.minimum
+  const sentenceBlocked = mode === 'SENTENCE_FRAME' && !(sentenceCount(sentenceModes, sentenceKind) > 0)
+  const missing = ordering ? (sentenceBlocked ? ['Chưa có câu phù hợp để xếp từ.'] : []) : readiness.missing
   const pendingValidation = useRef(null)
   const nextKey = useRef(cards.length)
   const editorRef = useRef(null)
@@ -618,24 +782,28 @@ function LessonEditor({ lesson }) {
     pendingValidation.current = controller
     fetchJson(endpoint + '/preview', {
       draft: lesson.draft, mode: initialSettings.mode, choiceCount: initialSettings.choiceCount,
+      letters: initialSettings.mode === 'MISSING_LETTERS' ? initialSettings.letters : undefined,
+      wheel: initialSettings.mode === 'LUCKY_WHEEL' ? wheelSettings({ acceptFewer: true }) : undefined,
     }, controller.signal).catch(failure => {
       if (!controller.signal.aborted) {
         setIssues(failure.issues ?? [])
-        setError(lessonIssueMessage(failure, lesson.draft.cards))
+        if (failure.code !== 'NETWORK') setValidationError(failure)
+        else setError(failure.message)
       }
     })
     return () => controller.abort()
   }, [initialSettings, lesson])
 
   useEffect(() => {
-    if (issues.length) {
+    if (issues.length && !validationError) {
       editorRef.current?.querySelector('[aria-invalid="true"], .field-error[tabindex]')?.focus()
     }
-  }, [issues])
+  }, [issues, validationError])
 
   function edited() {
     pendingValidation.current?.abort()
     setIssues([])
+    setValidationError(null)
     setError('')
   }
 
@@ -678,15 +846,20 @@ function LessonEditor({ lesson }) {
     edited()
     const validation = operation === 'preview' || operation === 'check' ? new AbortController() : null
     if (validation) pendingValidation.current = validation
-    const settings = { mode, choiceCount: vocabularyModes[mode].fixedChoiceCount ?? choiceCount }
-    const play = { draft, ...settings }
+    const settings = { mode, choiceCount: ordering ? 2 : vocabularyModes[mode].fixedChoiceCount ?? choiceCount,
+      allowDefaultImages: mode !== 'SENTENCE_FRAME' && allowDefaultImages,
+      ...(mode === 'SENTENCE_FRAME' && { sentence: { kind: sentenceKind } }),
+      letters: mode === 'MISSING_LETTERS' ? letters : undefined, wheel: roomOptions.wheel }
+    const play = { draft, ...settings, ...(mode === 'WORD_RACE' && { raceSettings: roomOptions.raceSettings, raceQuestions: roomOptions.raceQuestions }) }
     try {
       if (operation === 'save') {
-        const saved = await fetchJson(url, draft)
+        const saved = await fetchJson(url, lessonId ? { draft, revision } : draft)
+        setRevision(saved.revision)
+        setConflict(false)
         if (!lessonId) {
           rememberLessonGame(saved.id, { mode, choiceCount })
           setLessonId(saved.id)
-          history.replaceState(null, '', '/lessons/' + saved.id)
+          go('/lessons/' + saved.id, { replace: true, saved: true })
         }
         setSavedKey(draftKey)
       } else if (validation) {
@@ -703,20 +876,27 @@ function LessonEditor({ lesson }) {
           const saved = await fetchJson(endpoint, draft)
           rememberLessonGame(saved.id, { mode, choiceCount })
           setLessonId(saved.id)
+          setRevision(saved.revision)
           setSavedKey(draftKey)
-          history.replaceState(null, '', '/lessons/' + saved.id)
           roomEndpoint = endpoint + '/' + saved.id + '/rooms'
         }
-        const view = await fetchJson(roomEndpoint, { ...(lessonId && dirty ? play : settings), teacherName, ...roomOptions })
-        location.assign('/teacher/' + view.room.code)
+        const view = await fetchJson(roomEndpoint, {
+          ...(lessonId && dirty ? { ...play, revision } : settings), teacherName, ...roomOptions,
+        })
+        go('/teacher/' + view.room.code, { saved: true })
       }
     } catch (failure) {
       if (validation?.signal.aborted) return
+      if (failure.code === 'LESSON_CHANGED') {
+        setConflict(true)
+        return
+      }
       if (failure.issues?.length) {
         setPreview(null)
         setIssues(failure.issues)
       }
-      setError(lessonIssueMessage(failure, cards))
+      if (failure.code !== 'NETWORK') setValidationError(failure)
+      else setError(failure.message)
     } finally {
       if (pendingValidation.current === validation) pendingValidation.current = null
       setOperation(null)
@@ -724,10 +904,22 @@ function LessonEditor({ lesson }) {
   }
 
   const openRoom = () => preview ? hostDialog.current.showModal() : submit('check')
-  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} mode={mode} onCreate={teacherName => submit('room', teacherName)}
+  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} mode={mode} cards={cards} onCreate={teacherName => submit('room', teacherName)}
     options={roomOptions} setOption={(option, value) => setRoomOverrides(current => ({ ...current, [option]: value }))} />
+  const validationPopup = <ValidationDialog error={validationError} onDismiss={() => {
+    if (validationError?.issues?.length) hostDialog.current?.close()
+    setValidationError(null)
+  }} cards={cards} />
+  const conflictNotice = conflict && <div className="panel">
+    <p className="error" role="alert">{messageFor('LESSON_CHANGED')}</p>
+    <a className="button secondary" href={'/lessons/' + lessonId} target="_blank" rel="noopener">
+      Tải phiên bản mới trong tab khác
+    </a>
+  </div>
   if (preview) return <>
     {nameDialog}
+    {validationPopup}
+    {conflictNotice}
     <LessonPreview preview={preview} title={name} busy={Boolean(operation)} dirty={dirty} error={error}
       back={() => { setPreview(null); edited() }} openRoom={openRoom} />
   </>
@@ -736,6 +928,8 @@ function LessonEditor({ lesson }) {
   const saving = operation === 'save' || (operation === 'room' && dirty)
   return <div ref={editorRef}>
     {nameDialog}
+    {validationPopup}
+    {conflictNotice}
     <div className="page-heading lesson-editor-heading">
       <h1>Soạn bài</h1>
       <a className="button quiet" href="/lessons">Về thư viện</a>
@@ -743,13 +937,13 @@ function LessonEditor({ lesson }) {
     <div className="vocabulary-form">
       <div className="editor-toolbar">
         <ReadinessChecklist checks={checks} minimum={minimum} lessonName={name}
-          ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME'} dirty={dirty} saving={saving} />
+          ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME' && !ordering} dirty={dirty} saving={saving} />
         <div className="create-actions">
           <button type="button" className="button quiet" disabled={blocked} onClick={() => submit('save')}>Lưu bài</button>
-          <button type="button" className="button secondary" disabled={blocked} onClick={() => submit('preview')}>
+          <button type="button" className="button secondary" disabled={blocked || sentenceBlocked || mode === 'LUCKY_WHEEL' && wheelBlocked(cards, roomOptions.wheel)} onClick={() => submit('preview')}>
             <Icon name="eye" /> Xem trước
           </button>
-          <button type="button" className="button primary" disabled={blocked} onClick={openRoom}>
+          <button type="button" className="button primary" disabled={blocked || sentenceBlocked || cards.length < minimum || mode === 'LUCKY_WHEEL' && wheelBlocked(cards, roomOptions.wheel)} onClick={openRoom}>
             {operation === 'check' ? 'Đang kiểm tra bài…' : operation === 'room' ? 'Đang mở phòng…'
               : dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" />
           </button>
@@ -772,18 +966,35 @@ function LessonEditor({ lesson }) {
           <FieldError error={issue(null, 'note')} id="note-error" />
         </div>
       </section>
-      <GameSettings mode={mode} choiceCount={choiceCount} checks={checks}
-        setMode={value => { setMode(value); if (lessonId) rememberLessonGame(lessonId, { mode: value, choiceCount }); edited() }}
-        setChoiceCount={value => { setChoiceCount(value); if (lessonId) rememberLessonGame(lessonId, { mode, choiceCount: value }); edited() }} />
+      <GameSettings mode={mode} sentenceKind={sentenceKind} sentenceModes={sentenceModes}
+        setSentenceKind={kind => { setPickedSentenceKind(kind); edited() }} choiceCount={choiceCount} checks={checks} allowDefaultImages={allowDefaultImages} letterChecks={mode === 'MISSING_LETTERS' ? letterChecks : checks}
+        cards={cards} wheel={roomOptions.wheel} setWheel={wheel => { setRoomOverrides(current => ({ ...current, wheel })); edited() }}
+        letters={letters} setLetters={value => { setLetters(value); edited() }}
+        setMode={value => {
+          setMode(value)
+          if (lessonId) {
+            rememberLessonGame(lessonId, { ...lessonGamePreference(lessonId), mode: value })
+          }
+          edited()
+        }}
+        setChoiceCount={value => {
+          setChoiceCount(value)
+          if (lessonId) {
+            rememberLessonGame(lessonId, { ...lessonGamePreference(lessonId), choiceCount: value })
+          }
+          edited()
+        }} />
       <section className="panel vocabulary-panel lesson-card-panel">
         <div className="lesson-section-heading">
           <h2>Thẻ từ vựng</h2><span>{cards.length} thẻ</span>
         </div>
-        <QuickVocabulary cards={cards} appendCards={appendCards} />
-        <ExcelImport cards={cards} disabled={blocked} onImport={appendCards} />
+        <div className="lesson-import-methods">
+          <section><h3>Gõ hoặc dán nhiều từ</h3><QuickVocabulary cards={cards} appendCards={appendCards} /></section>
+          <section><h3>Nhập từ tệp</h3><ExcelImport cards={cards} disabled={blocked} onImport={appendCards} /></section>
+        </div>
         {issue(null, 'cards') && <p className="field-error" tabIndex={-1}>{messageFor(issue(null, 'cards').code)}</p>}
         <ol className="lesson-cards">{cards.map((card, index) =>
-          <CardEditor key={card.key} card={card} index={index} total={cards.length} mode={mode} issue={issue}
+          <CardEditor key={card.key} card={card} index={index} total={cards.length} mode={mode} orderingSentence={ordering} issue={issue}
             change={(field, value) => changeCard(card.key, field, value)}
             move={moveCard} remove={() => removeCard(card.key)} transfer={offset => setUploads(count => count + offset)} />
         )}</ol>
@@ -829,6 +1040,21 @@ function QuickVocabulary({ cards, appendCards }) {
 }
 
 function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
+  return <>
+    <div className="page-heading lesson-editor-heading"><h1>Xem trước</h1>
+      <button type="button" className="button quiet" disabled={busy} onClick={back}>Quay lại soạn bài</button>
+    </div>
+    <LessonPreviewGame preview={preview} title={title} busy={busy} />
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="create-actions preview-actions">
+      <button className="button primary" disabled={busy} onClick={openRoom}>
+        {busy ? 'Đang mở phòng…' : dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" />
+      </button>
+    </div>
+  </>
+}
+
+export function LessonPreviewGame({ preview, title, busy }) {
   const [selection, setSelection] = useState(null)
   const [starEarned, setStarEarned] = useState(false)
   const revealed = Boolean(selection)
@@ -837,30 +1063,32 @@ function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
   const view = {
     ...preview, selection, correct: selection ? selection === preview.answer : null,
     spokenPrompt: mode === 'LISTEN_PICTURE' ? preview.prompt : null,
-    room: { mode, totalRounds: preview.totalRounds, stars: Number(starEarned),
+    room: { mode, totalRounds: preview.totalRounds, stars: Number(starEarned), lettersSettings: preview.lettersSettings,
       state: revealed ? 'ROUND_REVEALED' : 'ROUND_OPEN', showReadingPrompt: true },
   }
   return <>
-    <div className="page-heading lesson-editor-heading"><h1>Xem trước</h1>
-      <button type="button" className="button quiet" disabled={busy} onClick={back}>Quay lại soạn bài</button>
-    </div>
     <div className="preview-instructions">
+      {preview.usingDefaultImages && <small role="status">Đang sử dụng ảnh kiểm thử</small>}
       <strong>{title}</strong>
       {relay && <p>Xem trước bước tìm hình. Mở phòng với hai bé để thử cả bước trao lượt và đặt hình.</p>}
     </div>
-    <RoundGame view={view} onSpoken={() => {
+    {mode === 'WORD_RACE' ? <div className="wr-live wr-lesson-sample">
+      <p><strong>{raceTypes[preview.raceType ?? 'PICTURE_WORD']}</strong> · {preview.totalRounds} câu trong lượt</p>
+      <RaceQuestion key={preview.round.attemptId} type={preview.raceType ?? 'PICTURE_WORD'} round={preview.round}
+        imageRoot={imageRoot} teacherPrompt={preview.raceType === 'LISTEN_PICTURE' ? preview.prompt : undefined}
+        selected={selection} answer={preview.answer} revealed={revealed}
+        revealedText={preview.raceType === 'SENTENCE_FRAME' ? preview.answerPrompt : preview.answerWord} choose={setSelection} />
+    </div> : mode === 'SENTENCE_FRAME' ? <SentencePreview key={preview.round.attemptId} preview={preview} />
+      : mode === 'LUCKY_WHEEL' ? <LuckyWheelRound key={preview.round.attemptId} view={view} imageRoot={imageRoot} readOnly />
+      : mode === 'GUESS_PICTURE' ? <MysteryPreview key={preview.round.attemptId} preview={preview} />
+      : mode === 'MISSING_LETTERS' ? <MissingLettersPreview key={preview.round.attemptId} view={view} />
+      : <RoundGame view={view} onSpoken={() => {
       setSelection(preview.answer)
       setStarEarned(true)
     }} choose={choice => {
       setSelection(choice)
       if (choice === preview.answer) setStarEarned(true)
-    }} />
-    {error && <p className="error" role="alert">{error}</p>}
-    <div className="create-actions preview-actions">
-      {revealed && <button className="button secondary" disabled={busy} onClick={() => setSelection(null)}>Thử lại</button>}
-      <button className="button primary" disabled={busy} onClick={openRoom}>
-        {busy ? 'Đang mở phòng…' : dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" />
-      </button>
-    </div>
+    }} />}
+    {revealed && <button type="button" className="button secondary" disabled={busy} onClick={() => setSelection(null)}>Thử lại</button>}
   </>
 }

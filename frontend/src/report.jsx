@@ -1,8 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Animal, Icon, participantLabels } from './art.jsx'
-import { fetchJson, roomReportText } from './room.js'
+import { roomReportText } from './room.js'
 
 const joinedTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
+
+export function TeacherCompletion({ gameName, lessonName, report, room, children }) {
+  const wheel = report?.wheel
+  const rewards = report?.players.map(player => player.rewards).filter(Boolean) ?? []
+  const sum = key => rewards.reduce((total, reward) => total + reward[key], 0)
+  const right = wheel?.counts.correct ?? sum('correct')
+  const assessed = Boolean(wheel || sum('evaluated'))
+  const stats = [
+    [wheel ? 'Lượt đã chơi' : 'Câu trong bài', wheel?.totalTurns ?? report?.totalRounds ?? room.totalRounds],
+    ...(!wheel && report?.players.length ? [['Lượt tham gia', report.players.reduce((total, player) => total + player.participatedRounds, 0)]] : []),
+    ...(assessed ? [['Lượt đúng', right], ['Lượt chưa đúng', wheel?.counts.incorrect ?? sum('evaluated') - right]] : []),
+    ...(rewards.length ? [['Tổng điểm của các bé', sum('score')], ['Sao các bé nhận', sum('gameStars')]] : [['Sao của lớp', room.stars]]),
+  ]
+  return <section className="panel teaching-board teacher-completion" aria-labelledby="teacher-stage-title">
+    <header className="teacher-completion-heading">
+      <span className="teacher-emblem"><Icon name="check" size={24} /></span>
+      <div><h2 id="teacher-stage-title">Đã hoàn thành bài</h2>
+        <p>{[gameName, lessonName !== gameName ? lessonName : null].filter(Boolean).join(' · ')}</p></div>
+    </header>
+    <section className="teacher-completion-overview" aria-label="Tổng quan kết quả">
+      <dl>{stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
+    {children}
+  </section>
+}
 
 function WordChip({ term }) {
   return <span className="report-chip">
@@ -10,42 +35,34 @@ function WordChip({ term }) {
   </span>
 }
 
-function ReportPupil({ player, name, observe, observed }) {
-  const avatar = <span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span>
+function ReportPupil({ player, name }) {
   return <>
-    {observe ? <button type="button" className="report-observe" aria-label={'Xem màn hình ' + name}
-      aria-pressed={observed} onClick={event => observe(player.id, event.currentTarget)}>
-      {avatar}<strong>{name}</strong><Icon name="eye" size={17} />
-    </button> : <div className="report-player">{avatar}<strong>{name}</strong></div>}
+    <div className="report-player"><span className={'animal-disc ' + player.avatar}><Animal animal={player.avatar} /></span><strong>{name}</strong></div>
     {player.joinedAt && <time dateTime={player.joinedAt}>Vào lúc {joinedTime.format(new Date(player.joinedAt))}</time>}
   </>
 }
 
-export function RelayReport({ players, names, onObserve, observedId }) {
+export function RelayReport({ players, names }) {
   return <section className="panel class-report" aria-labelledby="relay-report-title">
     <header><h2 id="relay-report-title"><Icon name="users" size={22} /> Tổng kết của lớp</h2></header>
     <table><thead><tr><th scope="col">Tên bé</th></tr></thead>
       <tbody>{players.map((player, index) => <tr key={player.id}><th scope="row">
-        <ReportPupil player={player} name={names[index]} observe={onObserve} observed={observedId === player.id} />
+        <ReportPupil player={player} name={names[index]} />
       </th></tr>)}</tbody>
     </table>
   </section>
 }
 
-export function ClassReport({ report, code, gameId, lessonName, connected, activePlayers, onObserve, observedId }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+export function ClassReport({ report, gameId, lessonName }) {
   const [copyStatus, setCopyStatus] = useState('')
   const [manualCopy, setManualCopy] = useState(false)
   const copyField = useRef(null)
-  const request = useRef(null)
   const hasHardWords = report.hardWords.length > 0
   const labels = participantLabels(report.players)
   const names = new Map(report.players.map((player, index) => [player.id, labels[index]]))
   const text = roomReportText({ report, lessonName, nameFor: player => names.get(player.id) })
   const titleId = 'report-title-' + gameId
 
-  useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
     if (manualCopy) {
       copyField.current?.focus()
@@ -53,22 +70,6 @@ export function ClassReport({ report, code, gameId, lessonName, connected, activ
     }
   }, [manualCopy])
 
-  async function review() {
-    if (request.current) return
-    const controller = new AbortController()
-    request.current = controller
-    setBusy(true)
-    setError('')
-    try {
-      const lesson = await fetchJson('/api/rooms/' + code + '/review-lesson', { gameId }, controller.signal)
-      if (!controller.signal.aborted) location.assign('/lessons/' + lesson.id)
-    } catch (failure) {
-      if (!controller.signal.aborted) setError(failure.message)
-    } finally {
-      request.current = null
-      if (!controller.signal.aborted) setBusy(false)
-    }
-  }
 
   async function copy() {
     try {
@@ -93,23 +94,23 @@ export function ClassReport({ report, code, gameId, lessonName, connected, activ
       {hasHardWords ? <ul>{report.hardWords.slice(0, 3).map(({ term, mistakenPlayers }) => <li key={term.word}>
         <WordChip term={term} /><span>{mistakenPlayers > 0 ? mistakenPlayers + ' bé nhầm' : 'Cần thêm lượt luyện'}</span>
       </li>)}</ul> : <p>Cả lớp đã vượt qua mọi từ.</p>}
-      {hasHardWords && <button type="button" className="button primary" disabled={busy || !connected} onClick={review}>
-        <Icon name="book" /> {busy ? 'Đang tạo bài ôn…' : 'Tạo bài ôn từ các từ khó'}
-      </button>}
     </div>
-    {error && <p className="error" role="alert">{error}</p>}
     <table>
-      <thead><tr><th scope="col">Tên bé</th><th scope="col">Đã tham gia</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th></tr></thead>
+      <thead><tr><th scope="col">Tên bé</th><th scope="col">Đã tham gia</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th>{report.players.some(player => player.findSummary) && <th scope="col">Kết quả tìm đồ vật</th>}</tr></thead>
       <tbody>{report.players.map(player => <tr key={player.id}>
         <th scope="row">
-          <ReportPupil player={player} name={names.get(player.id)} observed={observedId === player.id}
-            observe={activePlayers?.some(current => current.id === player.id) ? onObserve : undefined} />
+          <ReportPupil player={player} name={names.get(player.id)} />
         </th>
-        <td className="report-participation">{player.participatedRounds}/{report.totalRounds} câu</td>
-        <td className="report-score">{player.firstCorrect}/{report.totalWords} từ <Icon name="check" size={16} /></td>
-        <td>{player.mistakes.length
+        <td className="report-participation" data-label="Đã tham gia">{player.participatedRounds}/{report.totalRounds} câu</td>
+        <td className="report-score" data-label="Đúng lần đầu">{player.firstCorrect}/{report.totalWords} từ <Icon name="check" size={16} />
+          {player.rewards && <small className="report-rewards">{player.rewards.gameStars} sao · {player.rewards.score} điểm · Combo {player.rewards.highestCombo}</small>}
+        </td>
+        <td data-label="Từ nhầm">{player.mistakes.length
           ? <div className="report-chips">{player.mistakes.map(term => <WordChip key={term.word} term={term} />)}</div>
           : <span className="report-empty">Chưa ghi nhận</span>}</td>
+        {report.players.some(item => item.findSummary) && <td data-label="Tìm đồ vật">{player.findSummary && <>
+          Đúng {player.findSummary.found} · Sai {player.findSummary.incorrect} · Cô công bố {player.findSummary.revealed} ·
+          Chưa xong {player.findSummary.unfinished}</>}</td>}
       </tr>)}</tbody>
     </table>
     <div className="create-actions">

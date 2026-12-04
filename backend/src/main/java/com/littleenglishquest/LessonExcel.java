@@ -8,8 +8,10 @@ import java.nio.file.Files;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.zip.ZipFile;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -28,10 +30,23 @@ final class LessonExcel {
     private static final List<String> HEADER = List.of("Từ tiếng Anh", "Nghĩa tiếng Việt", "Câu cô đọc qua Meet");
 
     record Row(int number, String word, String meaning, String readPrompt) {}
+    record Cells(int number, List<String> values) {}
 
     private LessonExcel() {}
 
     static List<Row> read(MultipartFile file) {
+        var tables = readTables(file, List.of(SHEET), 3);
+        var rows = tables.get(SHEET);
+        if (rows == null) throw invalid("EXCEL_SHEET");
+        if (rows.isEmpty() || rows.getFirst().number() != 1 || !HEADER.equals(rows.getFirst().values().stream()
+            .map(value -> Normalizer.normalize(value.strip(), Normalizer.Form.NFC)).toList())) throw invalid("EXCEL_HEADER");
+        var result = rows.stream().skip(1).map(row -> new Row(row.number(), row.values().get(0),
+            row.values().get(1), row.values().get(2))).toList();
+        if (result.isEmpty()) throw invalid("EXCEL_EMPTY");
+        return result;
+    }
+
+    static Map<String, List<Cells>> readTables(MultipartFile file, List<String> names, int width) {
         String filename = file.getOriginalFilename();
         if (file.isEmpty() || filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
             throw invalid("EXCEL_FORMAT");
@@ -42,7 +57,7 @@ final class LessonExcel {
             try {
                 file.transferTo(path);
                 try (ZipFile workbook = new ZipFile(path.toFile())) {
-                    return readSheet(workbook);
+                    return readSheets(workbook, names, width);
                 }
             } finally {
                 Files.deleteIfExists(path);
@@ -52,19 +67,9 @@ final class LessonExcel {
         }
     }
 
-    private static List<Row> readSheet(ZipFile workbook) throws IOException, SAXException {
+    private static Map<String, List<Cells>> readSheets(ZipFile workbook, List<String> names, int width) throws IOException, SAXException {
         Element book = xml(workbook, "xl/workbook.xml");
-        Element sheets = child(book, "sheets");
-        Element vocabulary = children(sheets, "sheet").stream()
-            .filter(sheet -> SHEET.equals(sheet.getAttribute("name"))).findFirst()
-            .orElseThrow(() -> invalid("EXCEL_SHEET"));
-        String relation = vocabulary.getAttributeNS(REL, "id");
-        String sheetId = relation.isEmpty() ? vocabulary.getAttributeNS(STRICT_REL, "id") : relation;
         var relations = children(xml(workbook, "xl/_rels/workbook.xml.rels"), "Relationship");
-        Element target = relations.stream().filter(item -> item.getAttribute("Id").equals(sheetId))
-            .filter(item -> item.getAttribute("Type").endsWith("/worksheet")).findFirst()
-            .orElseThrow(() -> invalid("EXCEL_FORMAT"));
-        Element data = child(xml(workbook, internalPath(target)), "sheetData");
         var shared = relations.stream().filter(item -> item.getAttribute("Type").endsWith("/sharedStrings")).findFirst();
         List<String> strings = new ArrayList<>();
         if (shared.isPresent()) {
@@ -73,42 +78,54 @@ final class LessonExcel {
             }
         }
 
-        List<Row> result = new ArrayList<>();
+        var tables = new LinkedHashMap<String, List<Cells>>();
+        for (Element sheet : children(child(book, "sheets"), "sheet")) {
+            String name = sheet.getAttribute("name");
+            if (!names.contains(name)) continue;
+            if (tables.containsKey(name)) throw invalid("EXCEL_FORMAT");
+            String relation = sheet.getAttributeNS(REL, "id");
+            String id = relation.isEmpty() ? sheet.getAttributeNS(STRICT_REL, "id") : relation;
+            Element target = relations.stream().filter(item -> item.getAttribute("Id").equals(id))
+                .filter(item -> item.getAttribute("Type").endsWith("/worksheet")).findFirst()
+                .orElseThrow(() -> invalid("EXCEL_FORMAT"));
+            tables.put(name, readRows(child(xml(workbook, internalPath(target)), "sheetData"), strings, width));
+        }
+        return tables;
+    }
+
+    private static List<Cells> readRows(Element data, List<String> strings, int width) {
+        List<Cells> result = new ArrayList<>();
         int number = 0;
-        boolean headerSeen = false;
         for (Element row : children(data, "row")) {
             String rowNumber = row.getAttribute("r");
             int next = rowNumber.isEmpty() ? number + 1 : Integer.parseInt(rowNumber);
             if (next <= number) throw invalid("EXCEL_FORMAT");
             number = next;
-            if (number != 1 && !headerSeen) throw invalid("EXCEL_HEADER");
-            String[] values = readCells(row, strings);
-            if (number == 1) {
-                headerSeen = HEADER.equals(Arrays.stream(values)
-                    .map(value -> Normalizer.normalize(value.strip(), Normalizer.Form.NFC)).toList());
-                if (!headerSeen) throw invalid("EXCEL_HEADER");
-            } else if (Arrays.stream(values).anyMatch(value -> !value.isBlank())) {
-                result.add(new Row(number, values[0], values[1], values[2]));
-                if (result.size() > MAX_ROWS) throw invalid("EXCEL_TOO_LARGE");
+            String[] values = readCells(row, strings, width);
+            if (Arrays.stream(values).anyMatch(value -> !value.isBlank())) {
+                result.add(new Cells(number, List.of(values)));
+                if (result.size() > MAX_ROWS + 1) throw invalid("EXCEL_TOO_LARGE");
             }
         }
-        if (!headerSeen) throw invalid("EXCEL_HEADER");
-        if (result.isEmpty()) throw invalid("EXCEL_EMPTY");
         return result;
     }
 
-    private static String[] readCells(Element row, List<String> strings) {
-        String[] values = {"", "", ""};
+    private static String[] readCells(Element row, List<String> strings, int width) {
+        String[] values = new String[width];
+        Arrays.fill(values, "");
         int index = -1;
         for (Element cell : children(row, "c")) {
             String ref = cell.getAttribute("r");
             if (ref.isEmpty()) {
                 index++;
             } else {
-                // Only the template's A, B and C columns are imported.
-                if (ref.length() < 2 || ref.charAt(0) < 'A' || ref.charAt(0) > 'C'
-                    || !Character.isDigit(ref.charAt(1))) continue;
-                index = ref.charAt(0) - 'A';
+                int column = 0;
+                int i = 0;
+                while (i < ref.length() && ref.charAt(i) >= 'A' && ref.charAt(i) <= 'Z' && column <= width) {
+                    column = column * 26 + ref.charAt(i++) - 'A' + 1;
+                }
+                if (column < 1 || column > width || i == ref.length() || !Character.isDigit(ref.charAt(i))) continue;
+                index = column - 1;
             }
             if (index >= values.length) continue;
             Element value = child(cell, "v");

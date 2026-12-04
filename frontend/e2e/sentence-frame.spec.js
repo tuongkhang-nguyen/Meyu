@@ -3,7 +3,6 @@ import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js
 
 test('the lesson editor validates one blank and the room fills it on reveal', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
-  await teacher.getByRole('button', { name: 'Mở thư viện', exact: true }).click()
   await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
   const saved = await teacher.request.post(baseURL + '/api/lessons', {
     headers: { Origin: baseURL }, data: { name: 'Complete the sentence', cards: [
@@ -15,7 +14,9 @@ test('the lesson editor validates one blank and the room fills it on reveal', as
   await teacher.goto(baseURL + '/lessons/' + (await saved.json()).id)
   await teacher.getByRole('radio', { name: 'Điền câu' }).check()
   await teacher.getByRole('button', { name: 'Xem trước' }).click()
-  await expect(teacher.getByText('Câu cần đúng một chỗ trống gồm ba dấu gạch dưới (___).', { exact: true })).toBeVisible()
+  const validation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
+  await expect(validation).toContainText('Câu cần đúng một chỗ trống gồm ba dấu gạch dưới (___).')
+  await validation.getByRole('button', { name: 'Đã hiểu' }).click()
   const prompt = teacher.getByRole('textbox', { name: 'Câu có chỗ trống ___' })
   await expect(prompt).toBeFocused()
   await prompt.fill('I see a ___.')

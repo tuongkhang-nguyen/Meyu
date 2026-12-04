@@ -1,0 +1,123 @@
+.letter-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.letter-settings label { display: grid; gap: 4px; font-weight: 750; min-width: 0; }
+.quick-room .letter-settings { grid-column: 1 / -1; }
+.letter-settings select { max-width: 100%; min-height: 44px; }
+.letter-settings .letter-picture-setting { display: flex; align-items: center; align-self: end; min-height: 44px; }
+.letter-picture-setting input { accent-color: var(--brand); }
+.letter-board { display: grid; gap: clamp(8px, 2vw, 15px); }
+.letter-board .round-progress { margin: 0; }
+.letter-picture {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: clamp(120px, 40vw, 220px);
+  aspect-ratio: 1.35;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface-raised));
+  font-size: clamp(3rem, 12vw, 5.5rem);
+}
+.letter-picture :is(.choice-image, .vocabulary-animal) { max-width: 90%; height: clamp(75px, 26vw, 145px); object-fit: contain; }
+.letter-word, .letter-bank, .letter-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.letter-gap { width: .42rem; }
+.letter-cell {
+  min-width: 34px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--text-xl);
+  font-weight: 900;
+}
+.letter-cell.letter-blank { min-width: 64px; min-height: 64px; }
+.letter-cell[data-slot] { min-width: 56px; }
+.letter-blank { border: 2px dashed var(--control-border); cursor: pointer; touch-action: manipulation; }
+.letter-blank[data-active='true'] { background: var(--brand-soft); border-color: var(--brand); }
+.letter-cell[data-grade='right'] { color: var(--success); border-color: var(--success); background: var(--brand-soft); }
+.letter-cell[data-grade='wrong'] { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--surface-raised)); }
+.letter-cell[data-grade] { grid-auto-flow: column; justify-content: center; align-items: center; gap: 3px; }
+.letter-bank[data-preparing] { visibility: hidden; }
+.letter-bank .letter-tile.animal-button {
+  min-width: 64px;
+  min-height: 64px;
+  font-size: var(--text-xl);
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface-raised));
+}
+.letter-tile[aria-disabled='true'] { cursor: default; }
+.letter-tile[data-hint] { background: var(--brand-soft); border-color: var(--brand); }
+.letter-feedback .round-instruction { margin: 0; font-size: var(--text-base); }
+.letter-feedback { min-block-size: 68px; }
+.letter-mascot-wrap { position: relative; display: inline-grid; place-items: center; }
+.letter-mascot { display: block; width: 55px; }
+.letter-sparks { position: absolute; inset: 0; pointer-events: none; }
+.letter-sparks .star {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  fill: var(--accent);
+  stroke: var(--brand-strong);
+  animation: letter-spark .62s ease-out both;
+}
+.letter-sparks .star:nth-child(1) { inset: 7px auto auto 2px; --spark-x: -5px; }
+.letter-sparks .star:nth-child(2) { inset: 0 auto auto 20px; --spark-x: -2px; }
+.letter-sparks .star:nth-child(3) { inset: 9px 2px auto auto; --spark-x: 5px; }
+.letter-sparks .star:nth-child(4) { inset: 25px auto auto 0; --spark-x: -3px; animation-delay: .06s; }
+.letter-sparks .star:nth-child(5) { inset: 26px 1px auto auto; --spark-x: 4px; animation-delay: .06s; }
+.letter-result { display: grid; justify-items: center; gap: 3px; color: var(--danger); }
+.letter-result[data-correct='true'] { color: var(--success); }
+.letter-result p { color: var(--ink); }
+.roster .letter-word, .roster .letter-result { justify-content: start; justify-items: start; }
+.player-status .letter-cell { min-width: 24px; height: 32px; font-size: var(--text-sm); }
+.game-skill { display: block; color: var(--brand); font-weight: 800; }
+.letter-board[data-reveal-motion='right'] [data-grade='right'] {
+  position: relative;
+  animation: letter-correct-bounce .48s ease-out;
+}
+.letter-board[data-reveal-motion='right'] [data-grade='right']::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 3px solid var(--success);
+  border-radius: 12px;
+  pointer-events: none;
+  animation: letter-correct-glow .56s ease-out both;
+}
+.letter-board[data-reveal-motion='right'] .letter-mascot { animation: letter-correct-bounce .5s ease-out; }
+.letter-board[data-reveal-motion='wrong'] [data-grade='wrong'] { animation: letter-wrong-shake .36s ease-in-out; }
+.letter-board[data-reveal-motion='wrong'] .letter-mascot { animation: letter-encourage .43s ease-in-out; }
+.letter-fly { pointer-events: none; animation: letter-fly .22s ease-out; }
+@keyframes letter-fly { from { transform: translateY(9px) scale(.88); opacity: .65; } to { transform: none; opacity: 1; } }
+@keyframes letter-correct-bounce { 40% { transform: translateY(-5px) scale(1.05); } }
+@keyframes letter-correct-glow { from { opacity: .55; } to { opacity: 0; transform: scale(1.12); } }
+@keyframes letter-wrong-shake {
+  25% { transform: translateX(-2px); }
+  50% { transform: translateX(2px); }
+  75% { transform: translateX(-1px); }
+}
+@keyframes letter-encourage { 45% { transform: translateY(-2px) rotate(-5deg); } }
+@keyframes letter-spark {
+  0% { opacity: 0; transform: scale(.35); }
+  38% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--spark-x), -11px) scale(.85); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter-board *, .letter-board *::before, .letter-board *::after { animation: none !important; }
+  .letter-sparks, .letter-board[data-reveal-motion] [data-grade]::after { display: none; }
+}

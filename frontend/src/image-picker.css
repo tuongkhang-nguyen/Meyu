@@ -1,0 +1,63 @@
+.shared-image-picker { display: grid; gap: .5rem; min-width: 0; }
+.shared-image-picker label { display: grid; gap: .25rem; min-width: 0; }
+.shared-image-picker input { width: 100%; min-width: 0; }
+.shared-image-results {
+  min-width: 0;
+  height: min(16rem, 38dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: 6px;
+}
+.shared-image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
+  gap: 12px;
+}
+.shared-image-grid .shared-image-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 2.5em;
+  justify-content: stretch;
+  align-items: start;
+  gap: .35rem;
+  padding: .35rem;
+  min-width: 0;
+  font-size: var(--text-xs);
+  border-color: var(--control-border);
+}
+.shared-image-grid .shared-image-option:not(:disabled):hover { border-color: var(--brand); }
+.shared-image-grid .shared-image-option[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.shared-image-thumb {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-width: 0;
+  overflow: clip;
+  border-radius: .4rem;
+  background: var(--surface-raised);
+}
+.shared-image-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+.shared-image-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}

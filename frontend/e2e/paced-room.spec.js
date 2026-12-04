@@ -1,18 +1,17 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, nameTeacher, openTeacherMenu } from './room-entry.js'
+import { inviteLink, nameChild, createFarmRoom, openTeacherMenu } from './room-entry.js'
 
 test('choices enter together and a slower pupil can choose until the teacher reveals', async ({ browser, baseURL }, testInfo) => {
   test.setTimeout(100_000)
   const sessions = await Promise.all([
     browser.newContext(),
-    browser.newContext({ hasTouch: true, viewport: { width: 360, height: 640 } }),
+    browser.newContext({ isMobile: true, hasTouch: true, viewport: { width: 360, height: 640 } }),
     browser.newContext({ hasTouch: true, viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' }),
   ])
   try {
     const [teacher, child, friend] = await Promise.all(sessions.map(context => context.newPage()))
     await teacher.goto(baseURL)
-    await teacher.getByRole('button', { name: 'Bài chơi thử' }).click()
-    await nameTeacher(teacher)
+    await createFarmRoom(teacher)
     const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
     await Promise.all([child.goto(invite), friend.goto(invite)])
@@ -47,15 +46,18 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     await expect(child.locator('.avatar-tag use')).toHaveAttribute('href', '/art/animals.svg#a1')
     await expect(friend.locator('.avatar-tag use')).toHaveAttribute('href', '/art/animals.svg#a6')
     await child.screenshot({ path: testInfo.outputPath('question-first-360.png') })
-    await expect(child.locator('.choices-enter .play-option').first()).toHaveCSS('animation-name', 'choice-enter')
-    await expect(friend.locator('.choices-enter .play-option').first()).toHaveCSS('animation-name', 'none')
+    await expect(child.getByText('Chuẩn bị chọn…')).toBeVisible()
+    expect(await firstChoice.isVisible()).toBe(false)
     await expect.poll(() => cue.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(expandedSize)
 
     await expect(child.getByText('Chạm để chọn!')).toBeVisible()
     await expect(child.locator('.question-mascot')).toHaveCount(0)
-    await child.screenshot({ path: testInfo.outputPath('choices-360.png') })
-    await firstChoice.tap()
+    const press = await firstChoice.boundingBox()
+    await child.touchscreen.tap(press.x + press.width / 2, press.y + press.height / 2)
     await expect(child.locator('.choice-status')).toHaveText('Con đã chọn!')
+    await expect(child.locator('.choices-enter .play-option').first()).toHaveCSS('animation-name', 'choice-enter')
+    await expect(friend.locator('.choices-enter .play-option').first()).toHaveCSS('animation-name', 'none')
+    await child.screenshot({ path: testInfo.outputPath('choices-360.png') })
     await expect(teacher.locator('.round-control-status strong')).toHaveText('1/2 bé đã chọn')
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     await teacher.getByRole('dialog', { name: 'Hiện đáp án ngay?' }).getByRole('button', { name: 'Chờ thêm' }).click()
@@ -72,7 +74,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     await expect(friend.locator('.choice-status')).toHaveText('Cố lên, mình thử tiếp nhé!')
     await expect(friend.locator('.result-medal')).toHaveCSS('animation-name', 'none')
     await expect(friend.locator('.round-result')).toHaveCSS('animation-name', 'none')
-    await expect(child.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
     await expect(child.locator('.round-result')).toHaveCSS('animation-name', 'answer-enter')
     await expect(child.getByText('Mình chờ cô nhé!', { exact: true })).toBeVisible()
     await expect(child.getByRole('timer')).toHaveCount(0)
@@ -98,7 +100,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     for (const page of [child, friend]) {
       await expect(page.getByText('Vòng 3/3', { exact: true })).toBeVisible()
       await expect(page.locator('.option-grid')).toHaveCount(0)
-      await expect(page.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
+      await expect(page.locator('.reward-strip').getByText((page === child ? 2 : 1) + ' sao trò chơi', { exact: true })).toBeVisible()
     }
   } finally {
     await Promise.all(sessions.map(context => context.close()))

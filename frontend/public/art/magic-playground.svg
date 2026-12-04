@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d8e5ff"/><stop offset=".64" stop-color="#f3e7fb"/><stop offset="1" stop-color="#fff2db"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#c4c9f4"/><stop offset="1" stop-color="#e1dcfa"/>
+    </linearGradient>
+    <path id="cloud" d="M0 27c0-10 10-16 20-14C27-4 49-4 59 9c14-6 29 1 30 13 17-4 27 11 13 18H12C4 40 0 34 0 27Z"/>
+    <path id="spark" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1000v520H0z"/>
+  <path fill="url(#mist)" d="M0 415q105-93 225-21t245 16 248-13 282 8v115H0Z"/>
+  <path fill="#fff8fa" opacity=".73" d="M0 468q130-34 263 6t268-5 249 5 220-18v64H0Z"/>
+  <g fill="#fff" opacity=".68">
+    <use href="#cloud" transform="translate(-21 105) scale(1.72)"/>
+    <use href="#cloud" transform="translate(889 53) scale(1.25)"/>
+    <use href="#cloud" transform="translate(825 250) scale(1.8)"/>
+    <use href="#cloud" transform="translate(-24 305) scale(1.18)"/>
+  </g>
+  <g fill="#fffaf3">
+    <use href="#spark" x="85" y="60"/><use href="#spark" x="824" y="88"/><use href="#spark" x="948" y="204"/>
+    <use href="#spark" x="54" y="363"/><use href="#spark" x="920" y="375"/><use href="#spark" x="531" y="34"/>
+  </g>
+  <path d="M2 199c89-28 139-36 206-22m550-45c70 8 159 38 241 24M3 414c68 8 127-6 169-27m634 22c75-16 123-18 193-3" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 11" opacity=".72"/>
+</svg>

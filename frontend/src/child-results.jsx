@@ -1,7 +1,9 @@
 import React from 'react'
-import { Animal, Farm, Garden, Icon, participantName, Star, Stars } from './art.jsx'
+import { Animal, Farm, Garden, Icon, participantName, Stars } from './art.jsx'
+import { RewardSummary } from './rewards.jsx'
 import { Picture } from './play.jsx'
 import { RelayBoard } from './relay.jsx'
+import { LuckyWheelSummary } from './lucky-wheel.jsx'
 
 function MissedQuestions({ questions, room }) {
   if (!questions.length) return null
@@ -32,7 +34,6 @@ function MissedQuestions({ questions, room }) {
 export function ChildResults({ view, animate, onLobby }) {
   const { room, avatar, result, relay } = view
   const garden = room.mode !== 'FARM'
-  const fullGarden = room.stars === room.totalRounds
   return <section className={'finished child-page' + (animate ? ' finish-live' : '')}>
     <div className="finish-hero">
       <div className="finish-scene">
@@ -42,23 +43,11 @@ export function ChildResults({ view, animate, onLobby }) {
             <Animal animal={avatar} className="finish-mascot" />
           </span>}
         </>}
-        {animate && <div className="finish-sparks" aria-hidden="true"><Star /><Star /><Star /><Star /><Star /></div>}
       </div>
       <div className="finish-body">
         <h1>Cả lớp đã học xong!</h1>
-        <p className="finish-praise">{fullGarden ? 'Tuyệt vời' : 'Con đã cố gắng rồi'}, <strong>{participantName(view)}</strong>!</p>
-        <div className="finish-scores">
-          {result && <div className="finish-score personal-score">
-            <span>Điểm của con</span>
-            <strong className="personal-total" aria-label={`${result.correctCount} trên ${room.totalRounds} câu đúng`}>
-              {result.correctCount}<small>/{room.totalRounds}</small>
-            </strong>
-            <span>Câu đúng</span>
-          </div>}
-          <div className="finish-score class-score">
-            <span>Sao của lớp</span><Stars count={room.stars} total={room.totalRounds} compact />
-          </div>
-        </div>
+        <RewardSummary rewards={view.rewards} detailsOnly
+          completed={(view.rewards?.evaluated ?? 0) + (result?.wheel?.counts?.completed ?? 0)} />
         {relay && <div className="relay-finished-board">
           <RelayBoard relay={relay} imageRoot={'/api/rooms/' + room.code + '/images/'} />
         </div>}
@@ -66,6 +55,8 @@ export function ChildResults({ view, animate, onLobby }) {
         <p className="finished-wait">Con ở lại phòng nhé, cô có thể mở trò tiếp theo.</p>
       </div>
     </div>
-    <MissedQuestions questions={result?.missedQuestions ?? []} room={room} />
+    {result?.findSummary && <p className="find-feedback">Đúng {result.findSummary.found} · Sai {result.findSummary.incorrect} ·
+      Cô công bố {result.findSummary.revealed} · Chưa hoàn thành {result.findSummary.unfinished}</p>}
+    {result?.wheel ? <LuckyWheelSummary summary={result.wheel} /> : <MissedQuestions questions={result?.missedQuestions ?? []} room={room} />}
   </section>
 }

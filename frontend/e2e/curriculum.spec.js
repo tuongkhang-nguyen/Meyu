@@ -1,0 +1,383 @@
+import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { inviteLink, nameChild } from './room-entry.js'
+
+async function saveRow(page, button, fields) {
+  await page.getByRole('button', { name: button, exact: true }).click()
+  const form = page.getByRole('dialog')
+  for (const [label, value] of Object.entries(fields)) {
+    await form.getByLabel(label, { exact: true }).fill(value)
+  }
+  if (button === 'Thêm chủ đề') {
+    await form.getByRole('button', { name: 'Chọn từ kho ảnh' }).click()
+    const search = form.getByRole('searchbox', { name: 'Tìm ảnh' })
+    await search.fill('rain')
+    await search.press('Enter')
+    await expect(search).toBeVisible()
+    await form.getByRole('group', { name: 'Kho ảnh' }).getByRole('button', { name: 'Hủy' }).click()
+  }
+  await form.getByRole('button', { name: button === 'Thêm chủ đề' ? 'Tạo chủ đề' : 'Lưu', exact: true }).click()
+  await expect(form).toBeHidden()
+}
+
+test('teacher manages curriculum content and switches games with the pupil still in the room', async ({ page: teacher, browser, baseURL }) => {
+  test.setTimeout(100_000)
+  teacher.setDefaultTimeout(12_000)
+  const child = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
+  const catalogue = await teacher.context().newPage()
+  const headers = { Origin: baseURL }
+  let libraryRequests = 0
+  await teacher.route(url => url.pathname === '/api/curricula/images' && !url.search, route => {
+    libraryRequests++
+    if (libraryRequests === 1) return route.fulfill({ status: 500, json: { code: 'STORAGE_ERROR' } })
+    if (libraryRequests === 2) return route.fulfill({ json: [] })
+    return route.continue()
+  })
+  try {
+    await teacher.goto('/')
+    await expect(teacher.getByRole('button', { name: 'Bài chơi thử' })).toHaveCount(0)
+    await teacher.getByRole('link', { name: 'Giáo trình', exact: true }).click()
+    await teacher.getByRole('button', { name: 'Nhập Excel', exact: true }).click()
+    expect(libraryRequests).toBe(0)
+    const importDialog = teacher.getByRole('dialog', { name: 'Nhập giáo trình từ Excel' })
+    const [download] = await Promise.all([
+      teacher.waitForEvent('download'), importDialog.getByRole('link', { name: 'Tải tệp Excel mẫu' }).click(),
+    ])
+    expect(download.suggestedFilename()).toBe('giao-trinh-mau.xlsx')
+    await importDialog.getByLabel('Tệp giáo trình (.xlsx)').setInputFiles({
+      name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(await download.path()),
+    })
+    await importDialog.getByRole('button', { name: 'Xem trước' }).click()
+    const importValidation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
+    await expect(importValidation).toContainText('Curriculum · dòng 2 · curriculum_code')
+    await importValidation.getByRole('button', { name: 'Đã hiểu' }).click()
+    await expect(importDialog.getByLabel('Tệp giáo trình (.xlsx)')).toHaveValue(/giao-trinh-mau\.xlsx$/)
+    await importDialog.getByRole('button', { name: 'Hủy' }).click()
+
+    await saveRow(teacher, 'Tạo giáo trình', { Tên: 'Tiếng Anh & thời tiết', 'Cấp độ': 'Starter' })
+    await teacher.getByRole('button', { name: 'Thêm chủ đề', exact: true }).click()
+    const draftTopic = teacher.getByRole('dialog')
+    await draftTopic.getByRole('button', { name: 'Chọn từ kho ảnh' }).click()
+    await expect(draftTopic.getByRole('alert')).toBeVisible()
+    await draftTopic.getByRole('button', { name: 'Thử tải lại kho ảnh' }).click()
+    await expect(draftTopic.getByText('Kho ảnh chưa có ảnh.')).toBeVisible()
+    await draftTopic.getByRole('group', { name: 'Kho ảnh' }).getByRole('button', { name: 'Hủy' }).click()
+    await draftTopic.getByRole('button', { name: 'Hủy', exact: true }).click()
+    await saveRow(teacher, 'Thêm chủ đề', { 'Tên chủ đề': 'Trời mưa', 'Mô tả (không bắt buộc)': 'Rainy days' })
+    await saveRow(teacher, 'Thêm chủ đề', { 'Tên chủ đề': 'Trời nắng' })
+    expect(libraryRequests).toBe(2)
+    await expect(teacher.getByRole('button', { name: 'Đưa lên · Trời nắng', exact: true })).toHaveCount(0)
+    await expect(teacher.locator('.unit-name')).toHaveText(['1 · Trời mưa', '2 · Trời nắng'])
+    const bookCode = new URL(teacher.url()).searchParams.get('book')
+    const savedBook = await (await teacher.request.get('/api/curricula/' + bookCode)).json()
+    expect(savedBook.tables.Units.map(unit => unit.fields)).toMatchObject([
+      { unit_number: '1', sort_order: '1', unit_type: 'STANDARD', description: 'Rainy days' },
+      { unit_number: '2', sort_order: '2', unit_type: 'STANDARD' },
+    ])
+    await teacher.getByRole('link', { name: 'Mở chủ đề Trời nắng' }).click()
+    await saveRow(teacher, 'Thêm bài học', { Tên: 'Từ về nắng' })
+    const crumbs = teacher.getByRole('navigation', { name: 'Đường dẫn giáo trình' })
+    await crumbs.getByRole('link', { name: 'Tiếng Anh & thời tiết' }).click()
+    await teacher.getByRole('link', { name: 'Mở chủ đề Trời mưa' }).click()
+    await saveRow(teacher, 'Thêm bài học', { Tên: 'Từ về mưa', 'Mục tiêu học tập': 'Đọc từ mới' })
+    await saveRow(teacher, 'Thêm bài học', { Tên: 'Âm đầu' })
+    await teacher.getByRole('button', { name: 'Từ vựng', exact: true }).click()
+    await saveRow(teacher, 'Thêm từ vựng', { 'Từ tiếng Anh': 'umbrella', 'Nghĩa tiếng Việt': 'Cái ô' })
+    await expect(teacher.locator('.curriculum-content-row img[data-default-image]')).toBeVisible()
+    const imagePanel = teacher.getByRole('dialog', { name: 'Chỉnh ảnh · umbrella' })
+    await teacher.getByRole('button', { name: 'Chỉnh ảnh · umbrella' }).click()
+    const pasteTarget = imagePanel.getByRole('button', { name: 'Chọn, kéo thả hoặc dán ảnh' })
+    await pasteTarget.focus()
+    await pasteTarget.evaluate(async element => {
+      const canvas = document.createElement('canvas')
+      const blob = await new Promise(resolve => canvas.toBlob(resolve))
+      const data = new DataTransfer()
+      data.items.add(new File([blob], 'clipboard.png', { type: 'image/png' }))
+      element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
+    })
+    await expect(imagePanel.locator('img')).toHaveAttribute('src', /\/api\/lessons\/images\//)
+    const firstImage = await imagePanel.locator('img').getAttribute('src')
+    const png = await teacher.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+    await imagePanel.locator('input[type=file]').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+    await expect(imagePanel.locator('img')).not.toHaveAttribute('src', firstImage)
+    await imagePanel.getByRole('button', { name: 'Gỡ ảnh', exact: true }).click()
+    await expect(imagePanel.locator('img')).toHaveAttribute('data-default-image', 'true')
+    await imagePanel.getByRole('button', { name: 'Xong', exact: true }).click()
+    await teacher.getByLabel('Thao tác · umbrella').click()
+    await teacher.getByRole('button', { name: 'Sửa · umbrella', exact: true }).click()
+    const editor = teacher.getByRole('dialog', { name: 'Chỉnh sửa từ vựng' })
+    await expect(editor).not.toHaveClass(/curriculum-drawer/)
+    await expect(editor.getByRole('group', { name: 'Ảnh minh họa' })).toBeVisible()
+    await editor.getByText('Thông tin thêm', { exact: true }).click()
+    await expect(editor.getByLabel('Ví dụ')).toBeVisible()
+    const links = editor.getByRole('group', { name: 'Gắn vào bài học' })
+    await expect(links.getByRole('listitem')).toHaveCount(1)
+    await expect(links.getByLabel('Chủ đề để gắn')).toHaveCount(0)
+    await links.getByRole('button', { name: 'Thêm vào bài học khác' }).click()
+    await links.getByLabel('Chủ đề để gắn').selectOption({ label: 'Trời nắng' })
+    await links.getByLabel('Bài học để gắn').selectOption({ label: 'Từ về nắng' })
+    await links.getByRole('button', { name: 'Thêm liên kết' }).click()
+    await expect(links.getByRole('listitem')).toHaveCount(2)
+    await editor.getByRole('button', { name: 'Lưu', exact: true }).click()
+    await expect(editor).toBeHidden()
+    await teacher.getByLabel('Thao tác · umbrella').click()
+    await teacher.getByRole('button', { name: 'Sửa · umbrella', exact: true }).click()
+    await expect(links.getByRole('listitem')).toHaveCount(2)
+    await links.getByRole('button', { name: 'Gỡ liên kết · Từ về nắng' }).click()
+    await editor.getByRole('button', { name: 'Lưu', exact: true }).click()
+    await expect(editor).toBeHidden()
+    await teacher.getByLabel('Thao tác · umbrella').click()
+    await teacher.getByRole('button', { name: 'Sửa · umbrella', exact: true }).click()
+    await expect(links.getByRole('listitem')).toHaveCount(1)
+    const wordInput = editor.getByLabel('Từ tiếng Anh')
+    await wordInput.fill('unsaved')
+    teacher.once('dialog', dialog => dialog.dismiss())
+    await editor.getByRole('button', { name: 'Đóng', exact: true }).click()
+    await expect(wordInput).toHaveValue('unsaved')
+    teacher.once('dialog', dialog => dialog.accept())
+    await editor.getByRole('button', { name: 'Hủy', exact: true }).click()
+    await teacher.getByLabel('Tìm từ vựng').fill('UMB')
+    await teacher.getByRole('combobox', { name: 'Hình minh họa' }).selectOption('no')
+    await expect(teacher.locator('.curriculum-content-row')).toContainText('umbrella')
+    await teacher.getByRole('button', { name: 'Ngữ âm', exact: true }).click()
+    await saveRow(teacher, 'Thêm ngữ âm', { 'Từ tiếng Anh': 'sun', 'Âm hoặc chữ cái': 's' })
+    await teacher.getByRole('button', { name: 'Ngữ pháp', exact: true }).click()
+    await saveRow(teacher, 'Thêm ngữ pháp', { Tên: 'It is', 'Cấu trúc': 'It is a/an …' })
+    await teacher.getByRole('button', { name: 'Mẫu câu', exact: true }).click()
+    await saveRow(teacher, 'Thêm mẫu câu', { 'Câu hỏi': 'What is it?', 'Câu trả lời mẫu': "It's an umbrella." })
+    await expect(teacher.getByText("It's an umbrella.", { exact: true })).toBeVisible()
+
+    await crumbs.getByRole('link', { name: 'Giáo trình', exact: true }).click()
+    await teacher.getByLabel('Tìm giáo trình, chủ đề').fill('trời mưa')
+    await teacher.getByRole('link', { name: 'Mở giáo trình Tiếng Anh & thời tiết' }).click()
+    await teacher.getByRole('link', { name: 'Mở chủ đề Trời mưa' }).click()
+    const unitUrl = teacher.url()
+    await teacher.getByRole('link', { name: 'Từ về mưa', exact: true }).click()
+    const lessonUrl = teacher.url()
+    await teacher.goBack()
+    await expect(teacher).toHaveURL(unitUrl)
+    await teacher.goForward()
+    await expect(teacher).toHaveURL(lessonUrl)
+    await teacher.reload()
+    await expect(crumbs.getByRole('link', { name: 'Trời mưa', exact: true })).toBeVisible()
+    await teacher.getByRole('link', { name: 'Dạy bài này', exact: true }).click()
+    await expect(teacher.getByLabel('Từ về mưa', { exact: true })).toBeChecked()
+    await expect(teacher.getByLabel('Âm đầu', { exact: true })).not.toBeChecked()
+    await teacher.getByRole('button', { name: 'Chọn trò chơi', exact: true }).click()
+    await teacher.getByRole('combobox', { name: 'Kiểu chơi', exact: true }).selectOption('MISSING_LETTERS')
+    await expect(teacher.getByRole('combobox', { name: 'Kiểu chơi', exact: true })).toHaveValue('MISSING_LETTERS')
+    await teacher.getByLabel('Tên giáo viên').fill('Mai')
+    await teacher.getByRole('radio', { name: 'Một cô – một bé' }).check()
+    await teacher.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    await expect(teacher.getByLabel('Tự chèn vòng ôn')).toHaveCount(0)
+    await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
+    const invite = await inviteLink(teacher)
+    const roomApi = invite.replace('/join/', '/api/rooms/')
+    const snapshot = async () => (await child.request.get(roomApi)).json()
+    await child.goto(invite)
+    await nameChild(child, 'An')
+    await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).tap()
+    expect((await child.request.get(baseURL + '/api/curricula')).status()).toBe(403)
+    expect((await child.request.post(baseURL + '/api/curricula/import/commit', { headers, data: {} })).status()).toBe(403)
+
+    const before = await (await teacher.request.get(roomApi)).json()
+    await catalogue.goto('/lessons?view=curricula')
+    await catalogue.getByRole('link', { name: 'Mở giáo trình Tiếng Anh & thời tiết' }).click()
+    await catalogue.getByRole('link', { name: 'Mở chủ đề Trời mưa' }).click()
+    await catalogue.getByRole('button', { name: 'Từ vựng', exact: true }).click()
+    await catalogue.getByLabel('Thao tác · umbrella').click()
+    await saveRow(catalogue, 'Sửa · umbrella', { 'Từ tiếng Anh': 'raincoat' })
+
+    await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
+    const board = child.getByRole('region', { name: 'Điền chữ còn thiếu' })
+    await expect(child.locator('.gameplay-progress').getByText('Vòng 1/1')).toBeVisible()
+    const initial = await snapshot()
+    expect(initial.round.letters.answer).toBeUndefined()
+    expect(JSON.stringify(initial)).not.toContain('curriculum_code')
+    for (const index of initial.round.letters.blanks) {
+      await board.locator('.letter-bank').getByRole('button', { name: 'UMBRELLA'[index], exact: true }).tap()
+    }
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã ghép xong')
+    await child.reload()
+    await expect(board.locator('[data-filled]')).toHaveCount(initial.round.letters.blanks.length)
+    await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
+    await expect(board.locator('.letter-result')).toContainText('UMBRELLA')
+    await teacher.getByRole('button', { name: 'Hoàn thành bài', exact: true }).click()
+    await teacher.getByRole('button', { name: 'Chọn trò tiếp theo', exact: true }).click()
+    const picker = teacher.getByRole('dialog', { name: 'Chọn bài và kiểu chơi' })
+    await picker.getByRole('button', { name: 'Đổi nội dung' }).click()
+    await picker.getByLabel('Nội dung chơi').selectOption('curriculum')
+    await picker.getByRole('combobox', { name: 'Kiểu chơi', exact: true }).selectOption('MISSING_LETTERS')
+    await picker.getByRole('combobox', { name: 'Giáo trình', exact: true }).selectOption({ label: 'Tiếng Anh & thời tiết' })
+    await picker.getByRole('button', { name: 'Trời mưa', exact: true }).click()
+    await picker.getByText('Chọn riêng nội dung', { exact: true }).click()
+    await picker.getByRole('button', { name: 'Ngữ âm', exact: true }).click()
+    await picker.getByLabel('sun', { exact: true }).check()
+    await picker.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    await picker.getByRole('button', { name: 'Áp dụng thay đổi' }).click()
+    await expect(picker).toBeHidden()
+    const next = await (await teacher.request.get(roomApi)).json()
+    expect(next.players.map(player => player.id)).toEqual(before.players.map(player => player.id))
+    expect(next.room.gameId).not.toBe(before.room.gameId)
+    await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
+    await expect(child.locator('.gameplay-progress').getByText('Vòng 1/1')).toBeVisible()
+    expect((await snapshot()).round.letters.cells).toHaveLength(3)
+    await expect(child).toHaveURL(invite)
+  } finally {
+    await catalogue.close()
+    await child.close()
+  }
+})
+
+test('default images are visible in the library and opt-in for picture gameplay', async ({ page: teacher, browser, baseURL }) => {
+  const headers = { Origin: baseURL }
+  const child = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
+  try {
+    await teacher.goto('/lessons?view=curricula')
+    await expect(teacher.getByRole('button', { name: 'Tạo giáo trình', exact: true })).toBeEnabled()
+    const canvas = await teacher.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+    const upload = await teacher.request.post('/api/curricula/images', { headers, multipart: {
+      name: 'Ô minh họa', key: 'test-umbrella-image',
+      image: { name: 'umbrella.png', mimeType: 'image/png', buffer: Buffer.from(canvas, 'base64') },
+    } })
+    expect(upload.status()).toBe(201)
+    const asset = await upload.json()
+    const row = (fields, lessons = []) => ({ fields, lessons })
+    const saved = await teacher.request.post('/api/curricula', { headers, data: {
+      revision: 0, info: row({ curriculum_code: 'default-art-test', title: 'Giáo trình thử ảnh' }),
+      tables: {
+        Units: [row({ unit_code: 'weather', title: 'Thời tiết', unit_type: 'STANDARD', sort_order: '1' })],
+        Lessons: [row({ lesson_code: 'words', unit_code: 'weather', title: 'Từ vựng', lesson_type: 'WORDS', sort_order: '1' })],
+        Vocabulary: [
+          row({ vocabulary_code: 'sun', word: 'sun' }, ['words']),
+          row({ vocabulary_code: 'rain', word: 'rain', image_key: 'missing-rain-image' }, ['words']),
+          row({ vocabulary_code: 'umbrella', word: 'umbrella', image_key: asset.key }, ['words']),
+        ],
+      },
+    } })
+    expect(saved.ok()).toBe(true)
+    let failedRequests = 0
+    await teacher.route('**/api/lessons/images/' + asset.id, route => {
+      failedRequests++
+      return route.fulfill({ status: 404 })
+    })
+    await teacher.reload()
+    await teacher.getByRole('link', { name: 'Mở giáo trình Giáo trình thử ảnh' }).click()
+    await teacher.getByRole('link', { name: 'Mở chủ đề Thời tiết' }).click()
+    await teacher.getByLabel('Nhóm nội dung').getByRole('button', { name: 'Từ vựng', exact: true }).click()
+    const images = teacher.locator('.curriculum-content-row img[data-default-image]')
+    await expect(images).toHaveCount(3)
+    expect(failedRequests).toBe(1)
+    await expect(images.first()).toHaveAttribute('src', '/art/default-card.svg')
+
+    await teacher.getByRole('link', { name: 'Dạy chủ đề này' }).click()
+    await teacher.getByRole('button', { name: 'Chọn trò chơi' }).click()
+    await teacher.getByRole('combobox', { name: 'Kiểu chơi', exact: true }).selectOption('LISTEN_PICTURE')
+    await teacher.getByLabel('Tên giáo viên').fill('Mai')
+    await teacher.getByRole('combobox', { name: 'Phương án mỗi vòng', exact: true }).selectOption('3')
+    await teacher.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    const allow = teacher.getByRole('checkbox', { name: 'Cho phép sử dụng ảnh mặc định' })
+    await expect(allow).not.toBeChecked()
+    await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
+    const validation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
+    await expect(validation).toContainText('Thẻ 1 (sun)')
+    await expect(validation).toContainText('Cho phép sử dụng ảnh mặc định')
+    await validation.getByRole('button', { name: 'Đã hiểu' }).click()
+    await expect(teacher.getByLabel('Tên giáo viên')).toHaveValue('Mai')
+    await allow.check()
+    await teacher.getByLabel('Giới thiệu từ trước khi chơi').check()
+    await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
+    await expect(teacher.getByText('Đang sử dụng ảnh kiểm thử')).toBeVisible()
+    const invite = await inviteLink(teacher)
+    const roomApi = invite.replace('/join/', '/api/rooms/')
+    await child.goto(invite)
+    await nameChild(child, 'An')
+    await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
+    await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
+    const intro = child.locator('.intro-picture img[data-default-image]')
+    await expect(intro).toBeVisible()
+    await expect.poll(() => intro.evaluate(image => {
+      const rect = image.getBoundingClientRect()
+      const frame = image.closest('.toy-card-face').getBoundingClientRect()
+      return rect.width > 32 && rect.height > 32 && rect.left >= frame.left - 1 &&
+        rect.top >= frame.top - 1 && rect.right <= frame.right + 1 && rect.bottom <= frame.bottom + 1
+    })).toBe(true)
+    await teacher.getByRole('button', { name: 'Bỏ qua giới thiệu', exact: true }).click()
+    await expect(child.locator('.option-grid img[data-default-image]')).toHaveCount(2)
+    await expect(child.locator('.option-grid img:not([data-default-image])')).toHaveCount(1)
+    const view = await (await teacher.request.get(roomApi)).json()
+    const answerIndex = view.round.options.findIndex(id => view.round.choiceWords[id] === view.prompt)
+    await child.getByRole('button', { name: 'Hình ' + (answerIndex + 1), exact: true }).click()
+    await expect(child.locator('.choice-status')).toHaveText('Con đã chọn!')
+    await expect.poll(async () => (await (await teacher.request.get(roomApi)).json()).players[0].selectedWord).toBe(view.prompt)
+    await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
+    await expect.poll(async () => (await (await child.request.get(roomApi)).json()).room.stars).toBe(1)
+  } finally {
+    await child.close()
+  }
+})
+
+test('Unit covers follow Unit fields and fall back when a manual image is removed or unavailable', async ({ page, baseURL }) => {
+  const headers = { Origin: baseURL }
+  expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
+  await page.goto('/')
+  const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  const image = await page.request.post('/api/curricula/images', { headers, multipart: {
+    name: 'Unit manual cover', image: { name: 'unit.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') },
+  } })
+  expect(image.ok()).toBe(true)
+  const asset = await image.json()
+  const unit = (number, title, index, extra = {}) => ({ fields: {
+    unit_code: `cover-${index}`, unit_number: number, title, sort_order: String(index), unit_type: 'STANDARD', ...extra,
+  } })
+  const units = [unit('', 'Khởi động', 1, { unit_type: 'STARTER' }), unit('0', 'Bắt đầu', 2),
+    unit('1', 'Đồ dùng học tập', 3, { topic: 'Trong lớp', image_key: asset.key }), unit('10', 'Tên chủ đề rất dài với nhiều dấu tiếng Việt', 4),
+    unit('20', 'Cây và hoa', 5), unit('27', 'Bạn bè', 6), unit('?', 'Chủ đề chưa đánh số', 7)]
+  expect((await page.request.post('/api/curricula', { headers, data: {
+    revision: 0, info: { fields: { curriculum_code: 'covers', title: 'Bìa chủ đề' } }, tables: { Units: units },
+  } })).ok()).toBe(true)
+  await page.goto('/lessons?view=curricula&book=covers')
+  const covers = page.locator('.curriculum-card .unit-cover')
+  await expect(covers).toHaveCount(7)
+  await expect(covers.nth(0)).toContainText('Starter')
+  await expect(covers.nth(1)).toContainText('UNIT0')
+  await expect(covers.nth(2)).toHaveAttribute('data-cover', 'manual')
+  await expect(covers.nth(3)).toHaveAttribute('data-tone', 'gold')
+  await expect(covers.nth(4)).toHaveAttribute('data-tone', 'mint')
+  await expect(covers.nth(5)).toHaveAttribute('data-tone', 'sky')
+  await expect(covers.nth(6)).toHaveAttribute('data-tone', 'mint')
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 840 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    const box = await covers.nth(3).boundingBox()
+    expect(box.width / box.height).toBeCloseTo(16 / 9, 1)
+  }
+  await page.goto('/lessons?view=study&source=curriculum&book=covers')
+  await expect(page.locator('.unit-items')).toHaveAttribute('data-unit-view', 'compact')
+  await page.getByLabel('Kiểu hiển thị').selectOption('grid')
+  await expect(page.getByRole('link', { name: /Đồ dùng học tập/ }).locator('.unit-cover')).toHaveAttribute('data-cover', 'manual')
+  await page.route('**/api/lessons/images/' + asset.id, route => route.fulfill({ status: 404 }))
+  const broken = page.waitForResponse(response => response.status() === 404 &&
+    new URL(response.url()).pathname === '/api/lessons/images/' + asset.id)
+  await page.goto('/lessons?view=curricula&book=covers')
+  await covers.nth(2).scrollIntoViewIfNeeded()
+  expect((await broken).status()).toBe(404)
+  await expect(covers.nth(2)).toHaveAttribute('data-cover', 'automatic')
+  await expect(covers.nth(2)).toContainText('Trong lớp')
+  await page.getByLabel('Thao tác · Đồ dùng học tập').click()
+  await page.getByRole('button', { name: 'Sửa · Đồ dùng học tập' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Tên chủ đề', { exact: true }).fill('Đồ dùng mới')
+  await dialog.getByLabel('Số chủ đề', { exact: true }).fill('25')
+  await dialog.getByLabel('Chủ điểm', { exact: true }).fill('Tiếng Việt')
+  await dialog.getByRole('button', { name: 'Gỡ ảnh' }).click()
+  await expect(dialog.locator('.unit-cover')).toContainText('UNIT25')
+  await expect(dialog.locator('.unit-cover')).toHaveAttribute('data-tone', 'sky')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Mở chủ đề Đồ dùng mới' }).locator('.unit-cover')).toContainText('Đồ dùng mới')
+  const stored = await (await page.request.get('/api/curricula/images?keys=' + encodeURIComponent(asset.key))).json()
+  expect(stored).toHaveLength(1)
+  await page.goto('/lessons?view=study&source=curriculum&book=covers')
+  await expect(page.getByRole('link', { name: /Đồ dùng mới/ }).locator('.unit-cover')).toContainText('Tiếng Việt')
+})

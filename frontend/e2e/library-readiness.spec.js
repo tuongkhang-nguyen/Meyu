@@ -40,3 +40,32 @@ test('the editor explains missing content and the library remembers the display 
   await expect(page.locator('.button.primary:visible')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })
+
+test('the library delete option can be tapped outside its lesson card', async ({ page, baseURL }) => {
+  const headers = { Origin: baseURL }
+  await page.setViewportSize({ width: 360, height: 720 })
+  expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
+  const otherName = 'Bài bên cạnh'
+  const name = 'Bài kiểm thử menu xóa'
+  for (const title of [otherName, name]) {
+    const created = await page.request.post('/api/lessons', { headers, data: { name: title, cards: [] } })
+    expect(created.ok()).toBe(true)
+  }
+  await page.goto('/lessons')
+  const item = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Mở bài ' + name, exact: true }) })
+  await item.locator('.lesson-menu summary').click()
+  const remove = item.getByRole('button', { name: 'Xóa', exact: true })
+  await expect(remove).toBeInViewport({ ratio: 1 })
+  expect(await remove.evaluate(button => {
+    const { x, y, width, height } = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  })).toBe(true)
+
+  page.once('dialog', dialog => dialog.dismiss())
+  await remove.click()
+  await expect(item).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  await remove.click()
+  await expect(item).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Mở bài ' + otherName, exact: true })).toBeVisible()
+})

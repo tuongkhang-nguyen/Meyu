@@ -1,0 +1,234 @@
+{
+  "defaultId": "magic-playground",
+  "templates": [
+    {
+      "id": "magic-playground",
+      "version": 1,
+      "name": "Magic Playground",
+      "nameVi": "Sân chơi phép thuật",
+      "thumbnailRef": "/art/magic-playground.svg",
+      "status": "AVAILABLE",
+      "aspectRatio": 1.9230769230769231,
+      "renderer": "MAGIC_PLAYGROUND",
+      "layers": [
+        {"id": "background", "order": 0, "role": "BACKGROUND"},
+        {"id": "objects", "order": 1, "role": "VOCABULARY_OBJECTS", "interactive": true},
+        {"id": "effects", "order": 2, "role": "INTERACTION_EFFECTS"}
+      ],
+      "zones": [
+        {
+          "id": "display",
+          "semanticType": "GENERAL_DISPLAY",
+          "bounds": {"x": 0, "y": 0, "width": 1, "height": 1},
+          "capacity": 12,
+          "layerId": "objects"
+        }
+      ],
+      "capacity": {"min": 2, "max": 12}
+    },
+    {
+      "id": "classroom",
+      "version": 3,
+      "name": "Classroom",
+      "nameVi": "Lớp học",
+      "thumbnailRef": "/art/classroom/classroom.svg",
+      "status": "AVAILABLE",
+      "aspectRatio": 1.6,
+      "renderer": "CLASSROOM",
+      "backgroundRef": "/art/classroom/classroom.svg",
+      "decoratedWords": ["blackboard","board","chalkboard","desk","shelf","table","whiteboard"],
+      "compatibleTopics": ["SCHOOL"],
+      "compatibleCategories": ["SCHOOL_SUPPLIES","FURNITURE","FIXTURES","TOY","ACCESSORY","GENERAL"],
+      "fallbackId": "magic-playground",
+      "capacity": {"min":2,"max":12},
+      "layers": [
+        {"id":"background","order":0,"role":"BACKGROUND"},
+        {"id":"architecture","order":1,"role":"ENVIRONMENT"},
+        {"id":"surfaces","order":2,"role":"SURFACES"},
+        {"id":"objects","order":3,"role":"VOCABULARY_OBJECTS","interactive":true},
+        {"id":"effects","order":4,"role":"INTERACTION_EFFECTS"}
+      ],
+      "zones": [
+        { "id": "desk-left", "semanticType": "DESK", "surfaceY":0.608, "bounds": {"x":0.206,"y":0.462,"width":0.252,"height":0.146},
+          "capacity": 2, "layerId": "objects", "compatibleCategories": ["SCHOOL_SUPPLIES"], "slots": [
+            {"id":"desk-left-book","zoneId":"desk-left","bounds":{"x":0.214,"y":0.464,"width":0.111,"height":0.144},"maxWidth":0.111,"maxHeight":0.144,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["SMALL","MEDIUM"],"categories":["SCHOOL_SUPPLIES"]},
+            {"id":"desk-left-tools","zoneId":"desk-left","bounds":{"x":0.337,"y":0.464,"width":0.112,"height":0.144},"maxWidth":0.112,"maxHeight":0.144,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["SMALL","MEDIUM"],"categories":["SCHOOL_SUPPLIES"]}
+          ] },
+        { "id": "desk-right", "semanticType": "DESK", "surfaceY":0.640, "bounds": {"x":0.505,"y":0.494,"width":0.245,"height":0.146},
+          "capacity": 2, "layerId": "objects", "compatibleCategories": ["SCHOOL_SUPPLIES"], "slots": [
+            {"id":"desk-right-book","zoneId":"desk-right","bounds":{"x":0.511,"y":0.496,"width":0.109,"height":0.144},"maxWidth":0.109,"maxHeight":0.144,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["SMALL","MEDIUM"],"categories":["SCHOOL_SUPPLIES"]},
+            {"id":"desk-right-folder","zoneId":"desk-right","bounds":{"x":0.632,"y":0.496,"width":0.108,"height":0.144},"maxWidth":0.108,"maxHeight":0.144,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["SMALL","MEDIUM"],"categories":["SCHOOL_SUPPLIES"]}
+          ] },
+        { "id": "shelf-upper", "semanticType": "SHELF", "surfaceY":0.472, "bounds": {"x":0.815,"y":0.351,"width":0.116,"height":0.121},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": ["SCHOOL_SUPPLIES"], "slots": [
+            {"id":"upper-shelf-object","zoneId":"shelf-upper","bounds":{"x":0.815,"y":0.351,"width":0.116,"height":0.121},"interactionEnvelope":{"x":0.814,"y":0.348,"width":0.118,"height":0.125},"maxWidth":0.116,"maxHeight":0.121,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["SMALL","MEDIUM"],"categories":["SCHOOL_SUPPLIES"]}
+          ] },
+        { "id": "shelf-lower", "semanticType": "SHELF", "surfaceY":0.568, "bounds": {"x":0.815,"y":0.478,"width":0.116,"height":0.09},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": ["SCHOOL_SUPPLIES","TOY"], "slots": [
+            {"id":"lower-shelf-object","zoneId":"shelf-lower","bounds":{"x":0.815,"y":0.478,"width":0.116,"height":0.09},"interactionEnvelope":{"x":0.814,"y":0.476,"width":0.118,"height":0.125},"maxWidth":0.116,"maxHeight":0.09,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["SMALL","MEDIUM"],"categories":["SCHOOL_SUPPLIES","TOY"]}
+          ] },
+        { "id": "floor-left", "semanticType": "FLOOR", "surfaceY":0.942, "bounds": {"x":0.049,"y":0.722,"width":0.134,"height":0.22},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": ["SCHOOL_SUPPLIES","ACCESSORY"], "slots": [
+            {"id":"bag-space","zoneId":"floor-left","bounds":{"x":0.049,"y":0.722,"width":0.134,"height":0.22},"maxWidth":0.134,"maxHeight":0.22,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["MEDIUM"],"categories":["SCHOOL_SUPPLIES","ACCESSORY"]}
+          ] },
+        { "id": "floor-right", "semanticType": "FLOOR", "surfaceY":0.946, "bounds": {"x":0.717,"y":0.744,"width":0.115,"height":0.202},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": ["SCHOOL_SUPPLIES","FURNITURE","ACCESSORY"], "slots": [
+            {"id":"floor-right-object","zoneId":"floor-right","bounds":{"x":0.717,"y":0.744,"width":0.115,"height":0.202},"maxWidth":0.115,"maxHeight":0.202,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["MEDIUM","LARGE"],"categories":["SCHOOL_SUPPLIES","FURNITURE","ACCESSORY"]}
+          ] },
+        { "id": "door-bay", "semanticType": "WALL", "surfaceY":0.558, "bounds": {"x":0.044,"y":0.139,"width":0.137,"height":0.419},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": ["FIXTURES"], "slots": [
+            {"id":"door-object","zoneId":"door-bay","bounds":{"x":0.044,"y":0.139,"width":0.137,"height":0.419},"maxWidth":0.137,"maxHeight":0.419,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["LARGE"],"canonicalWords":["door"],"categories":["FIXTURES"]}
+          ] },
+        { "id": "window-bay", "semanticType": "WALL", "bounds": {"x":0.741,"y":0.102,"width":0.17,"height":0.245},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": ["FIXTURES"], "slots": [
+            {"id":"window-object","zoneId":"window-bay","bounds":{"x":0.741,"y":0.102,"width":0.17,"height":0.245},"maxWidth":0.17,"maxHeight":0.245,"alignment":"CENTER","layerId":"objects","sizes":["LARGE"],"canonicalWords":["window"],"categories":["FIXTURES"]}
+          ] },
+        { "id": "bookcase-bay", "semanticType": "FLOOR", "surfaceY":0.894, "bounds": {"x":0.847,"y":0.609,"width":0.138,"height":0.285},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": ["FURNITURE"], "slots": [
+            {"id":"bookcase-object","zoneId":"bookcase-bay","bounds":{"x":0.847,"y":0.609,"width":0.138,"height":0.285},"maxWidth":0.138,"maxHeight":0.285,"alignment":"BOTTOM_CENTER","layerId":"objects","sizes":["LARGE"],"canonicalWords":["bookcase"],"categories":["FURNITURE"]}
+          ] },
+        { "id": "display", "semanticType": "GENERAL_DISPLAY", "bounds": {"x":0.36,"y":0.766,"width":0.193,"height":0.177},
+          "capacity": 1, "layerId": "objects", "compatibleCategories": [], "slots": [
+            {"id":"display-object","zoneId":"display","bounds":{"x":0.36,"y":0.766,"width":0.193,"height":0.177},"maxWidth":0.193,"maxHeight":0.177,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] }
+      ]
+    },
+    {
+      "id": "playroom",
+      "name": "Playroom",
+      "nameVi": "Phòng đồ chơi",
+      "version": 1,
+      "status": "AVAILABLE",
+      "aspectRatio": 1.6,
+      "renderer": "INDOOR",
+      "backgroundRef": "/art/indoor/playroom.svg",
+      "thumbnailRef": "/art/indoor/playroom.svg",
+      "compatibleTopics": ["TOYS","SPORTS"],
+      "compatibleCategories": ["TOY","SPORTS","HOUSEHOLD","ACCESSORY","GENERAL"],
+      "decoratedWords": ["shelf","table","cabinet","cupboard","carpet"],
+      "fallbackId": "magic-playground",
+      "capacity": {"min":2,"max":12},
+      "layers": [{"id":"background","order":0,"role":"BACKGROUND"},{"id":"architecture","order":1,"role":"ENVIRONMENT"},{"id":"surfaces","order":2,"role":"SURFACES"},{"id":"objects","order":3,"role":"VOCABULARY_OBJECTS","interactive":true},{"id":"effects","order":4,"role":"INTERACTION_EFFECTS"}],
+      "zones": [
+        { "id":"toy-shelf","semanticType":"SHELF","surfaceY":0.31,"bounds":{"x":0.1,"y":0.18,"width":0.28,"height":0.13},"capacity":2,"layerId":"objects","compatibleCategories":["TOY","HOUSEHOLD","ACCESSORY"], "slots": [
+            {"id":"toy-shelf-1","zoneId":"toy-shelf","bounds":{"x":0.1,"y":0.18,"width":0.13,"height":0.13},"maxWidth":0.13,"maxHeight":0.13,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"toy-shelf-2","zoneId":"toy-shelf","bounds":{"x":0.25,"y":0.18,"width":0.13,"height":0.13},"maxWidth":0.13,"maxHeight":0.13,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"lower-shelf","semanticType":"SHELF","surfaceY":0.485,"bounds":{"x":0.12,"y":0.356,"width":0.145,"height":0.129},"capacity":1,"layerId":"objects","compatibleCategories":["TOY","HOUSEHOLD","ACCESSORY"], "slots": [
+            {"id":"lower-shelf-1","zoneId":"lower-shelf","bounds":{"x":0.12,"y":0.356,"width":0.145,"height":0.129},"maxWidth":0.145,"maxHeight":0.129,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"table","semanticType":"TABLE","surfaceY":0.515,"bounds":{"x":0.55,"y":0.38,"width":0.305,"height":0.135},"capacity":2,"layerId":"objects","compatibleCategories":["TOY","HOUSEHOLD","ACCESSORY"], "slots": [
+            {"id":"table-1","zoneId":"table","bounds":{"x":0.55,"y":0.38,"width":0.14,"height":0.135},"maxWidth":0.14,"maxHeight":0.135,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"table-2","zoneId":"table","bounds":{"x":0.715,"y":0.38,"width":0.14,"height":0.135},"maxWidth":0.14,"maxHeight":0.135,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"storage-top","semanticType":"CABINET","surfaceY":0.666,"bounds":{"x":0.08,"y":0.54,"width":0.15,"height":0.126},"capacity":1,"layerId":"objects","compatibleCategories":["TOY","ACCESSORY","HOUSEHOLD"], "slots": [
+            {"id":"storage-top-1","zoneId":"storage-top","bounds":{"x":0.08,"y":0.54,"width":0.15,"height":0.126},"maxWidth":0.15,"maxHeight":0.126,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"play-area","semanticType":"FLOOR","surfaceY":0.795,"bounds":{"x":0.35,"y":0.63,"width":0.29,"height":0.165},"capacity":2,"layerId":"objects","compatibleCategories":["TOY","SPORTS"], "slots": [
+            {"id":"play-area-1","zoneId":"play-area","bounds":{"x":0.35,"y":0.63,"width":0.14,"height":0.165},"maxWidth":0.14,"maxHeight":0.165,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"play-area-2","zoneId":"play-area","bounds":{"x":0.51,"y":0.63,"width":0.13,"height":0.165},"maxWidth":0.13,"maxHeight":0.165,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"floor","semanticType":"FLOOR","surfaceY":0.9,"bounds":{"x":0.66,"y":0.72,"width":0.3,"height":0.18},"capacity":2,"layerId":"objects","compatibleCategories":["TOY","SPORTS","HOUSEHOLD","ACCESSORY"], "slots": [
+            {"id":"floor-1","zoneId":"floor","bounds":{"x":0.66,"y":0.72,"width":0.14,"height":0.18},"maxWidth":0.14,"maxHeight":0.18,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"floor-2","zoneId":"floor","bounds":{"x":0.82,"y":0.72,"width":0.14,"height":0.18},"maxWidth":0.14,"maxHeight":0.18,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"wall","semanticType":"WALL","bounds":{"x":0.77,"y":0.11,"width":0.175,"height":0.19},"capacity":1,"layerId":"objects","compatibleCategories":["TOY"], "slots": [
+            {"id":"wall-1","zoneId":"wall","bounds":{"x":0.77,"y":0.11,"width":0.175,"height":0.19},"maxWidth":0.175,"maxHeight":0.19,"alignment":"CENTER","layerId":"objects","canonicalWords":["kite"]}
+          ] },
+        { "id":"display","semanticType":"GENERAL_DISPLAY","surfaceY":0.94,"bounds":{"x":0.16,"y":0.76,"width":0.16,"height":0.18},"capacity":1,"layerId":"objects","compatibleCategories":[], "slots": [
+            {"id":"display-1","zoneId":"display","bounds":{"x":0.16,"y":0.76,"width":0.16,"height":0.18},"maxWidth":0.16,"maxHeight":0.18,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] }
+      ]
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "nameVi": "Nhà bếp",
+      "version": 1,
+      "status": "AVAILABLE",
+      "aspectRatio": 1.6,
+      "renderer": "INDOOR",
+      "backgroundRef": "/art/indoor/kitchen.svg",
+      "thumbnailRef": "/art/indoor/kitchen.svg",
+      "compatibleTopics": ["FOOD","HOME"],
+      "compatibleCategories": ["FOOD","FRUIT","VEGETABLE","DRINK","KITCHENWARE","HOUSEHOLD","GENERAL"],
+      "decoratedWords": ["basket","cabinet","carpet","counter","cupboard","shelf","table"],
+      "fallbackId": "magic-playground",
+      "capacity": {"min":2,"max":12},
+      "layers": [{"id":"background","order":0,"role":"BACKGROUND"},{"id":"architecture","order":1,"role":"ENVIRONMENT"},{"id":"surfaces","order":2,"role":"SURFACES"},{"id":"objects","order":3,"role":"VOCABULARY_OBJECTS","interactive":true},{"id":"effects","order":4,"role":"INTERACTION_EFFECTS"}],
+      "zones": [
+        { "id":"counter","semanticType":"COUNTER","surfaceY":0.51,"bounds":{"x":0.08,"y":0.37,"width":0.45,"height":0.14},"capacity":3,"layerId":"objects","compatibleCategories":["FOOD","FRUIT","VEGETABLE","DRINK","KITCHENWARE","HOUSEHOLD"], "slots": [
+            {"id":"counter-1","zoneId":"counter","bounds":{"x":0.08,"y":0.37,"width":0.13,"height":0.14},"maxWidth":0.13,"maxHeight":0.14,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"counter-2","zoneId":"counter","bounds":{"x":0.24,"y":0.37,"width":0.13,"height":0.14},"maxWidth":0.13,"maxHeight":0.14,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"counter-3","zoneId":"counter","bounds":{"x":0.4,"y":0.37,"width":0.13,"height":0.14},"maxWidth":0.13,"maxHeight":0.14,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"table","semanticType":"TABLE","surfaceY":0.72,"bounds":{"x":0.5,"y":0.58,"width":0.45,"height":0.14},"capacity":3,"layerId":"objects","compatibleCategories":["FOOD","FRUIT","VEGETABLE","DRINK","KITCHENWARE","HOUSEHOLD"], "slots": [
+            {"id":"table-1","zoneId":"table","bounds":{"x":0.5,"y":0.58,"width":0.13,"height":0.14},"maxWidth":0.13,"maxHeight":0.14,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"table-2","zoneId":"table","bounds":{"x":0.66,"y":0.58,"width":0.13,"height":0.14},"maxWidth":0.13,"maxHeight":0.14,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"table-3","zoneId":"table","bounds":{"x":0.82,"y":0.58,"width":0.13,"height":0.14},"maxWidth":0.13,"maxHeight":0.14,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"shelf","semanticType":"SHELF","surfaceY":0.27,"bounds":{"x":0.1,"y":0.14,"width":0.29,"height":0.13},"capacity":2,"layerId":"objects","compatibleCategories":["FOOD","DRINK","KITCHENWARE","HOUSEHOLD"], "slots": [
+            {"id":"shelf-1","zoneId":"shelf","bounds":{"x":0.1,"y":0.14,"width":0.13,"height":0.13},"maxWidth":0.13,"maxHeight":0.13,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"shelf-2","zoneId":"shelf","bounds":{"x":0.26,"y":0.14,"width":0.13,"height":0.13},"maxWidth":0.13,"maxHeight":0.13,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"cabinet-display","semanticType":"CABINET","surfaceY":0.33,"bounds":{"x":0.555,"y":0.18,"width":0.15,"height":0.15},"capacity":1,"layerId":"objects","compatibleCategories":["FOOD","DRINK","KITCHENWARE","HOUSEHOLD"], "slots": [
+            {"id":"cabinet-display-1","zoneId":"cabinet-display","bounds":{"x":0.555,"y":0.18,"width":0.15,"height":0.15},"maxWidth":0.15,"maxHeight":0.15,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"basket","semanticType":"BASKET","surfaceY":0.5,"bounds":{"x":0.77,"y":0.33,"width":0.17,"height":0.17},"capacity":1,"layerId":"objects","compatibleCategories":["FRUIT","VEGETABLE"], "slots": [
+            {"id":"basket-1","zoneId":"basket","bounds":{"x":0.77,"y":0.33,"width":0.17,"height":0.17},"maxWidth":0.17,"maxHeight":0.17,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"floor","semanticType":"FLOOR","surfaceY":0.92,"bounds":{"x":0.1,"y":0.74,"width":0.15,"height":0.18},"capacity":1,"layerId":"objects","compatibleCategories":["HOUSEHOLD"], "slots": [
+            {"id":"floor-1","zoneId":"floor","bounds":{"x":0.1,"y":0.74,"width":0.15,"height":0.18},"maxWidth":0.15,"maxHeight":0.18,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"display","semanticType":"GENERAL_DISPLAY","surfaceY":0.92,"bounds":{"x":0.3,"y":0.76,"width":0.16,"height":0.16},"capacity":1,"layerId":"objects","compatibleCategories":[], "slots": [
+            {"id":"display-1","zoneId":"display","bounds":{"x":0.3,"y":0.76,"width":0.16,"height":0.16},"maxWidth":0.16,"maxHeight":0.16,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] }
+      ]
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedroom",
+      "nameVi": "Phòng ngủ",
+      "version": 1,
+      "status": "AVAILABLE",
+      "aspectRatio": 1.6,
+      "renderer": "INDOOR",
+      "backgroundRef": "/art/indoor/bedroom.svg",
+      "thumbnailRef": "/art/indoor/bedroom.svg",
+      "compatibleTopics": ["CLOTHING","HOME"],
+      "compatibleCategories": ["CLOTHING","ACCESSORY","FURNITURE","HOUSEHOLD","TOY","FIXTURES","GENERAL"],
+      "decoratedWords": ["bed","cabinet","carpet","cupboard","desk","shelf","table","wardrobe"],
+      "fallbackId": "magic-playground",
+      "capacity": {"min":2,"max":12},
+      "layers": [{"id":"background","order":0,"role":"BACKGROUND"},{"id":"architecture","order":1,"role":"ENVIRONMENT"},{"id":"surfaces","order":2,"role":"SURFACES"},{"id":"objects","order":3,"role":"VOCABULARY_OBJECTS","interactive":true},{"id":"effects","order":4,"role":"INTERACTION_EFFECTS"}],
+      "zones": [
+        { "id":"bed","semanticType":"BED","surfaceY":0.66,"bounds":{"x":0.08,"y":0.51,"width":0.45,"height":0.15},"capacity":3,"layerId":"objects","compatibleCategories":["CLOTHING","ACCESSORY","HOUSEHOLD","TOY"], "slots": [
+            {"id":"bed-1","zoneId":"bed","bounds":{"x":0.08,"y":0.51,"width":0.13,"height":0.15},"maxWidth":0.13,"maxHeight":0.15,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"bed-2","zoneId":"bed","bounds":{"x":0.24,"y":0.51,"width":0.13,"height":0.15},"maxWidth":0.13,"maxHeight":0.15,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"bed-3","zoneId":"bed","bounds":{"x":0.4,"y":0.51,"width":0.13,"height":0.15},"maxWidth":0.13,"maxHeight":0.15,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"shelf","semanticType":"SHELF","surfaceY":0.3,"bounds":{"x":0.09,"y":0.17,"width":0.29,"height":0.13},"capacity":2,"layerId":"objects","compatibleCategories":["CLOTHING","ACCESSORY","HOUSEHOLD","TOY"], "slots": [
+            {"id":"shelf-1","zoneId":"shelf","bounds":{"x":0.09,"y":0.17,"width":0.13,"height":0.13},"maxWidth":0.13,"maxHeight":0.13,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"shelf-2","zoneId":"shelf","bounds":{"x":0.25,"y":0.17,"width":0.13,"height":0.13},"maxWidth":0.13,"maxHeight":0.13,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"table","semanticType":"TABLE","surfaceY":0.62,"bounds":{"x":0.56,"y":0.47,"width":0.09,"height":0.15},"capacity":1,"layerId":"objects","compatibleCategories":["ACCESSORY","HOUSEHOLD","TOY"], "slots": [
+            {"id":"table-1","zoneId":"table","bounds":{"x":0.56,"y":0.47,"width":0.09,"height":0.15},"maxWidth":0.09,"maxHeight":0.15,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"wardrobe-display","semanticType":"CABINET","surfaceY":0.44,"bounds":{"x":0.675,"y":0.29,"width":0.285,"height":0.15},"capacity":2,"layerId":"objects","compatibleCategories":["CLOTHING","ACCESSORY","HOUSEHOLD"], "slots": [
+            {"id":"wardrobe-display-1","zoneId":"wardrobe-display","bounds":{"x":0.675,"y":0.29,"width":0.135,"height":0.15},"maxWidth":0.135,"maxHeight":0.15,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"wardrobe-display-2","zoneId":"wardrobe-display","bounds":{"x":0.825,"y":0.29,"width":0.135,"height":0.15},"maxWidth":0.135,"maxHeight":0.15,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"floor","semanticType":"FLOOR","surfaceY":0.92,"bounds":{"x":0.52,"y":0.76,"width":0.34,"height":0.16},"capacity":2,"layerId":"objects","compatibleCategories":["CLOTHING","ACCESSORY","FURNITURE","HOUSEHOLD","TOY"], "slots": [
+            {"id":"floor-1","zoneId":"floor","bounds":{"x":0.52,"y":0.76,"width":0.15,"height":0.16},"maxWidth":0.15,"maxHeight":0.16,"alignment":"BOTTOM_CENTER","layerId":"objects"},
+            {"id":"floor-2","zoneId":"floor","bounds":{"x":0.7,"y":0.76,"width":0.16,"height":0.16},"maxWidth":0.16,"maxHeight":0.16,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] },
+        { "id":"wall","semanticType":"WALL","bounds":{"x":0.445,"y":0.13,"width":0.145,"height":0.18},"capacity":1,"layerId":"objects","compatibleCategories":["HOUSEHOLD"], "slots": [
+            {"id":"wall-1","zoneId":"wall","bounds":{"x":0.445,"y":0.13,"width":0.145,"height":0.18},"maxWidth":0.145,"maxHeight":0.18,"alignment":"CENTER","layerId":"objects","canonicalWords":["clock"]}
+          ] },
+        { "id":"display","semanticType":"GENERAL_DISPLAY","surfaceY":0.92,"bounds":{"x":0.13,"y":0.76,"width":0.17,"height":0.16},"capacity":1,"layerId":"objects","compatibleCategories":[], "slots": [
+            {"id":"display-1","zoneId":"display","bounds":{"x":0.13,"y":0.76,"width":0.17,"height":0.16},"maxWidth":0.17,"maxHeight":0.16,"alignment":"BOTTOM_CENTER","layerId":"objects"}
+          ] }
+      ]
+    }
+  ]
+}

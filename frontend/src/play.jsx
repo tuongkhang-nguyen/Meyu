@@ -1,14 +1,42 @@
-import React, { useEffect, useMemo, useRef } from 'react'
-import { Animal, animalNames, Icon, Stars } from './art.jsx'
-import { SpeakerButton, useGameAudio } from './audio.jsx'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Animal, animalNames, avatarName, Icon, Stars } from './art.jsx'
+import { SpeakerButton } from './audio.jsx'
+import { mascotExpressionByState, mascotMessages } from './mascot.js'
+import { MascotReaction } from './mascot.jsx'
 import { choiceAudioText } from './room.js'
 import { cancelSpeech } from './speech.js'
 import { useRoundTiming } from './useRoundTiming.js'
+import { ToyCard, ToyDesk } from './toy-desk.jsx'
+import { CardImage } from './card-image.jsx'
 
 export const vocabularyModes = {
+  LUCKY_WHEEL: {
+    title: 'Vòng quay may mắn', help: 'Quay để chọn thử thách, rồi đọc hoặc nói qua Meet.',
+    skill: 'Đọc và nói', icon: 'wheel', color: 'peach', fixedChoiceCount: 2,
+  },
+  FIND_OBJECTS: {
+    title: 'Tìm đồ vật', help: 'Nghe hoặc đọc rồi chạm vào đồ vật trong sân chơi.', skill: 'Nghe và đọc',
+    icon: 'eye', color: 'mint', fixedChoiceCount: 2,
+  },
+  GUESS_PICTURE: {
+    title: 'Đoán hình bí ẩn',
+    help: 'Cô mở ô, bé nhìn hình và đoán từ qua Meet.',
+    skill: 'Nhận diện hình · Nhớ từ',
+    icon: 'eye',
+    color: 'peach',
+    fixedChoiceCount: 0,
+  },
+  MISSING_LETTERS: {
+    title: 'Điền chữ còn thiếu',
+    help: 'Chạm khối chữ để hoàn thành từ.',
+    skill: 'Đánh vần · Mới làm quen chữ cái',
+    icon: 'book',
+    color: 'honey',
+  },
   LISTEN_PICTURE: {
     title: 'Nghe và chạm hình',
     help: 'Nghe cô rồi chạm hình.',
+    skill: 'Nghe · Nhận diện hình',
     icon: 'hand',
     color: 'mint',
     teacherPromptLabel: 'Câu cô đọc qua Meet',
@@ -16,6 +44,7 @@ export const vocabularyModes = {
   RELAY: {
     title: 'Tìm hình tiếp sức',
     help: 'Tìm hình rồi trao lượt cho bạn.',
+    skill: 'Nhận diện hình · Phối hợp',
     icon: 'users',
     color: 'honey',
     fixedChoiceCount: 2,
@@ -23,18 +52,29 @@ export const vocabularyModes = {
   PICTURE_WORD: {
     title: 'Nhìn hình, chọn từ',
     help: 'Nhìn hình để tìm từ.',
+    skill: 'Đọc từ · Nhận diện hình',
     icon: 'eye',
     color: 'honey',
+  },
+  WORD_RACE: {
+    title: 'Word Race – Đường đua tiếng Anh',
+    help: 'Nhìn hình, chọn từ và lái kart qua Green Valley.',
+    skill: 'Đọc từ · Nhận diện hình · 1–1',
+    icon: 'arrow',
+    color: 'mint',
+    fixedChoiceCount: 4,
   },
   MEANING_WORD: {
     title: 'Đọc nghĩa, chọn từ',
     help: 'Đọc nghĩa để tìm từ.',
+    skill: 'Đọc hiểu · Từ vựng',
     icon: 'book',
     color: 'peach',
   },
   TRUE_FALSE: {
     title: 'Đúng/Sai nhanh',
     help: 'Xem từ có khớp với hình.',
+    skill: 'Đọc từ · Đối chiếu',
     icon: 'check',
     color: 'mint',
     teacherPromptLabel: 'Câu cô đọc qua Meet',
@@ -43,6 +83,7 @@ export const vocabularyModes = {
   SAY_IT: {
     title: 'Nói theo',
     help: 'Nghe mẫu rồi nói qua Meet.',
+    skill: 'Nghe · Giao tiếp',
     icon: 'speaker',
     color: 'honey',
     teacherPromptLabel: 'Từ mẫu',
@@ -51,10 +92,22 @@ export const vocabularyModes = {
   SENTENCE_FRAME: {
     title: 'Điền câu',
     help: 'Chọn từ điền chỗ trống.',
+    skill: 'Đọc hiểu · Dùng từ trong câu',
     icon: 'edit',
     color: 'peach',
     teacherPromptLabel: 'Câu hoàn chỉnh',
   },
+}
+
+export const farmGame = { title: 'Nông trại', icon: 'users', fixedChoiceCount: 3 }
+
+export function UpcomingGame({ mode }) {
+  const game = mode === 'FARM' ? farmGame : vocabularyModes[mode]
+  if (!game) return null
+  return <div className="upcoming-game">
+    <Icon name={game.icon} size={23} />
+    <div><small>Trò chơi sắp bắt đầu</small><strong>{game.title}</strong></div>
+  </div>
 }
 
 const lampColors = {
@@ -62,9 +115,13 @@ const lampColors = {
   '🟦': '#478fe6', '🟪': '#a575e1', '🟫': '#a57554', '⬛': '#292933', '⬜': '#fff',
 }
 
-export function Picture({ picture, imageRoot, label = '', lamp = false }) {
+export function Picture({ picture, imageRoot, label = '', lamp = false, limitUpscale = false }) {
+  if (!picture?.kind || picture.kind === 'PLACEHOLDER') {
+    const image = <CardImage className="choice-image" alt={label} />
+    return picture?.value ? <span className="default-card-art">{image}<span aria-hidden="true">{picture.value}</span></span> : image
+  }
   if (picture.kind === 'ANIMAL') return <Animal animal={picture.value} className="vocabulary-animal" />
-  if (picture.kind === 'UPLOAD') return <img className="choice-image" src={imageRoot + picture.value} alt={label} draggable="false" />
+  if (picture.kind === 'UPLOAD') return <CardImage className="choice-image" src={imageRoot + picture.value} alt={label} limitUpscale={limitUpscale} />
   const color = lamp && lampColors[picture.value]
   if (color) return <span className="choice-lamp" style={{ '--lamp-color': color }} aria-hidden="true" />
   return <span className="choice-picture">{picture.value}</span>
@@ -76,21 +133,39 @@ export function TeacherSpeakingCue() {
   </p>
 }
 
-export function IntroCard({ card, imageRoot, teacher = false, meetFallback = false, teacherSpeaking = false }) {
-  const { stepId, number, total, picture, word, meaning } = card
-  useEffect(() => () => cancelSpeech(), [stepId])
+export function TeacherGameHeader({ title, number, total, titleRef, children }) {
+  return <div className="teacher-game-header">
+    <h2 id={titleRef ? 'teacher-stage-title' : undefined} ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{title}</h2>
+    <span className="game-question-index">Câu {number}/{total}</span>
+    {children}
+  </div>
+}
 
-  return <section className="intro-card" aria-label="Thẻ giới thiệu">
+export function IntroCard({ card, imageRoot, teacher = false, meetFallback = false, teacherSpeaking = false,
+  desk = false, avatar, liveDesk, readOnly = false, prefer3d = true }) {
+  const { stepId, number, total, picture, word, meaning } = card
+  useEffect(() => { if (!readOnly) return () => cancelSpeech() }, [stepId, readOnly])
+  const motion = liveDesk?.stepId === stepId ? liveDesk : null
+  const art = <Picture picture={picture} imageRoot={imageRoot} limitUpscale />
+
+  return <section className={'intro-card' + (desk ? ' toy-intro' : '')} aria-label="Thẻ giới thiệu">
     <p className="intro-count">Thẻ {number}/{total}</p>
-    {picture && <div className="intro-picture"><Picture picture={picture} imageRoot={imageRoot} /></div>}
-    <h2 lang="en">{word}</h2>
-    {meaning && <p className="intro-meaning">{meaning}</p>}
-    <SpeakerButton text={word} label="Nghe từ tiếng Anh" meetFallback={meetFallback} disabled={teacherSpeaking} />
+    {desk
+      ? <ToyDesk avatar={avatar} render3d={!readOnly && prefer3d} welcomeAt={motion?.welcomeAt}>
+        <div className="intro-picture" data-pointer-target="intro-picture" data-pointer-art="">
+          <ToyCard picture={picture} placeAt={motion?.placeAt}>{art}</ToyCard>
+        </div>
+      </ToyDesk>
+      : <div className="intro-picture" data-pointer-target="intro-picture" data-pointer-art="">{art}</div>}
+    <h2 lang="en" data-pointer-target="intro-word">{word}</h2>
+    {meaning && <p className="intro-meaning" data-pointer-target="intro-meaning">{meaning}</p>}
+    <SpeakerButton text={word} label="Nghe từ tiếng Anh" pointerId="intro" meetFallback={meetFallback} disabled={teacherSpeaking} />
     {teacher && <p className="intro-hint"><Icon name="users" /> Cho cả lớp đọc theo</p>}
   </section>
 }
 
 export function choiceLabel(round, choice) {
+  if (choice?.startsWith('token-')) return choice.split('.').map(id => round.labels?.[id]).filter(Boolean).join(' ')
   if (choice === 'true') return 'Đúng'
   if (choice === 'false') return 'Sai'
   if (round.pictures?.[choice]) return 'Hình ' + (round.options.indexOf(choice) + 1)
@@ -107,25 +182,28 @@ export function ChoiceContent({ round, choice, mode, imageRoot, lamp }) {
   return <span className="choice-word" lang="en">{label}</span>
 }
 
+export const centeredChoiceModes = ['PICTURE_WORD', 'MEANING_WORD', 'TRUE_FALSE']
+
 export function RoundClue({ round, mode, imageRoot }) {
   if (mode === 'SENTENCE_FRAME') {
-    const [before, after] = round.clue.split('___')
-    return <p className="round-clue word-clue" lang="en">
+    if (round.options?.[0]?.startsWith('token-')) return null
+    const [before, after] = round.clue.split('\n')[0].split('___')
+    return <p className="round-clue word-clue" lang="en" data-pointer-target="clue-text">
       {before}<span className="sentence-blank" aria-label="chỗ trống" lang="vi">___</span>{after}
     </p>
   }
   if (mode === 'TRUE_FALSE' || mode === 'SAY_IT') return <div className={'round-clue picture-clue ' +
-    (mode === 'TRUE_FALSE' ? 'true-false-clue' : 'speaking-clue')}>
-    <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" />
-    <strong lang="en">{round.clue}</strong>
+    (mode === 'TRUE_FALSE' ? 'true-false-clue' : 'speaking-clue')} data-pointer-target="clue-picture" data-pointer-art="">
+    <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" limitUpscale={mode === 'TRUE_FALSE'} />
+    <strong lang="en" data-pointer-target="clue-text">{round.clue}</strong>
   </div>
   if (round.cluePicture) {
-    return <div className="round-clue picture-clue">
-      <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" />
+    return <div className="round-clue picture-clue" data-pointer-target="clue-picture" data-pointer-art="">
+      <Picture picture={round.cluePicture} imageRoot={imageRoot} label="Hình gợi ý" limitUpscale={mode === 'PICTURE_WORD'} />
     </div>
   }
   if (!round.clue) return null
-  return <p className={'round-clue ' + (mode === 'PICTURE_WORD' ? 'picture-clue' : 'word-clue')}>{round.clue}</p>
+  return <p className={'round-clue ' + (mode === 'PICTURE_WORD' ? 'picture-clue' : 'word-clue')} data-pointer-target="clue-text">{round.clue}</p>
 }
 
 const feedback = {
@@ -143,7 +221,7 @@ function ClassAvatars({ readiness, speaking }) {
     <p className="class-ready-count" role="status">{submitted}/{readiness.length} bé {readyLabel}</p>
     <ul role="list" className="class-avatars" aria-label={speaking ? 'Trạng thái luyện nói của lớp' : 'Trạng thái chọn của lớp'}>
       {readiness.map(({ id, avatar, submitted }) => <li key={id}>
-        <span role="img" aria-label={animalNames[avatar] + ' ' + (submitted ? readyLabel : 'đang chờ')}
+        <span role="img" aria-label={avatarName(avatar) + ' ' + (submitted ? readyLabel : 'đang chờ')}
           className={'animal-disc class-avatar ' + avatar + (submitted ? ' is-ready' : '')}>
           <Animal animal={avatar} />
           {submitted && <span className="ready-mark"><Icon name="check" size={14} /></span>}
@@ -153,11 +231,11 @@ function ClassAvatars({ readiness, speaking }) {
   </div>
 }
 
-export function RoundGame({ view, choose, onSpoken, connected = true, pendingChoice, pendingSpoken, liveReveal, readOnly = false }) {
+export function RoundGame({ view, choose, onSpoken, connected = true, pendingChoice, pendingSpoken, liveReveal,
+  liveDesk, readOnly = false, liveTiming = false, spokenFallback = false, classroom = false }) {
   const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture,
     correct, readiness, spokenReady, speakingTurn } = view
-  const { startEffects, playEffect } = useGameAudio()
-  const playedResult = useRef(null)
+  const [tapped, setTapped] = useState(null)
   const revealed = room.state === 'ROUND_REVEALED'
   const attemptId = round.attemptId
   const liveResult = liveReveal?.attemptId === attemptId
@@ -167,25 +245,41 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   const imageRoot = room.code ? '/api/rooms/' + room.code + '/images/' : '/api/lessons/images/'
   const binary = room.mode === 'TRUE_FALSE'
   const speaking = room.mode === 'SAY_IT'
+  const desk = Boolean(room.code && room.mode === 'LISTEN_PICTURE' && room.playerCount === 1)
+  const motion = liveDesk?.stepId === attemptId ? liveDesk : null
+  const Desk = desk ? ToyDesk : React.Fragment
+  const deskProps = desk ? { avatar: view.avatar, render3d: !readOnly && room.prefer3d !== false, welcomeAt: motion?.welcomeAt } : {}
   const teacherSpeaking = room.teacherSpeaking
-  const inputLocked = !connected || teacherSpeaking
-  const focusPictures = !revealed && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM')
-  const meetFallback = Boolean(room.code && !readOnly && !revealed)
+  const inputLocked = readOnly || !connected || teacherSpeaking
+  const listenPicture = room.mode === 'LISTEN_PICTURE'
+  const focusPictures = listenPicture || room.mode === 'FARM'
+  const picturePractice = focusPictures || room.mode === 'PICTURE_WORD'
+  const previousPrompt = useRef(null)
+  useEffect(() => { if (spokenPrompt) previousPrompt.current = { attemptId, text: spokenPrompt } }, [attemptId, spokenPrompt])
+  const prompt = spokenPrompt ?? ((focusPictures || !classroom && picturePractice) && revealed
+    ? (previousPrompt.current?.attemptId === attemptId ? previousPrompt.current.text : answerPrompt ?? answerWord) : null)
+  const meetFallback = Boolean((room.code || spokenFallback) && !readOnly && !revealed)
   const previewingQuestion = !room.code && !revealed && !speaking
   const previewTiming = useMemo(() => previewingQuestion ? { serverTime: 0, choicesOpenAt: 3000 } : null,
     [previewingQuestion])
-  const phase = useRoundTiming(room.timing ?? previewTiming)
+  const phase = useRoundTiming(room.timing ?? previewTiming, readOnly && !liveTiming)
   const questionOnly = !revealed && phase === 'question'
+  const reserveResult = classroom && centeredChoiceModes.includes(room.mode)
   const answerLabel = revealed && (game && !binary && answerWord || choiceLabel(round, answer))
   const result = !revealed || correct == null ? null : correct ? 'right' : 'wrong'
+  const mascotFeedback = result && room.code && !readOnly && !desk && !speaking && liveResult && liveReveal.visible
+    ? correct ? 'CORRECT' : 'INCORRECT' : null
   const status = revealed ? result ?? 'revealed' : selection ? 'chosen' : pendingChoice ? 'sending' : null
-  const showPrompt = !revealed && room.showReadingPrompt !== false && spokenPrompt
-  const longPrompt = showPrompt && spokenPrompt.length > 85
+  const showPrompt = (!revealed || picturePractice) && room.showReadingPrompt !== false && prompt
+  const longPrompt = showPrompt && prompt.length > 85
+  // In a listening-only round, show the new pictures while the pupil listens. Input still follows the server clock.
+  const audioOnly = classroom && !revealed && Boolean(prompt && !showPrompt && !round.clue && !round.cluePicture)
+  const showOptions = !speaking && (revealed || audioOnly || !questionOnly)
   const feedbackBar = <p className="choice-status" role="status">{status && <span className={'choice-feedback ' + status}>
     {revealed
       ? <span className="result-medal"><Icon name={feedback[status][0]} size={26} /></span>
       : <Icon name={feedback[status][0]} size={24} />}
-    <span>{feedback[status][1]}</span>
+    <span>{picturePractice && status === 'wrong' ? 'Chưa đúng rồi!' : feedback[status][1]}</span>
   </span>}</p>
   const instruction = status ? feedback[status] : phase === 'question' ? ['ear', 'Nhìn câu hỏi nhé!']
     : phase === 'entrance' ? ['wait', 'Chuẩn bị chọn…'] : ['hand', 'Chạm để chọn!']
@@ -193,102 +287,112 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   useEffect(() => {
     if (!readOnly) return () => cancelSpeech()
   }, [attemptId, readOnly])
-  useEffect(() => {
-    if (!revealed) playedResult.current = null
-    if (!revealAnimation || !result || playedResult.current === attemptId) return
-    playedResult.current = attemptId
-    playEffect(result === 'right' ? 'ding' : 'soft')
-  }, [attemptId, playEffect, result, revealed, revealAnimation])
-
   return <section className={'child-page play-board' + (revealed ? ' play-board-revealed' : '') +
-    (game ? ' garden-round' : '')} data-picking={!revealed && !questionOnly && !speaking ? 'true' : undefined}>
+    (game ? ' garden-round' : '')} data-reserved-result={reserveResult || undefined} data-listen-picture={listenPicture || undefined} data-picture-practice={picturePractice || undefined} data-picking={!reserveResult && !revealed && !questionOnly && !speaking ? 'true' : undefined}>
     <div className="round-progress"><span>Vòng {round.number}/{total}</span>
-      <Stars count={room.stars} total={total} compact={room.autoReview} animate={liveResult && liveReveal?.earnedStar} /></div>
-    {round.review && <p className="review-label"><Icon name="retry" /> Ôn lại nhé!</p>}
-    {revealed ? <div key={attemptId + '-result'} data-outcome={status}
-      className={'round-result' + (revealAnimation ? ' answer-enter' : '')}>
-      {feedbackBar}
-      <h1>
-        {speaking ? 'Mình luyện nói xong rồi!' : <>Đáp án là <span lang={game && !binary ? 'en' : undefined}>{answerLabel}</span>!</>}
-      </h1>
-      {room.code && <p className="round-stage">Mình chờ cô nhé!</p>}
-      {speaking && <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />}
-    </div> : <div key={attemptId} className="round-question question-enter"
+      {!view.rewards && <Stars count={room.stars} total={total} animate={!desk && liveResult && liveReveal?.earnedStar} />}</div>
+    {(!revealed || picturePractice || classroom && !speaking) && <div key={attemptId + '-question'} className={'round-question' + (desk ? '' : ' question-enter')}
       data-expanded={questionOnly && (showPrompt || round.clue || round.cluePicture) ? 'true' : undefined}>
       <div className="round-question-content">
         {!room.code && <h1>{game?.title ?? 'Nghe và chạm hình'}</h1>}
-        {spokenPrompt && <div className="round-listening">
-          <SpeakerButton text={spokenPrompt} label="Nghe câu đọc" meetFallback={meetFallback} disabled={teacherSpeaking} />
+        {prompt && <div className="round-listening">
+          <SpeakerButton text={prompt} label="Nghe câu đọc" pointerId="prompt" meetFallback={meetFallback} disabled={teacherSpeaking} />
           {showPrompt && <p className="child-prompt" data-long={Boolean(longPrompt)}>
-            <strong lang="en" tabIndex={longPrompt ? 0 : undefined}>{spokenPrompt}</strong></p>}
+            <strong lang="en" data-pointer-target="prompt" tabIndex={longPrompt ? 0 : undefined}>{prompt}</strong></p>}
         </div>}
         <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />
       </div>
     </div>}
-    {teacherSpeaking ? <TeacherSpeakingCue /> : !revealed && !speaking && connected && <p
+    {revealed ? <div key={attemptId + '-result'} data-reserved={reserveResult || undefined} data-outcome={status} data-mascot-result={Boolean(mascotFeedback) || undefined}
+      className={'round-result' + (!desk && revealAnimation ? ' answer-enter' : '')}>
+      {!classroom && mascotFeedback && <MascotReaction className="round-mascot" expression={mascotExpressionByState[mascotFeedback]}
+        animation={correct ? 'celebrate' : 'pop'} message={mascotMessages[mascotFeedback][0]} />}
+      {!classroom && feedbackBar}
+      <h1 className={(listenPicture && classroom || desk) && answerWord ? 'toy-answer-heading' : undefined}>
+        {speaking ? 'Mình luyện nói xong rồi!' : <>Đáp án là <span lang={game && !binary ? 'en' : undefined}>{answerLabel}</span>!</>}
+      </h1>
+      {!classroom && picturePractice && result && <p className="round-stage">
+        {correct ? 'Giỏi quá! Bé nghe lại từ nhé!' : 'Bé nghe lại từ rồi thử lại cùng cô nhé!'}
+      </p>}
+      {speaking && <RoundClue round={round} mode={room.mode} imageRoot={imageRoot} />}
+    </div> : reserveResult ? <div className="round-result" data-reserved aria-hidden="true" /> : null}
+    {!classroom && (teacherSpeaking ? <TeacherSpeakingCue /> : !revealed && !speaking && connected && <p
       className="round-stage round-instruction choice-status" role="status"
       data-waiting={Boolean(status || phase === 'entrance')}>
       <Icon name={instruction[0]} size={22} /> {instruction[1]}
-    </p>}
+    </p>)}
     {speaking && <div className="speaking-actions">
       {!revealed && speakingTurn && <p className="round-instruction" role="status">
         <Icon name={speakingTurn.self ? 'speaker' : 'ear'} size={22} />
         {speakingTurn.self ? 'Đến lượt con nói!' : `Mình nghe bạn ${speakingTurn.name} nhé`}
       </p>}
-      <SpeakerButton text={round.clue} label="Nghe mẫu" meetFallback={meetFallback} />
+      <SpeakerButton text={round.clue} label="Nghe mẫu" pointerId="prompt" meetFallback={meetFallback} />
       {!revealed && (spokenReady
         ? <p role="status">Con đã báo cô. Mình chờ cô nhé!</p>
         : <button type="button" className="button primary" disabled={inputLocked || pendingSpoken} onClick={() => {
-          startEffects()
           onSpoken()
         }}>
           {pendingSpoken ? 'Đang báo cô…' : 'Con nói xong rồi!'}
         </button>)}
     </div>}
-    {!speaking && !questionOnly && <div key={attemptId + (revealed ? '-shown' : '-choices')}
-      className={'option-grid' + (!revealed ? ' choices-enter' : '') + (game ? ' vocabulary-options' : '') +
+    {!speaking && (desk || showOptions) && <Desk {...deskProps}>{showOptions && <div key={attemptId + '-choices'}
+      data-pointer-board="board:options"
+      data-preparing={(!revealed && !audioOnly && phase === 'entrance') || undefined}
+      data-answer-count={!desk ? round.options.length : undefined}
+      className={'option-grid' + (!revealed && !desk ? ' choices-enter' : '') + (game ? ' vocabulary-options' : '') +
+      (!desk ? ' shared-answer-grid' : '') +
       (round.options.length === 2 ? ' two-options' : '') +
       (focusPictures ? ' focus-pictures' : '')}>
-      {round.options.map((choice, index) => {
+      {round.options.map(choice => {
         const selected = choice === selection
         const isAnswer = revealed && choice === answer
         const sending = !revealed && !selection && pendingChoice === choice
         const tone = isAnswer ? 'right' : selected ? result ?? 'chosen' : sending ? 'sending' : null
         const mark = tone === 'chosen' ? 'check' : tone && feedback[tone][0]
-        const content = <><ChoiceContent round={round} choice={choice} mode={room.mode} imageRoot={imageRoot} lamp />
-          {mark && <span className={'tile-badge ' + tone} aria-hidden="true"><Icon name={mark} /></span>}
-        </>
+        const art = <ChoiceContent round={round} choice={choice} mode={room.mode} imageRoot={imageRoot} lamp />
+        const confirmed = desk && !revealed && selected && tapped?.attemptId === attemptId && tapped.choice === choice
+        const content = <><span className={'tile-badge ' + (tone ?? '')} data-mark={mark || undefined} aria-hidden="true">
+          {mark && <Icon name={mark} />}
+        </span>{desk ? <ToyCard picture={round.pictures?.[choice]} word={isAnswer ? answerWord : null}>{art}</ToyCard> : art}</>
         const optionLabel = choiceLabel(round, choice)
         const label = optionLabel + (selected ? ', con đã chọn' : '') + (isAnswer ? ', đáp án đúng' : '')
         const cardClass = [
-          'animal-button',
+          'animal-button answer-option-card',
           tone && 'tile-' + tone,
           isAnswer && 'answer-revealed',
           isAnswer && revealAnimation && 'animate-answer',
+          tone === 'wrong' && revealAnimation && 'animate-wrong',
         ].filter(Boolean).join(' ')
-        return <div className="play-option" key={choice} style={{ '--choice-order': index }}>
-          {revealed
-            ? <div className={cardClass + ' revealed-option'} role="img" aria-label={label}>{content}</div>
-            : <button className={cardClass} type="button" aria-label={label} aria-pressed={selected}
-              disabled={inputLocked || phase !== 'choosing' || Boolean(pendingChoice || selection)}
+        return <div className="play-option" key={choice} data-pointer-target={'option:' + choice}
+          data-pointer-art={round.pictures?.[choice] || !game ? true : undefined} data-muted={picturePractice && revealed && !selected && !isAnswer || undefined}>
+          <button className={cardClass + (revealed ? ' revealed-option' : '')} role={revealed ? 'img' : undefined}
+            type="button" aria-label={label} aria-pressed={revealed ? undefined : selected}
+              data-pointer-anchor=""
+              data-confirmed={confirmed || undefined}
+              disabled={revealed || readOnly || inputLocked || phase !== 'choosing' || Boolean(pendingChoice || selection)}
               onClick={() => {
-                startEffects('tap')
+                if (desk) setTapped({ attemptId, choice })
                 choose(choice)
-              }}>{content}</button>}
-          {revealed && <SpeakerButton text={choiceAudioText(round, room.mode, choice)} label={'Nghe ' + optionLabel} />}
+              }}>{content}</button>
+          {revealed && <SpeakerButton text={choiceAudioText(round, room.mode, choice)}
+            label={'Nghe ' + optionLabel} pointerId={'option:' + choice} />}
         </div>
       })}
-    </div>}
-    {revealed && !speaking && <section className="answer-card" aria-label="Thẻ đáp án">
-      {answerPicture
-        ? <Picture picture={answerPicture} imageRoot={imageRoot} lamp />
-        : !game && <Animal animal={answer} className="answer-animal" />}
+    </div>}</Desk>}
+    {revealed && !speaking && <section className="answer-card" aria-label="Thẻ đáp án" data-pointer-target="answer-word"
+      data-pointer-art={answerPicture || !game ? true : undefined}>
+      {listenPicture && classroom && <span className="answer-card-art" aria-hidden="true">
+        <Picture picture={answerPicture} imageRoot={imageRoot} />
+      </span>}
+      {!desk && (!listenPicture || !classroom) && (answerPicture
+        ? <Picture picture={answerPicture} imageRoot={imageRoot} lamp limitUpscale={reserveResult} />
+        : !game && <Animal animal={answer} className="answer-animal" />)}
       <div className="answer-card-copy">
-        <strong className="answer-word" lang="en">{answerWord}</strong>
-        {answerMeaning && <p>{answerMeaning}</p>}
-        {answerPrompt && <p className="answer-example" lang="en">{answerPrompt}</p>}
+        {(!desk || listenPicture && classroom) && <strong className="answer-word" lang="en">{answerWord}</strong>}
+        {answerMeaning && <p data-pointer-target="answer-meaning">{answerMeaning}</p>}
+        {answerPrompt && (!(listenPicture && classroom && showPrompt) || answerPrompt !== prompt) && <p className="answer-example" lang="en" data-pointer-target="answer-example">{answerPrompt}</p>}
       </div>
-      <SpeakerButton text={answerWord} label="Nghe từ đúng" />
+      <SpeakerButton text={answerWord} label="Nghe từ đúng" pointerId="answer" />
     </section>}
     {!revealed && !questionOnly && readiness?.length > 0 && <ClassAvatars readiness={readiness} speaking={speaking} />}
   </section>

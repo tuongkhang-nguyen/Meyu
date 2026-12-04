@@ -1,0 +1,60 @@
+# Category|zones|size|canonical~alias~alias;canonical|Vietnamese hints|context hints|peer topics
+SCHOOL_SUPPLIES|DESK,SHELF|SMALL|pencil~pencils;pen~pens;eraser~erasers~rubber~rubbers;ruler~rulers;crayon~crayons;sharpener~sharpeners~pencil sharpener;highlighter~highlighters;paper clip~paper clips|cục tẩy,gôm,tẩy bút chì|school,school things,school supplies,classroom,đồ dùng học tập,lớp học|SCHOOL
+SCHOOL_SUPPLIES|DESK,SHELF|MEDIUM|book~books;notebook~notebooks~exercise book;folder~folders;paper;scrapbook~scrapbooks;glue stick~glue sticks~glue;pencil case~pencil cases;schoolbag~school bag~schoolbags~school bags~backpack~backpacks;workbook~workbooks;calculator~calculators
+SCHOOL_SUPPLIES|FLOOR,DESK|MEDIUM|bag~bags|cặp sách,cặp học sinh,cặp đi học|school,school things,school supplies,classroom,đồ dùng học tập,lớp học|SCHOOL
+FURNITURE|FLOOR|LARGE|bookcase~bookcases~bookshelf~bookshelves;desk~desks;table~tables;chair~chairs;sofa~sofas~couch~couches;bed~beds;wardrobe~wardrobes;cupboard~cupboards;cabinet~cabinets;bench~benches;stool~stools;shelf~shelves;counter~counters~countertop~countertops
+FIXTURES|WALL|LARGE|window~windows;door~doors;gate~gates;blackboard~blackboards;whiteboard~whiteboards;light switch~light switches
+FIXTURES|ROAD|LARGE|traffic light~traffic lights
+HOUSEHOLD|SHELF,TABLE|MEDIUM|lamp~lamps;vase~vases;basket~baskets;mirror~mirrors;box~boxes;picture frame~picture frames
+HOUSEHOLD|WALL,TABLE|MEDIUM|clock~clocks
+HOUSEHOLD|BED,CABINET|MEDIUM|pillow~pillows;blanket~blankets;cushion~cushions;towel~towels;soap;toothbrush~toothbrushes
+HOUSEHOLD|FLOOR|LARGE|carpet~carpets~rug~rugs;broom~brooms;bin~bins~trash can~dustbin
+KITCHENWARE|TABLE,COUNTER|SMALL|spoon~spoons;fork~forks;knife~knives;cup~cups;mug~mugs;chopsticks;ladle~ladles
+KITCHENWARE|COUNTER,CABINET|MEDIUM|plate~plates;bowl~bowls;saucepan~saucepans;frying pan~frying pans;kettle~kettles;cutting board~cutting boards;bottle~bottles
+FOOD|TABLE,COUNTER|MEDIUM|bread;rice;noodles;egg~eggs;sandwich~sandwiches;soup;pizza~pizzas;cake~cakes;cheese;butter;chocolate;ice cream~ice creams;cookie~cookies~biscuit~biscuits;salad~salads;toast;popcorn
+FRUIT|BASKET,TABLE|SMALL|apple~apples;banana~bananas;pear~pears;grape~grapes;strawberry~strawberries;cherry~cherries;lemon~lemons;peach~peaches;mango~mangoes;plum~plums;kiwi~kiwis
+FRUIT|BASKET,TABLE|SMALL|orange~oranges|quả cam,trái cam|fruits,fruit,hoa quả,trái cây|FOOD
+FRUIT|COUNTER,BASKET|MEDIUM|pineapple~pineapples;watermelon~watermelons;coconut~coconuts
+VEGETABLE|BASKET,COUNTER|SMALL|carrot~carrots;potato~potatoes;tomato~tomatoes;onion~onions;pea~peas;cucumber~cucumbers;lettuce;broccoli;pumpkin~pumpkins;cabbage~cabbages;corn
+DRINK|TABLE,COUNTER|MEDIUM|water;milk;orange juice;apple juice;lemonade;tea;coffee;hot chocolate;smoothie~smoothies
+ANIMAL|GROUND|MEDIUM|dog~dogs;puppy~puppies;cat~cats;kitten~kittens;rabbit~rabbits;hamster~hamsters;duck~ducks;chicken~chickens;pig~pigs;sheep;goat~goats;fox~foxes;frog~frogs;zebra~zebras;lion~lions;tiger~tigers;panda~pandas;kangaroo~kangaroos
+ANIMAL|GROUND|LARGE|elephant~elephants;giraffe~giraffes;horse~horses;cow~cows;bear~bears
+ANIMAL|TREE,GROUND|MEDIUM|monkey~monkeys;koala~koalas;squirrel~squirrels;bird~birds;owl~owls;parrot~parrots
+ANIMAL|WATER|MEDIUM|fish~fishes;shark~sharks;whale~whales;dolphin~dolphins;turtle~turtles;octopus~octopuses
+ANIMAL|SKY,TREE|SMALL|bat~bats|con dơi,dơi|animal,animals,zoo,động vật|ANIMALS
+ANIMAL|GROUND|SMALL|mouse~mice|con chuột,chuột nhắt|animal,animals,zoo,pets,động vật,thú cưng|ANIMALS
+INSECT|GROUND,TREE|SMALL|ant~ants;bee~bees;butterfly~butterflies;ladybug~ladybugs~ladybird~ladybirds;mosquito~mosquitoes;beetle~beetles;grasshopper~grasshoppers;dragonfly~dragonflies
+TOY|FLOOR,SHELF|MEDIUM|toy car~toy cars;doll~dolls;dollhouse~dollhouses;teddy bear~teddy bears~teddy;puppet~puppets;toy train~toy trains;building blocks~blocks;puzzle~puzzles;ball~balls
+TOY|SHELF,TABLE|MEDIUM|toy robot~toy robots~robot~robots
+TOY|SHELF,TABLE|SMALL|yo-yo~yoyo
+TOY|WALL,FLOOR|MEDIUM|kite~kites
+TOY|FLOOR,SHELF|SMALL|car~cars|xe đồ chơi,ô tô đồ chơi|toys,toy cars,playroom,đồ chơi|TOYS
+SPORTS|FLOOR,GROUND|MEDIUM|basketball~basketballs;tennis racket~tennis rackets~tennis racquet;football~footballs~soccer ball;skateboard~skateboards;skipping rope~jump rope;volleyball~volleyballs;badminton
+SPORTS|FLOOR,GROUND|MEDIUM|bat~bats|gậy đánh bóng,gậy bóng chày|sports,sport,baseball,cricket,thể thao,bóng chày|SPORTS
+TRANSPORT|ROAD,GROUND|LARGE|bus~buses;truck~trucks~lorry~lorries;bicycle~bicycles~bike~bikes;motorcycle~motorcycles;train~trains;scooter~scooters;van~vans;taxi~taxis;ambulance~ambulances;fire engine~fire engines~fire truck
+TRANSPORT|ROAD|LARGE|car~cars|xe hơi,ô tô,xe ô tô|transport,vehicles,traffic,giao thông,phương tiện|TRANSPORT
+TRANSPORT|SKY|LARGE|airplane~airplanes~aeroplane~aeroplanes~plane~planes;helicopter~helicopters
+TRANSPORT|WATER|LARGE|boat~boats;ship~ships;canoe~canoes;submarine~submarines
+CLOTHING|BED,CABINET|MEDIUM|shirt~shirts;t-shirt~t-shirts~tee shirt;dress~dresses;skirt~skirts;trousers~pants;jeans;shorts;coat~coats;jacket~jackets;sweater~sweaters~jumper;sock~socks;glove~gloves;pajamas~pyjamas;uniform~uniforms;raincoat~raincoats
+CLOTHING|FLOOR,CABINET|MEDIUM|shoe~shoes;boot~boots;slipper~slippers
+ACCESSORY|SHELF,BED|SMALL|hat~hats;cap~caps;scarf~scarves;belt~belts;ring~rings;necklace~necklaces;bracelet~bracelets;wallet~wallets;sunglasses;glasses~eyeglasses
+ACCESSORY|SHELF,BED|MEDIUM|bag~bags|túi xách,túi đeo|clothes,accessories,handbags,phụ kiện,túi xách|CLOTHING
+ACCESSORY|SHELF,TABLE|SMALL|watch~watches~wristwatch~wristwatches|đồng hồ đeo tay,đồng hồ|accessories,watches,jewellery,jewelry,phụ kiện,đồng hồ|CLOTHING
+ELECTRONICS|DESK,TABLE|MEDIUM|computer~computers;laptop~laptops;tablet~tablets;phone~phones~mobile phone~cell phone;television~televisions~tv;camera~cameras;keyboard~keyboards;headphones;remote control~remote controls
+ELECTRONICS|DESK|SMALL|mouse~mice~computer mouse|chuột máy tính,chuột vi tính|computer,computers,computer room,electronics,technology,máy tính,điện tử
+NATURE|GROUND,TREE|LARGE|tree~trees;mountain~mountains;hill~hills;river~rivers;lake~lakes;sea~ocean;forest~forests;beach~beaches
+NATURE|GROUND,TREE|SMALL|flower~flowers;leaf~leaves;grass;stone~stones~rock~rocks;seed~seeds;shell~shells
+WEATHER|SKY|LARGE|rain;snow;cloud~clouds;sun;rainbow~rainbows;wind;thunder;lightning;fog
+BODY_PART||MEDIUM|head~heads;face~faces;eye~eyes;ear~ears;nose~noses;mouth~mouths;tooth~teeth;hand~hands;foot~feet;arm~arms;leg~legs;knee~knees;finger~fingers;toe~toes;hair;shoulder~shoulders
+PERSON||MEDIUM|mother~mothers~mum~mom;father~fathers~dad;brother~brothers;sister~sisters;baby~babies;grandmother~grandma;grandfather~grandpa;aunt~aunts;uncle~uncles;cousin~cousins;friend~friends;child~children
+OCCUPATION||MEDIUM|teacher~teachers;doctor~doctors;nurse~nurses;farmer~farmers;firefighter~firefighters;pilot~pilots;police officer~police officers;chef~chefs;driver~drivers;artist~artists
+PLACE||MEDIUM|school~schools;park~parks;hospital~hospitals;library~libraries;shop~shops~store~stores;cinema~cinemas~movie theater;playground~playgrounds;classroom~classrooms;bedroom~bedrooms;kitchen~kitchens;garden~gardens;street~streets;station~stations
+COLOR||MEDIUM|red;blue;green;yellow;purple;white;black;pink;brown;gray~grey;color~colour~colors~colours
+COLOR||MEDIUM|orange|màu cam,sắc cam|colors,colours,color,colour,màu sắc|COLORS_AND_SHAPES
+SHAPE||MEDIUM|circle~circles;square~squares;triangle~triangles;rectangle~rectangles;oval~ovals;diamond~diamonds
+NUMBER||MEDIUM|one;two;three;four;five;six;seven;eight;nine;ten;zero;eleven;twelve
+ACTION||MEDIUM|run~running;jump~jumping;walk~walking;swim~swimming;read~reading;write~writing;draw~drawing;sing~singing;dance~dancing;eat~eating;drink~drinking;sleep~sleeping;clap~clapping;listen~listening;open~opening;close~closing;ride~riding
+ACTION||MEDIUM|watch~watches~watching|xem,nhìn,quan sát|actions,activities,verbs,hành động,động từ|ACTIONS
+EMOTION||MEDIUM|happy;sad;angry;scared;excited;surprised;worried;proud;bored
+ABSTRACT||MEDIUM|love;luck;time;friendship;kindness;help;idea~ideas
+MATERIAL||MEDIUM|rubber|cao su,chất cao su|materials,vật liệu

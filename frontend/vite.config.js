@@ -3,6 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { BRAND_ICON, BRAND_NAME, BRAND_TOUCH_ICON } from "./src/brand.js";
 
 const backend = process.env.QUEST_API_TARGET || "http://127.0.0.1:8080";
 const checkout = fileURLToPath(new URL(".", import.meta.url));
@@ -11,6 +12,14 @@ const cacheKey = createHash("sha256").update(checkout).update("\0").update(homed
 const cacheDir = process.platform === "win32" ? join(tmpdir(), "little-english-quest-vite-" + cacheKey) : ".vite-cache";
 
 export default defineConfig({
+  plugins: [{
+    name: "brand-metadata",
+    transformIndexHtml: {
+      order: "pre",
+      handler: html => html.replaceAll("%APP_BRAND_NAME%", BRAND_NAME)
+        .replaceAll("%APP_BRAND_ICON%", BRAND_ICON).replaceAll("%APP_BRAND_TOUCH_ICON%", BRAND_TOUCH_ICON),
+    },
+  }],
   server: {
     host: "127.0.0.1",
     strictPort: true,

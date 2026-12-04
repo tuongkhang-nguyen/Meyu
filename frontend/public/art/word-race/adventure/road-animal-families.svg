@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="cream" x2=".4" y2="1"><stop stop-color="#fffae7"/><stop offset=".5" stop-color="#f3ead7"/><stop offset="1" stop-color="#cdb7ab"/></linearGradient>
+    <linearGradient id="pink" x2=".3" y2="1"><stop stop-color="#ffe2d7"/><stop offset=".48" stop-color="#f7aca6"/><stop offset="1" stop-color="#d47e8a"/></linearGradient>
+    <linearGradient id="rust" x2=".42" y2="1"><stop stop-color="#ffcf91"/><stop offset=".44" stop-color="#cb9066"/><stop offset="1" stop-color="#9b5d55"/></linearGradient>
+    <linearGradient id="gray" x2=".2" y2="1"><stop stop-color="#dfedf1"/><stop offset=".49" stop-color="#aabeca"/><stop offset="1" stop-color="#778999"/></linearGradient>
+    <linearGradient id="wing" x2=".3" y2="1"><stop stop-color="#ffd3a0"/><stop offset=".57" stop-color="#eaa067"/><stop offset="1" stop-color="#af6651"/></linearGradient>
+    <linearGradient id="blue" x2=".34" y2="1"><stop stop-color="#7caaca"/><stop offset=".48" stop-color="#4b759f"/><stop offset="1" stop-color="#2c4e71"/></linearGradient>
+    <g id="eye"><ellipse rx="7" ry="9" fill="#403640"/><circle cx="-2" cy="-3" r="2.7" fill="#fffced"/></g>
+  </defs>
+  <!-- Cow and calf -->
+  <g stroke="#715b5a" stroke-width="4">
+    <path d="M40 130Q15 107 23 89q-13 4-11 17 2 22 23 37" fill="#b6a299"/>
+    <path d="M36 142q-2-30 35-42 35-9 82 3l17 3 22 27-12 39q-30 23-82 22-63 0-62-52z" fill="url(#cream)"/>
+    <path d="M53 118q20-19 46-15l11 18-11 12-17-2-16 18-18-9zm69 58 8-18 20-6 17 6 3 21q-25 13-49 11z" fill="#74626a" stroke="none"/>
+    <path d="M165 93q-19-8-25-29 15 2 29 16m39-2q15-9 18-22 9 15-9 35" fill="#f4d6ac"/>
+    <path d="M177 103q-25 2-34-11 1-14 29-8m40 8q13-17 31-16 1 14-15 24" fill="#c9a7a8"/>
+    <path d="M166 102q11-25 37-24 29 2 34 32l-3 31q-17 25-50 20-24-5-25-27z" fill="url(#cream)"/>
+    <path d="M207 87q18 9 26 27l-14 2-9-9-10 2-8-12z" fill="#83737a" stroke="none"/>
+    <path d="M175 133q1-15 27-15 29 0 34 15 1 17-26 21-30 2-35-21z" fill="url(#pink)"/>
+    <use href="#eye" transform="translate(217 109) scale(.78)"/>
+    <path d="m191 133 4-1m18-1 4 1m-15 11q8 4 14-1" stroke="#9f6471" stroke-width="3" fill="none"/>
+  </g>
+  <!-- Hen and chicks -->
+  <g transform="translate(256)" stroke="#aa6954" stroke-width="4">
+    <path d="M47 139q-22-12-30-38 15-1 31 13-11-21-7-37 20 3 29 38 15-13 21-3" fill="url(#wing)"/>
+    <path d="M35 143q16-28 70-29l52 7 4-28q2-32 25-37 24-3 32 23l-2 34-25 43q-20 35-72 38-64 2-84-51z" fill="url(#cream)"/>
+    <path d="M62 145q32-15 81-5-6 33-43 35-26 0-38-16z" fill="url(#wing)"/>
+    <path d="M75 149q13-6 47-5m-34 19q16 4 29-5" fill="none" stroke="#fff1b9" stroke-width="3"/>
+    <path d="M165 65q-6-20 6-23 9-3 12 10 5-23 16-14 5 4 2 16 12-13 18-2 8 15-16 18" fill="#ed8e78"/>
+    <path d="M212 89l27 9-26 11q-9-10-1-20z" fill="#ffc975"/>
+    <path d="M214 106q10 18-4 20-8 0-11-13" fill="#df8474"/>
+    <use href="#eye" transform="translate(202 87) scale(.80)"/>
+  </g>
+  <!-- Piglets and adult pig -->
+  <g transform="translate(512)" stroke="#a56977" stroke-width="4">
+    <path d="M44 130q-22-6-25-18-2-7 7-9 10-1 9 10-2 11-15 11" fill="none" stroke="#ba7f89" stroke-width="5"/>
+    <path d="M37 142q-2-39 46-48 49-7 82 12 19-20 39-10 20 7 25 28l-7 34q-20 24-54 17-26 18-69 18-53-1-62-51z" fill="url(#pink)"/>
+    <path d="M168 110q-20-14-15-35 5-13 18-6 14 10 20 28m8 4q0-26 15-29 15 1 10 21l-8 15" fill="#efa1a4"/>
+    <path d="M162 78q12 6 18 15m31-7-5 9" stroke="#ffcdd0" stroke-width="3"/>
+    <path d="M184 137q4-15 25-14 23 1 30 14 3 19-21 22-28 1-34-22z" fill="#ffc5bc"/>
+    <path d="m205 137 2 4m13-5 2 4m-30 8q5 8 16 8" fill="none" stroke="#ae6e7b" stroke-width="3"/>
+    <path d="M54 129q14-16 39-20" fill="none" stroke="#ffd7ce" stroke-width="5"/>
+    <use href="#eye" transform="translate(212 115) scale(.76)"/>
+  </g>
+  <!-- Deer and fawns -->
+  <g transform="translate(768)" stroke="#805455" stroke-width="4">
+    <path d="M50 133q-22-10-23-29 13 5 32 13" fill="url(#cream)"/>
+    <path d="M48 143q1-29 35-33l64 6q15-9 23-38l14-13 21 11-12 38q-8 35-31 52-24 20-59 21-48-2-55-44z" fill="url(#rust)"/>
+    <path d="M139 152q36-16 41-52l18-4q-14 49-34 65-15 16-37 20-12-4 12-29z" fill="#f5d7af" stroke="none"/>
+    <path d="M175 82q-19-8-20-23 3-15 15-7l18 21m16-4q12-21 27-13 9 7-13 23" fill="#c99480"/>
+    <path d="M177 61q-2-13-14-19m16 14 3-17m14 21q13-11 14-24m-7 18 11-1" fill="none" stroke="#94654f" stroke-width="5"/>
+    <path d="M179 79q12-22 34-10l15 22 13 8q1 16-21 15l-27-8-16-13z" fill="url(#rust)"/>
+    <path d="M219 100q14-5 22-1 2 11-12 13" fill="#6d4d53"/>
+    <g fill="#ffe9bf" stroke="none"><circle cx="73" cy="132" r="3.6"/><circle cx="86" cy="122" r="3.5"/><circle cx="96" cy="139" r="4"/><circle cx="116" cy="125" r="3"/><circle cx="126" cy="143" r="3.8"/></g>
+    <use href="#eye" transform="translate(210 89) scale(.78)"/>
+  </g>
+  <!-- Hedgehog -->
+  <g transform="translate(0 256)" stroke="#82605f" stroke-width="4">
+    <path d="M34 162 21 145l14-2-12-18 20 4-7-25 16 7-3-22 23 10 8-25 15 12 15-25 15 19 24-22 8 24 25-12 2 22 22-2-4 28 10 25-13 23q-34 25-93 23-50-2-69-37z" fill="url(#rust)"/>
+    <path d="M53 142q35-23 82-8m-78-18q27-19 71-9m-48-10 9 15m13-28 11 18m14-18 11 17m12-17 9 14m-96 8 13 11m38 2 12 12" fill="none" stroke="#f1bc87" stroke-width="4.4"/>
+    <path d="M142 134q-6-24 12-31 16-4 27 15 16 10 37 10l22 9q2 22-24 33-32 12-67 6-22-12-7-42z" fill="url(#cream)"/>
+    <path d="M154 120q-8-17 5-19 14 0 14 17" fill="#dfaba3"/>
+    <path d="M224 128q18-4 19 7 1 10-11 10-12-5-8-17z" fill="#655060"/>
+    <use href="#eye" transform="translate(199 138) scale(.75)"/>
+    <path d="M194 156q9 8 20 2" fill="none" stroke="#997282" stroke-width="2.5"/>
+  </g>
+  <!-- Goose and goslings -->
+  <g transform="translate(256 256)" stroke="#978984" stroke-width="4">
+    <path d="M31 143q-15-16-11-32 15 13 32 12 25-24 74-12l27 2q12-26 7-51-3-27 17-38 25-12 42 4 12 17 0 35l-15 8q3 44-11 68-18 54-79 55-63-2-83-51z" fill="url(#cream)"/>
+    <path d="M56 144q36-22 91-3-5 33-48 35-29-1-43-32z" fill="#e9e3db" stroke="#b7a6a0"/>
+    <path d="M67 148q21-12 55-4m-39 17q12 3 27-2m51-40q14-24 13-46" stroke="#fffcef" fill="none" stroke-width="3"/>
+    <path d="M215 45q14 4 28-2 11 7 0 15l-27 4-6-8z" fill="#f1ab68" stroke="#aa795e"/>
+    <use href="#eye" transform="translate(206 40) scale(.76)"/>
+    <path d="M176 36q8-9 16-8" stroke="#fffef0" fill="none" stroke-width="4"/>
+  </g>
+  <!-- Elephant and calf -->
+  <g transform="translate(512 256)" stroke="#6f8392" stroke-width="4">
+    <path d="M50 124q-25-11-29-34-7 4-3 16 4 17 24 29" fill="#a0aab4"/>
+    <path d="M37 139q-1-43 44-58 43-10 83 13l22 18 1 31-26 36q-32 19-83 13-42-8-41-53z" fill="url(#gray)"/>
+    <path d="M153 102q12-34 42-33 34 2 38 38l-5 40q-6 40 18 36 9 11-5 21-13 7-27-8-10-15-13-45l-30-4-20-22z" fill="url(#gray)"/>
+    <path d="M166 93q-32-19-43 4-14 30 5 49 13 12 36-5 22-23 2-48z" fill="#a3b4c4"/>
+    <path d="M153 101q-24-12-25 12-2 19 7 23 8 4 20-9 12-15-2-26z" fill="#d0b4c3" stroke="#8396a5" stroke-width="2"/>
+    <path d="M188 144q10 9 23-1-1 22-15 16z" fill="#fff0d2"/>
+    <path d="M218 127l12-3m-10 12 9-3M53 126q10-23 36-27" fill="none" stroke="#e2edf0" stroke-width="3.6"/>
+    <use href="#eye" transform="translate(210 108) scale(.84)"/>
+    <ellipse cx="208" cy="126" rx="9" ry="4" fill="#d69eae" opacity=".6" stroke="none"/>
+  </g>
+  <!-- Traffic officer, uniform with reflective piping and badge -->
+  <g transform="translate(768 256)" stroke="#334d68" stroke-width="4">
+    <path d="m102 158-5 53 20 7 13-33 11 32 21-5-4-56z" fill="#476789"/>
+    <path d="M100 211q-23 3-28 14 1 12 43 6l5-17m21 1-4 16q25 6 43-3 2-10-22-15" fill="#364956"/>
+    <path d="M105 112q-21-2-35 31l19 13 17-22m32-26q23 0 36 19l-9 40q-44 13-70-1l4-39z" fill="url(#blue)"/>
+    <path d="M99 148q33 9 67 0m-63 11q26 9 61 0" stroke="#b5e8d9" stroke-width="5" fill="none"/>
+    <path d="M110 69q-16 10-10 29 10 24 36 23 24-4 26-31l-7-31z" fill="#f2bb8e" stroke="#835d63"/>
+    <path d="M102 76 94 61q-7-9 10-14l35-14q25-3 39 18l-10 21-34 9z" fill="url(#blue)"/>
+    <path d="M104 70q23-5 64-7l10 5q-8 15-39 13l-33-2z" fill="#273f5b"/>
+    <path d="m139 49 10 4-3 11-7 5-8-5-2-11z" fill="#ffdb86" stroke="#b98d53" stroke-width="2"/>
+    <path d="M145 111l7 18-12 9-12-8 6-17" fill="#294862"/>
+    <path d="m156 119 8 3-2 9-7 4-5-6 1-8z" fill="#ffdc86" stroke="#aa824f" stroke-width="2"/>
+    <use href="#eye" transform="translate(147 91) scale(.53)"/>
+    <path d="M135 103q10 10 19 1" fill="none" stroke="#a76769" stroke-width="3"/>
+  </g>
+</svg>

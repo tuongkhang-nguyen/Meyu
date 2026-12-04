@@ -1,5 +1,7 @@
 package com.littleenglishquest;
 
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -24,6 +26,12 @@ class ApiErrors {
             .body(Map.of("code", "LESSON_INVALID", "issues", error.issues));
     }
 
+    @ExceptionHandler(Curriculum.Invalid.class)
+    ResponseEntity<Map<String, Object>> invalidCurriculum(Curriculum.Invalid error) {
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
+            .body(Map.of("code", "CURRICULUM_INVALID", "issues", error.issues));
+    }
+
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
         MissingServletRequestPartException.class})
     ResponseEntity<Map<String, String>> invalidBody() {
@@ -31,7 +39,12 @@ class ApiErrors {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ResponseEntity<Map<String, String>> uploadTooLarge() {
+    ResponseEntity<?> uploadTooLarge(HttpServletRequest request) {
+        if (request.getRequestURI().endsWith("/api/curricula/import/preview")) {
+            var issue = new Curriculum.Issue("Workbook", 1, "file", "Tệp Excel vượt giới hạn 5 MB.");
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).cacheControl(CacheControl.noStore())
+                .body(Map.of("code", "CURRICULUM_INVALID", "issues", List.of(issue)));
+        }
         return roomError(new RoomError(HttpStatus.PAYLOAD_TOO_LARGE, "IMAGE_SIZE"));
     }
 }

@@ -15,12 +15,15 @@ final class RoomRejoinCodes {
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Duration LIFETIME = Duration.ofMinutes(3);
     private static final Duration TRY_WINDOW = Duration.ofMinutes(1);
-    private static final int MAX_FAILURES = 15;
+    private static final int SESSION_LIMIT = 5;
+    private static final int SOURCE_LIMIT = 60;
+    private static final int MAX_BUCKETS = 4096;
     private final Map<String, Ticket> tickets = new HashMap<>();
-    private Instant retryAt = Instant.MIN;
-    private int failures;
+    private final Map<String, Attempts> sessions = new HashMap<>();
+    private final Map<String, Attempts> sources = new HashMap<>();
 
     private record Ticket(String player, Instant expiresAt) {}
+    private record Attempts(Instant expiresAt, int failures) {}
 
     RoomView.RejoinCode issue(String player, Instant now, Instant roomExpiry, SecureRandom random) {
         tickets.values().removeIf(ticket -> ticket.player().equals(player) || !now.isBefore(ticket.expiresAt()));
@@ -36,15 +39,21 @@ final class RoomRejoinCodes {
         return new RoomView.RejoinCode(code, expiry);
     }
 
-    String redeem(String code, Instant now) {
-        if (!now.isBefore(retryAt)) {
-            retryAt = now.plus(TRY_WINDOW);
-            failures = 0;
+    String redeem(String code, String session, String source, Instant now) {
+        sessions.values().removeIf(attempts -> !now.isBefore(attempts.expiresAt()));
+        sources.values().removeIf(attempts -> !now.isBefore(attempts.expiresAt()));
+        var fresh = new Attempts(now.plus(TRY_WINDOW), 0);
+        var browser = sessions.getOrDefault(session, fresh);
+        var network = sources.getOrDefault(source, fresh);
+        if (browser.failures() >= SESSION_LIMIT || network.failures() >= SOURCE_LIMIT
+            || (browser == fresh && sessions.size() >= MAX_BUCKETS)
+            || (network == fresh && sources.size() >= MAX_BUCKETS)) {
+            throw new RoomError(TOO_MANY_REQUESTS, "REJOIN_LIMIT");
         }
-        if (failures >= MAX_FAILURES) throw new RoomError(TOO_MANY_REQUESTS, "REJOIN_LIMIT");
         Ticket ticket = tickets.remove(Objects.toString(code, "").strip().toUpperCase(Locale.ROOT));
         if (ticket == null || !now.isBefore(ticket.expiresAt())) {
-            failures++;
+            sessions.put(session, new Attempts(browser.expiresAt(), browser.failures() + 1));
+            sources.put(source, new Attempts(network.expiresAt(), network.failures() + 1));
             throw new RoomError(BAD_REQUEST, "REJOIN_INVALID");
         }
         return ticket.player();
@@ -56,5 +65,7 @@ final class RoomRejoinCodes {
 
     void clear() {
         tickets.clear();
+        sessions.clear();
+        sources.clear();
     }
 }

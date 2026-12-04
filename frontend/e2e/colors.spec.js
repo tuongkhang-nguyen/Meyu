@@ -4,7 +4,7 @@ import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retry
 const right = 'Đúng rồi!'
 const wrong = 'Cố lên, mình thử tiếp nhé!'
 const chosen = 'Con đã chọn!'
-const ended = 'Buổi chơi đã kết thúc. Hẹn gặp lại nhé!'
+const ended = 'See you next time!'
 
 function watchRoom(page) {
   const frames = []
@@ -27,7 +27,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
       window.starFlights = 0
       new MutationObserver(records => {
         for (const record of records) for (const node of record.addedNodes) {
-          if (node.nodeType === 1 && (node.matches('.star-flight') || node.querySelector('.star-flight'))) window.starFlights++
+          if (node.nodeType === 1 && (node.matches('.reward-pop') || node.querySelector('.reward-pop'))) window.starFlights++
         }
       }).observe(document, { subtree: true, childList: true })
     })
@@ -48,7 +48,6 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     const friendFrames = watchRoom(friend)
 
     await teacher.goto(baseURL + '/lessons')
-    await teacher.getByRole('button', { name: 'Mở thư viện', exact: true }).click()
     await teacher.getByRole('button', { name: 'Bài học mới', exact: true }).click()
     await teacher.getByRole('textbox', { name: 'Tên bài', exact: true }).fill('Colors')
     await teacher.getByText('Nhập nhanh từ vựng', { exact: true }).click()
@@ -61,16 +60,19 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(teacher.getByRole('status').filter({ hasText: 'Chưa lưu' })).toBeVisible()
     await teacher.getByRole('button', { name: 'Lưu bài', exact: true }).click()
     await expect(teacher.getByRole('status').filter({ hasText: 'Đã lưu' })).toBeVisible()
+    const lessonPath = new URL(teacher.url()).pathname
     await teacher.getByRole('link', { name: 'Về thư viện', exact: true }).click()
 
-    const colors = teacher.getByRole('listitem').filter({ has: teacher.getByRole('link', { name: 'Mở bài Colors', exact: true }) })
+    const colors = teacher.getByRole('listitem').filter({ has: teacher.locator(`a[href="${lessonPath}"]`) })
     await colors.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
     await colors.getByRole('textbox', { name: 'Tên giáo viên' }).fill('Mai Phương')
     await expect(colors.getByRole('combobox', { name: 'Kiểu chơi' })).toHaveValue('LISTEN_PICTURE')
     await expect(colors.getByRole('combobox', { name: 'Phương án mỗi vòng' })).toHaveValue('2')
     await colors.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     await expect(teacher.getByRole('heading', { name: 'Soạn bài', exact: true })).toBeVisible()
-    await expect(teacher.getByText('Chọn hoặc tải lên một hình cho thẻ này.')).toHaveCount(3)
+    const validation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
+    await expect(validation.getByRole('listitem')).toHaveCount(3)
+    await validation.getByRole('button', { name: 'Đã hiểu' }).click()
     await expect(teacher.locator('.card-picture-field').first()).toBeFocused()
     await expect(teacher.getByRole('textbox', { name: 'Tên bài', exact: true })).toHaveValue('Colors')
 
@@ -80,7 +82,8 @@ test('Colors confirms choices without grading them until the teacher reveals', a
       await card.getByRole('button', { name: 'Chọn hình ' + emoji, exact: true }).click()
     }
     await teacher.getByRole('button', { name: 'Lưu và tạo phòng', exact: true }).click()
-    await expect(teacher.getByRole('alert')).toHaveText('Thẻ “blue” chưa có hình.')
+    await expect(validation).toContainText('Thẻ 2 (blue)')
+    await validation.getByRole('button', { name: 'Đã hiểu' }).click()
     await expect(teacher.getByRole('dialog', { name: 'Đặt tên giáo viên' })).toHaveCount(0)
     const blue = teacher.locator('.lesson-card').nth(1)
     await expect(blue.locator('.card-picture-field')).toBeFocused()
@@ -96,7 +99,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await teacher.getByRole('button', { name: 'Lưu và tạo phòng', exact: true }).click()
     await nameTeacher(teacher, 'Mai Phương')
     await expect(teacher.getByRole('heading', { name: 'Phòng chờ' })).toBeVisible()
-    await expect(teacher.getByText('Colors', { exact: true })).toBeVisible()
+    await expect(teacher.getByRole('heading', { name: 'Colors', exact: true })).toBeVisible()
     await expect(teacher.getByText('Mai Phương', { exact: true })).toBeVisible()
     const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
@@ -143,11 +146,17 @@ test('Colors confirms choices without grading them until the teacher reveals', a
       await route.continue()
     }, { times: 1 })
     try {
-      await child.getByRole('button', { name: rightTile, exact: true }).tap()
+      const tile = child.getByRole('button', { name: rightTile, exact: true })
+      await expect(tile).toBeEnabled()
+      const before = await tile.boundingBox()
+      const scroll = await child.evaluate(() => scrollY)
+      await child.touchscreen.tap(before.x + before.width / 2, before.y + before.height / 2)
       await expect(child.locator('.choice-status')).toHaveText('Đang gửi…')
       await expect(child.locator('.tile-sending')).toHaveCount(1)
       await expect(child.locator('.tile-right, .tile-wrong')).toHaveCount(0)
       const tapped = await child.locator('.tile-sending').boundingBox()
+      expect(tapped).toEqual(before)
+      expect(await child.evaluate(() => scrollY)).toBe(scroll)
       await child.touchscreen.tap(tapped.x + tapped.width / 2, tapped.y + tapped.height / 2)
       expect(submittedRequests).toBe(1)
       await expect(teacher.locator('.round-control-status strong')).toHaveText('0/2 bé đã chọn')
@@ -169,8 +178,8 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     const firstRow = teacher.getByRole('listitem').filter({ hasText: 'Tú Anh' })
     const secondRow = teacher.getByRole('listitem').filter({ hasText: 'Gia Bảo' })
     await expect(firstRow.locator('.player-word')).toHaveText('red')
-    await expect(child.getByRole('img', { name: '0 trên 3 sao' })).toBeVisible()
-    await expect(friend.getByRole('img', { name: '0 trên 3 sao' })).toBeVisible()
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
+    await expect(friend.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
     await child.screenshot({ path: testInfo.outputPath('colors-waiting-360.png') })
 
     for (const [page, frames, selection, name, other] of [
@@ -201,10 +210,10 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(child.locator('.choice-status')).toHaveText(chosen)
     await expect(child.locator('.avatar-tag')).toHaveText('Tú Anh')
     await secondContext.setOffline(true)
-    await expect(friend.getByText('Mất kết nối · Đang nối lại…')).toBeVisible()
+    await expect(friend.getByText('Chưa kết nối được với phòng · Đang thử lại…')).toBeVisible()
     await expect(child.getByRole('heading', { name: 'Đáp án là red!' })).toHaveCount(0)
     await secondContext.setOffline(false)
-    await expect(friend.getByText('Mất kết nối · Đang nối lại…')).toHaveCount(0)
+    await expect(friend.getByText('Chưa kết nối được với phòng · Đang thử lại…')).toHaveCount(0)
 
     await openTeacherMenu(teacher)
     await teacher.getByRole('button', { name: 'Đóng phòng', exact: true }).click()
@@ -220,16 +229,16 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(child.getByRole('heading', { name: 'Đáp án là red!' })).toHaveCount(0)
     await expect(friend.locator('.answer-revealed')).toHaveCount(0)
     await secondContext.setOffline(true)
-    await expect(friend.getByText('Mất kết nối · Đang nối lại…')).toBeVisible()
+    await expect(friend.getByText('Chưa kết nối được với phòng · Đang thử lại…')).toBeVisible()
     await showAnswers(teacher, 2)
-    await expect(child.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
-    await expect.poll(() => child.evaluate(() => window.starFlights)).toBe(1)
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
+    await expect.poll(() => child.evaluate(() => window.starFlights)).toBe(0)
     await secondContext.setOffline(false)
     for (const page of [child, friend]) {
       await expect(page.getByRole('heading', { name: 'Đáp án là red!' })).toBeVisible()
-      await expect(page.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
+      await expect(page.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
     }
-    await expect(friend.getByText('Mất kết nối · Đang nối lại…')).toHaveCount(0)
+    await expect(friend.getByText('Chưa kết nối được với phòng · Đang thử lại…')).toHaveCount(0)
     expect(await friend.evaluate(() => window.starFlights)).toBe(0)
     await expect(child.locator('.choice-status')).toHaveText(right)
     await expect(friend.locator('.choice-status')).toHaveText(wrong)
@@ -255,10 +264,10 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(child.locator('.choice-status')).toHaveText(chosen)
     await showAnswers(teacher, 2)
     await expect(child.getByRole('heading', { name: 'Đáp án là red!' })).toBeVisible()
-    await expect(child.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
-    expect(await child.evaluate(() => window.starFlights)).toBe(1)
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
+    expect(await child.evaluate(() => window.starFlights)).toBe(0)
     await child.reload()
-    await expect(child.getByRole('img', { name: '1 trên 3 sao' })).toBeVisible()
+    await expect(child.locator('.reward-strip').getByText('0 sao trò chơi', { exact: true })).toBeVisible()
     expect(await child.evaluate(() => window.starFlights)).toBe(0)
     for (const word of ['blue', 'yellow']) {
       await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
@@ -273,12 +282,12 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     }
     await teacher.getByRole('button', { name: 'Hoàn thành bài' }).click()
     await expect(child.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
-    await expect(friend.getByRole('img', { name: '2 trên 3 sao' })).toBeVisible()
+    await expect(friend.locator('.reward-game strong')).toHaveText('4')
     await expect(child.locator('.garden-celebration .garden-rainbow')).toBeVisible()
     await expect(friend.locator('.finish-mascot use')).toHaveAttribute('href', '/art/animals.svg#a6')
     await expect(friend.locator('.finish-mascot')).toHaveCSS('animation-name', 'mascot-celebration')
-    await expect(child.locator('.personal-total')).toHaveText('2/3')
-    await expect(friend.locator('.personal-total')).toHaveText('1/3')
+    await expect(child.locator('.reward-summary > div').filter({ hasText: 'Câu đúng' }).locator('dd')).toHaveText('2/3')
+    await expect(friend.locator('.reward-summary > div').filter({ hasText: 'Câu đúng' }).locator('dd')).toHaveText('1/3')
     const missed = child.getByRole('region', { name: 'Các câu con làm sai' })
     await expect(missed.getByRole('heading', { name: 'Câu 2' })).toBeVisible()
     await expect(missed.locator('li')).toHaveCount(1)
@@ -309,7 +318,6 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(colors.getByRole('textbox', { name: 'Tên giáo viên' })).toHaveValue('Mai Phương')
     await colors.getByRole('combobox', { name: 'Phương án mỗi vòng' }).selectOption('3')
     await colors.getByRole('checkbox', { name: 'Giới thiệu từ trước khi chơi' }).uncheck()
-    await colors.getByRole('checkbox', { name: 'Tự chèn vòng ôn' }).uncheck()
     await colors.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const nextInvite = await inviteLink(teacher)
     expect(nextInvite).not.toBe(invite)

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 112" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="asphalt" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#52616d"/><stop offset=".44" stop-color="#3b4856"/><stop offset="1" stop-color="#303d4e"/></linearGradient>
+    <pattern id="grain" width="96" height="40" patternUnits="userSpaceOnUse"><path d="M2 14h4m13 19h2m13-29h3m10 11h2m14 12h5m11-17h3m8 8h2m-40 19h4m36-2h4M13 6h3" stroke="#dce2d9" stroke-linecap="round" opacity=".19"/><path d="M10 24h7m12 2h5m21-6h6m8 14h6M79 4h7m-45 7h5m45 14h5" stroke="#222c3e" stroke-linecap="round" opacity=".42"/></pattern>
+    <pattern id="curb" width="80" height="12" patternUnits="userSpaceOnUse"><path d="M0 0h80v12H0Z" fill="#fae8b4"/><path d="M0 0h36l4 12H0Z" fill="#e88265"/><path d="M0 0h80v2H0Z" fill="#fff6d9" opacity=".75"/><path d="M0 9h80v3H0Z" fill="#a26650" opacity=".36"/></pattern>
+  </defs>
+  <path d="M0 1h480v111H0Z" fill="#438a54"/>
+  <path d="M0 0h480v8H0Z" fill="#a4c57a"/><path d="M0 4h480v5H0Z" fill="#c8b883"/>
+  <path d="M0 8h480v78H0Z" fill="url(#asphalt)"/><path d="M0 8h480v78H0Z" fill="url(#grain)"/>
+  <path d="M0 9h480M0 80h480" stroke="#d7d7b6" stroke-width="2" opacity=".75"/>
+  <path d="M0 22h480" stroke="#fff2c5" stroke-width="2" stroke-dasharray="38 42" opacity=".69"/>
+  <path d="M0 27h480v9H0Z" fill="#dae3db" opacity=".026"/><path d="M0 69h480" stroke="#73808a" opacity=".25"/>
+  <path d="M0 84h480v10H0Z" fill="url(#curb)"/><path d="M0 93h480v8H0Z" fill="#854f48"/><path d="M0 95h480v3H0Z" fill="#d79c72"/>
+</svg>

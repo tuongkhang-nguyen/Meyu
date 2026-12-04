@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
-const sample = fileURLToPath(new URL('../public/Mau_nhap_tu_vung_Little_English_Quest.xlsx', import.meta.url))
+const sample = fileURLToPath(new URL('../public/Mau_nhap_tu_vung_Meyu.xlsx', import.meta.url))
 const fixture = name => fileURLToPath(new URL('./fixtures/' + name + '.xlsx', import.meta.url))
 
 async function saveLesson(page, baseURL, name, cards) {

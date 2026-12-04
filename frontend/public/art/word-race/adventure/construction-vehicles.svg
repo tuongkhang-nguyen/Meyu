@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256" viewBox="0 0 1024 256" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="amber" x2=".35" y2="1"><stop stop-color="#ffef9f"/><stop offset=".38" stop-color="#ffc25b"/><stop offset="1" stop-color="#ca783d"/></linearGradient>
+    <linearGradient id="steel" x2=".45" y2="1"><stop stop-color="#d6e4db"/><stop offset=".51" stop-color="#819d9c"/><stop offset="1" stop-color="#4c696f"/></linearGradient>
+    <linearGradient id="glass" x2=".25" y2="1"><stop stop-color="#e1fff6"/><stop offset=".6" stop-color="#88c4d2"/><stop offset="1" stop-color="#507f96"/></linearGradient>
+    <linearGradient id="rubber" x2=".3" y2="1"><stop stop-color="#657d83"/><stop offset="1" stop-color="#324750"/></linearGradient>
+    <linearGradient id="orange" x2=".25" y2="1"><stop stop-color="#ffce86"/><stop offset=".58" stop-color="#e78c56"/><stop offset="1" stop-color="#b3614f"/></linearGradient>
+    <g id="wheel" stroke-width="3">
+      <circle r="27" fill="url(#rubber)" stroke="#354952"/><circle r="18" fill="#455d67" stroke="#7f999c"/>
+      <circle r="10" fill="url(#steel)" stroke="#3b5966"/><path d="M0-8V8m-8-8H8" stroke="#cad8cf"/>
+      <path d="M-23-9-25 3m46-12 3 12M-13-20l10-4m10 1 9 5" fill="none" stroke="#8fa5a4" stroke-width="2"/>
+    </g>
+    <g id="window" stroke="#5f7777" stroke-width="3">
+      <path d="M0 0h49l10 41H0Z" fill="url(#glass)"/><path d="m5 28 26-24h10L7 37m26-3 18-16 2 8-15 12" fill="#f2ffec" stroke="none" opacity=".62"/>
+      <path d="M34 1v39" fill="none" stroke="#7a999b" stroke-width="2"/>
+    </g>
+  </defs>
+  <!-- Bulldozer -->
+  <g stroke="#6d5b4c" stroke-width="4">
+    <rect x="17" y="172" width="176" height="50" rx="25" fill="url(#rubber)" stroke="#394f57"/>
+    <path d="M33 182h144m-145 29h148" stroke="#97ada4" stroke-width="3" stroke-dasharray="8 5"/>
+    <g fill="#98a59b" stroke="#415d65"><circle cx="43" cy="197" r="12"/><circle cx="73" cy="197" r="10"/>
+      <circle cx="103" cy="197" r="10"/><circle cx="133" cy="197" r="10"/><circle cx="161" cy="197" r="12"/></g>
+    <path d="M31 141q2-14 18-17h29V79q3-9 15-10h42q13 2 16 14l13 44h18l8 24-10 26H45q-20-3-15-36z" fill="url(#amber)"/>
+    <use href="#window" transform="translate(86 80) scale(.94)"/>
+    <path d="M41 138h24m-25 8h27m-27 8h20m19 7h74" fill="none" stroke="#a56f42" stroke-width="3"/>
+    <path d="M139 145l57 19 24-19 10 15-17 32-79-28z" fill="url(#steel)"/>
+    <path d="M190 161q22 7 33-3l11-12q13 22 6 61-11 18-34 16l-20-13q10-22 4-49z" fill="url(#steel)" stroke="#506770"/>
+    <path d="M195 169q20 6 37-8m-29 47q20 10 32-3" fill="none" stroke="#e1e9db" stroke-width="3"/>
+  </g>
+  <!-- Construction dump truck -->
+  <g transform="translate(256)" stroke="#796453" stroke-width="4">
+    <path d="M22 149h208v39H32q-12 0-10-39z" fill="url(#steel)" stroke="#526a70"/>
+    <path d="M138 106q2-12 14-13h39q13 1 20 15l22 32v39h-97z" fill="url(#amber)"/>
+    <use href="#window" transform="translate(148 100) scale(.99 .88)"/>
+    <path d="M146 143h56l13 17m-62-14h13m46 2h10v11h-9z" fill="#fff3ae" stroke="#b18553" stroke-width="3"/>
+    <path d="M19 96q20-23 50-18 13-15 33 0 21-7 37 19l-9 34H46Z" fill="#b79274"/>
+    <path d="M22 99h115l-2 31-24 28H44L24 133Z" fill="url(#orange)"/>
+    <path d="M28 105h100m-91 11 8 25m14-23 6 30m15-31 4 33m19-30-3 26m21-22-6 16" stroke="#ffc88c" fill="none" stroke-width="3.5"/>
+    <use href="#wheel" x="61" y="195"/><use href="#wheel" x="190" y="195"/>
+    <path d="M225 179h14v12h-18" fill="#f7deac" stroke="#748384" stroke-width="2.5"/>
+  </g>
+  <!-- Compact road roller -->
+  <g transform="translate(512)" stroke="#71604f" stroke-width="4">
+    <use href="#wheel" x="59" y="195"/>
+    <path d="M29 148q5-16 25-19h26V86q0-8 10-9h55q16 2 18 19l16 36 16 11-8 40H31z" fill="url(#amber)"/>
+    <use href="#window" transform="translate(92 86) scale(1.03)"/>
+    <path d="M38 143h31m-33 9h27m18-26h76m-71 14h72" fill="none" stroke="#ae7948" stroke-width="3"/>
+    <path d="M138 154h63l17 29v26l-58 11-35-18v-37z" fill="url(#steel)" stroke="#597378"/>
+    <ellipse cx="198" cy="192" rx="33" ry="32" fill="#8aa9a8" stroke="#49656d"/>
+    <ellipse cx="206" cy="192" rx="27" ry="31" fill="url(#steel)" stroke="#546e76"/>
+    <path d="M194 170q14-14 26 2m-24 43q14 10 25-5" fill="none" stroke="#d3e5df" stroke-width="3"/>
+    <circle cx="207" cy="191" r="9" fill="#627d80" stroke="#aac6c0" stroke-width="2.5"/>
+  </g>
+  <!-- Stacked reinforced concrete pipes with chips and offset inner shadows -->
+  <g transform="translate(768)" stroke="#75807a" stroke-width="4">
+    <path d="m19 189 155-16 57 31-18 26-179 1z" fill="#a88365" stroke="#876f58"/>
+    <path d="m34 203 177-10m-168 28 173-8" fill="none" stroke="#e4b78a" stroke-width="3"/>
+    <path d="m39 186 55-41 53 0 10 34-68 39z" fill="url(#steel)"/>
+    <ellipse cx="63" cy="190" rx="31" ry="32" fill="#c1c8bb"/><ellipse cx="64" cy="190" rx="22" ry="23" fill="#566f70"/>
+    <path d="M52 172q-18 22 2 36 11 8 23-4-28 0-25-32z" fill="#394f56" stroke="none"/>
+    <path d="m109 188 53-39 55-1 10 32-68 42z" fill="url(#steel)"/>
+    <ellipse cx="137" cy="192" rx="32" ry="32" fill="#c1c8bb"/><ellipse cx="138" cy="192" rx="22" ry="24" fill="#566f70"/>
+    <path d="m72 151 52-40 53 0 10 31-68 42z" fill="url(#steel)"/>
+    <ellipse cx="97" cy="153" rx="31" ry="31" fill="#cbd1c0"/><ellipse cx="98" cy="153" rx="22" ry="24" fill="#5a7474"/>
+    <path d="M78 148q5-13 19-15m24 55q7-15 18-15m23-45 15 1" fill="none" stroke="#f0eada" opacity=".65" stroke-width="3"/>
+  </g>
+</svg>
