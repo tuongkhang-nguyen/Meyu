@@ -19,7 +19,8 @@ RUN sh ./mvnw -B -Pdistribution -DskipTests package
 FROM eclipse-temurin:21-jre-noble
 RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng fontconfig fonts-dejavu-core util-linux \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 10001 meyu && useradd --uid 10001 --gid 10001 --create-home meyu
+    && groupadd --gid 10001 meyu && useradd --uid 10001 --gid 10001 --create-home meyu \
+    && install -d -m 0750 -o meyu -g meyu /var/data
 WORKDIR /app
 COPY --from=app-build /build/backend/target/little-english-quest-1.0.0.jar /app/meyu.jar
 COPY hosting/start-render.sh /app/start-render.sh
