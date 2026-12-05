@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
 class RoomService {
     enum Command {
         START, REPLAY, INTRO_NEXT, INTRO_PREV, SKIP_INTRO, RETRY, REPLAY_LETTERS, MARK, INVITE_SPEAKER, FINISH_SPEAKER,
-        REVEAL, RELAY_HANDOFF, LETTERS_HINT, NEXT, SKIP_ROUND,
+        REVEAL, RELAY_HANDOFF, LETTERS_HINT, NEXT, SKIP_ROUND, FINISH_EARLY,
         MYSTERY_OPEN, MYSTERY_RETRY, MYSTERY_CORRECT, MYSTERY_START, MYSTERY_PAUSE, MYSTERY_RESUME, MYSTERY_DISMISS,
         MYSTERY_REPLAY, MYSTERY_HINT, FIND_START, FIND_PUBLISH, FIND_REPLAY, WHEEL_REPLAY, RACE_REPLAY,
         RACE_PAUSE, RACE_RESUME, RACE_STATION, RACE_FINISH, RACE_HINT, RACE_ASSIST, STOP, KICK, CLOSE
@@ -743,6 +743,15 @@ class RoomService {
                     room.settleRound();
                     room.advance();
                 }
+                case FINISH_EARLY -> {
+                    room.requireGame(gameId);
+                    requirePlayableMode(room.mode);
+                    if (room.mode == GameDeck.Mode.WORD_RACE || room.mode == GameDeck.Mode.LUCKY_WHEEL)
+                        throw new RoomError(CONFLICT, "INVALID_STATE");
+                    if (room.state == FINISHED) return room.view(sessionId);
+                    room.requireState(INTRO, ROUND_OPEN, ROUND_REVEALED);
+                    room.finishEarly();
+                }
                 case STOP -> {
                     room.requireGame(gameId);
                     room.requireState(INTRO, ROUND_OPEN, ROUND_REVEALED, FINISHED);
@@ -855,7 +864,9 @@ class RoomService {
             room.requireActive();
             String player = room.requireChildKey(sessionId);
             room.requireGame(gameId);
+            if (room.state == FINISHED) return room.view(sessionId);
             room.requireAttempt(roundId, attemptId);
+            if (room.pauseExpiresAt != null) throw new RoomError(CONFLICT, "TEACHER_SPEAKING");
             if (room.mystery == null) throw new RoomError(CONFLICT, "INVALID_STATE");
             long now = clock.millis();
             var phase = room.mystery.phase(now);
@@ -873,7 +884,9 @@ class RoomService {
             room.requireActive();
             String player = room.requireChildKey(sessionId);
             room.requireGame(gameId);
+            if (room.state == FINISHED) return room.view(sessionId);
             room.requireAttempt(roundId, attemptId);
+            if (room.pauseExpiresAt != null) throw new RoomError(CONFLICT, "TEACHER_SPEAKING");
             var mystery = room.mystery;
             if (mystery == null) throw new RoomError(CONFLICT, "INVALID_STATE");
             if (room.state != ROUND_OPEN || !Objects.equals(version, mystery.version) || !mystery.canChoose()
@@ -898,6 +911,7 @@ class RoomService {
         return access(code, room -> {
             room.requireActive();
             String player = room.requireChildKey(sessionId);
+            if (room.state == FINISHED) return room.view(sessionId);
             if (room.pauseExpiresAt != null) throw new RoomError(CONFLICT, "TEACHER_SPEAKING");
             if (room.state == INTRO || room.mode == GameDeck.Mode.SAY_IT || room.mode == GameDeck.Mode.GUESS_PICTURE || room.wheel != null) {
                 throw new RoomError(CONFLICT, "INVALID_STATE");
@@ -962,7 +976,7 @@ class RoomService {
                 throw new RoomError(BAD_REQUEST, "INVALID_CHOICE");
             }
             room.choices.put(player, choice);
-            room.recordChoice(player, choice);
+            room.results.recordPending(player, room.choiceResult(choice));
             room.revision++;
             room.revealWhenComplete();
             return room.view(sessionId);
@@ -1089,6 +1103,7 @@ class RoomService {
         final Set<String> removedPlayers = new LinkedHashSet<>();
         // Legacy class progress for existing room clients. Personal awards live in RoomRewards.
         final Set<Integer> passedRounds = new LinkedHashSet<>();
+        final Set<Integer> revealedRounds = new LinkedHashSet<>();
         final Set<Integer> difficultCards = new LinkedHashSet<>();
         final Map<String, MissingLetters.Progress> letterProgress = new LinkedHashMap<>();
         boolean lettersHint;
@@ -1236,6 +1251,7 @@ class RoomService {
             invitedSpeaker = null;
             clearDesk();
             passedRounds.clear();
+            revealedRounds.clear();
             difficultCards.clear();
             results.reset(players);
             rewards.nextGame();
@@ -1638,13 +1654,37 @@ class RoomService {
             }
         }
 
+        void finishEarly() {
+            if (state == ROUND_OPEN && mystery != null && !mysteryOutcomes.isEmpty()) {
+                mysteryOutcomes.keySet().forEach(player -> recordChoice(player, "mystery-unanswered"));
+                difficultCards.add(questionIndex);
+            }
+            results.discardUnpublished();
+            clearPause();
+            clearDesk();
+            clearLetters();
+            choices.clear();
+            mysteryOutcomes.clear();
+            invitedSpeaker = null;
+            mystery = null;
+            findRound = null;
+            finishGame(revealedRounds.size());
+        }
+
         void finishGame() {
+            finishGame(null);
+        }
+
+        void finishGame(Integer completedRounds) {
             if (state == FINISHED) return;
             choicesOpenAt = null;
             state = FINISHED;
             if (relay != null) return;
             var playedCards = runQuestions.stream().map(question -> game.cards().get(question.sourceIndex())).toList();
             report = results.summarize(playedCards, difficultCards, totalRounds, findPlan != null, rewards);
+            if (completedRounds != null) {
+                report = new RoomView.Report(report.totalWords(), totalRounds, report.players(), report.hardWords(), null, completedRounds);
+            }
             if (wheel != null) {
                 var summary = wheel.summary(null);
                 report = new RoomView.Report(LuckyWheel.eligible(game.cards(), wheel.settings.mode()).size(),
@@ -1862,6 +1902,10 @@ class RoomService {
                 });
             }
             if (mystery == null && findRound == null && adventure == null) gradeRevealedChoices();
+            if (currentReview == null) {
+                revealedRounds.add(questionIndex);
+                results.publishPending(questionIndex + 1, attemptNumber);
+            }
             long correct = choices.values().stream().filter(question().answer()::equals).count();
             int needed = Math.ceilDiv(players.size() * STAR_THRESHOLD_PERCENT, 100);
             roundPassed = mystery != null ? correct > 0 : needed > 0 && correct >= needed;
@@ -1899,8 +1943,8 @@ class RoomService {
         }
 
         boolean canPause() {
-            return state == INTRO || state == ROUND_OPEN && (adventure == null || adventure.inStation()) && mode != GameDeck.Mode.SAY_IT
-                && mode != GameDeck.Mode.GUESS_PICTURE && relay == null;
+            return state == INTRO || state == ROUND_OPEN && (adventure == null || adventure.inStation())
+                && mode != GameDeck.Mode.SAY_IT && relay == null;
         }
 
         void clearPause() {
@@ -1961,6 +2005,7 @@ class RoomService {
             runQuestions = List.of();
             attemptId = null;
             passedRounds.clear();
+            revealedRounds.clear();
             difficultCards.clear();
             revision++;
         }

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Animal, avatarCategories, avatarName, Icon, participantName } from './art.jsx'
 import { AudioProvider } from './audio.jsx'
@@ -357,7 +357,8 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
         }).catch(() => {})
       }} />
       : round.mystery ? <MysteryRound key={round.attemptId} round={round} total={room.totalRounds} connected={connected}
-      imageRoot={'/api/rooms/' + room.code + '/images/'} motion={liveMystery} blocked={pending} readOnly={preview}
+      imageRoot={'/api/rooms/' + room.code + '/images/'} motion={liveMystery} blocked={pending || room.teacherSpeaking} readOnly={preview}
+      teacherSpeaking={room.teacherSpeaking}
       buzz={preview ? undefined : mysteryVersion => action('buzz', { gameId: room.gameId, roundId: round.roundId,
         attemptId: round.attemptId, mysteryVersion })}
       choose={preview ? undefined : (option, mysteryVersion) => action('mystery-answer', { gameId: room.gameId,
@@ -482,6 +483,8 @@ function Room({ route }) {
   const teacherPage = route.page === 'teacher'
   const actionsReady = connected && (view?.role !== 'child' || !view.room.teacherSpeaking)
 
+  useLayoutEffect(() => () => cancelSpeech(), [route.code, roundKey])
+
   useEffect(() => {
     if (view?.role === 'teacher') sessionStorage.setItem('little-english-quest.lastRoom', route.code)
     if (teacherPage && view?.role === 'ended' && sessionStorage.getItem('little-english-quest.lastRoom') === route.code) {
@@ -500,7 +503,6 @@ function Room({ route }) {
     if (!view?.room.gameId) return
     const gameId = view.room.gameId
     return () => {
-      cancelSpeech()
       const request = activeAction.current
       if (!teacherPage && request?.gameId === gameId) {
         activeAction.current = null

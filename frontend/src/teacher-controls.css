@@ -45,7 +45,6 @@
 .teacher-actions-popup:not([style]) { visibility: hidden; }
 .teacher-control-panel .teacher-actions-popup .button { justify-content: flex-start; }
 .adaptive-teacher-workspace .teacher-primary-actions { width: 100%; }
-.teacher-control-panel .find-actions .teacher-speaking-toggle { order: 1; }
 .teacher-control-panel .teacher-menu { max-inline-size: 100%; }
 .teacher-control-panel .teacher-menu > summary { justify-content: center; }
 

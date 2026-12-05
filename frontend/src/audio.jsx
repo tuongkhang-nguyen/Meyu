@@ -2,15 +2,13 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { Icon } from './art.jsx'
 import { playTone, unlockEffects, watchEffects } from './audio-effects.js'
 import { messageFor } from './room.js'
-import { isSpeechSupported, speak, watchEnglishVoice } from './speech.js'
+import { isSpeechSupported, prepareSpeechVoices, speak } from './speech.js'
 
 const GameAudio = createContext(null)
 
 export function AudioProvider({ children, muted = false }) {
   const [effects, setEffects] = useState(null)
-  const [englishVoice, setEnglishVoice] = useState(null)
-  useEffect(() => watchEnglishVoice(setEnglishVoice), [])
-
+  useEffect(prepareSpeechVoices, [])
   useEffect(() => watchEffects(setEffects), [])
   useEffect(() => {
     if (muted) return
@@ -25,7 +23,7 @@ export function AudioProvider({ children, muted = false }) {
     speak(text, { onFinish })
   }, [])
 
-  return <GameAudio.Provider value={{ englishVoice, hear, muted }}>
+  return <GameAudio.Provider value={{ hear, muted }}>
     {!muted && effects === 'blocked' && <button type="button" className="button quiet" onClick={() => void unlockEffects()}>Bấm để bật âm thanh</button>}
     {children}
   </GameAudio.Provider>
@@ -36,13 +34,13 @@ export function useGameAudio() {
 }
 
 export function SpeakerButton({ text, label, pointerId, meetFallback = false, disabled = false }) {
-  const { englishVoice, hear, muted } = useGameAudio()
+  const { hear, muted } = useGameAudio()
   const [outcome, setOutcome] = useState(null)
   if (!text || muted) return null
   const supported = isSpeechSupported()
   const result = outcome?.text === text ? outcome.result : null
   const speechFailed = !disabled && ['unavailable', 'blocked'].includes(result)
-  const fallback = meetFallback && !disabled && (!supported || (englishVoice === false && result !== 'ended') || speechFailed)
+  const fallback = meetFallback && !disabled && (!supported || speechFailed)
   if (!supported && !fallback) return null
   return <div className="speaker-control">
     {supported && <button type="button" className="speaker-button" disabled={disabled}

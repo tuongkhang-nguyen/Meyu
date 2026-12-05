@@ -56,6 +56,7 @@ test('speech uses browser fallback in the click and reads newly loaded voices on
 })
 
 test('speech ignores cancelled requests and reports browser refusal', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const { utterances } = mockSpeech(t, [{ lang: 'vi-VN' }])
   const results = []
   const onFinish = result => results.push(result)
@@ -66,7 +67,42 @@ test('speech ignores cancelled requests and reports browser refusal', t => {
   utterances[1].onerror({ error: 'not-allowed' })
   speak('duck', { onFinish })
   utterances[2].onerror({ error: 'language-unavailable' })
+  t.mock.timers.tick(1200)
   assert.deepEqual(results, ['blocked', 'unavailable'])
+})
+
+test('an initial browser-default failure can recover with late English voices without another click', t => {
+  const { utterances, loadVoices } = mockSpeech(t)
+  const result = []
+  const local = { lang: 'en-GB', voiceURI: 'local', localService: true }
+  const remote = { lang: 'en-US', voiceURI: 'remote' }
+  speak('Open your book.', { voiceURI: 'saved-on-another-browser', onFinish: outcome => result.push(outcome) })
+  utterances[0].onerror({ error: 'language-unavailable' })
+  loadVoices([remote, local])
+  assert.equal(utterances[1].text, utterances[0].text)
+  assert.equal(utterances[1].voice, local)
+  utterances[1].onend()
+  assert.deepEqual(result, ['ended'])
+})
+
+test('a stalled engine tries a fresh voice but never replays cancelled or already-started speech', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { utterances, loadVoices } = mockSpeech(t)
+  const voice = { lang: 'en-US', voiceURI: 'local', localService: true }
+  speak('Old question')
+  utterances[0].onerror({ error: 'language-unavailable' })
+  cancelSpeech()
+  loadVoices([])
+  t.mock.timers.tick(1200)
+  assert.equal(utterances.length, 1)
+  speak('New question')
+  loadVoices([voice])
+  t.mock.timers.tick(6000)
+  assert.equal(utterances[2].voice, voice)
+  utterances[2].onstart()
+  utterances[2].onerror({ error: 'network' })
+  assert.equal(utterances.length, 3)
+  assert.equal(speechBusy(), false)
 })
 
 test('manual speech resumes a paused engine and retries a failed selected voice only once', t => {

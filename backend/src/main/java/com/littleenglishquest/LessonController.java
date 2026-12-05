@@ -236,7 +236,7 @@ class LessonController {
     @PostMapping("/picture-suggestions")
     ResponseEntity<Map<String, Lesson.Picture>> suggestPictures(HttpServletRequest request, @RequestBody PictureRequest body) {
         requireTeacherMutation(request);
-        if (body.words() == null || body.words().size() > 30
+        if (body.words() == null || body.words().size() > LessonDecks.MAX_CARDS
             || body.words().stream().anyMatch(word -> word == null || word.length() > 100)) {
             throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
         }

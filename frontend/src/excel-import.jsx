@@ -28,7 +28,7 @@ function validateRows(rows, cards, skipped) {
         errors.push(label + ' có ký tự xuống dòng hoặc ký tự điều khiển')
       }
     }
-    if (capacity <= 0) errors.push('Vượt giới hạn 30 thẻ của bài')
+    if (capacity <= 0) errors.push(`Vượt giới hạn ${maxLessonCards} thẻ của bài`)
     if (errors.length === 0) {
       capacity--
       used.add(key)

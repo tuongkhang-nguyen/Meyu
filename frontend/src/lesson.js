@@ -1,5 +1,5 @@
 export const lessonDefaults = { mode: 'LISTEN_PICTURE', choiceCount: 2 }
-export const maxLessonCards = 30
+export const maxLessonCards = 200
 
 export const lessonGameGroups = [
   { id: 'listen', label: 'Nghe', modes: ['LISTEN_PICTURE'] },

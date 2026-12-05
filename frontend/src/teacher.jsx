@@ -396,6 +396,7 @@ export function Teacher({ view, connected, connection, action, operation, action
   const closeDialog = useRef(null)
   const stopDialog = useRef(null)
   const revealDialog = useRef(null)
+  const finishEarlyDialog = useRef(null)
   const { data: screenList } = useScreenPolling(connected && players.length ? '/api/rooms/' + room.code + '/screens' : null)
   const screens = new Map((screenList ?? []).map(screen => [screen.playerId, screen]))
   const names = participantLabels(players)
@@ -425,9 +426,11 @@ export function Teacher({ view, connected, connection, action, operation, action
   const block = Boolean(operation || !connected)
   const pendingCommand = operation?.body.command
   const canStop = !lobby && !finished && connected && !['STOP', 'CLOSE'].includes(pendingCommand)
+  const canFinishEarly = Boolean((intro || liveRound) && !race && room.mode !== 'LUCKY_WHEEL' && !speaking && !relay)
 
   useEffect(() => {
     stopDialog.current?.close()
+    finishEarlyDialog.current?.close()
   }, [room.gameId, lobby, finished])
   const pendingReadingPrompt = operation?.endpoint === 'settings' ? operation.body.showReadingPrompt : undefined
   const count = standardRound ? `${room.submittedCount}/${room.playerCount} ${speaking ? 'bé đã báo nói xong' : spelling ? 'bé đã ghép xong' : 'bé đã chọn'}`
@@ -479,12 +482,15 @@ export function Teacher({ view, connected, connection, action, operation, action
     else revealDialog.current.showModal()
   }
 
-  const pauseButton = <button type="button" className="button secondary teacher-speaking-toggle" aria-label="Cô đang nói"
+  const pauseButton = (intro || liveRound && !revealed && !speaking && !relay) &&
+    <button type="button" className="button secondary teacher-speaking-toggle" aria-label="Cô đang nói"
     aria-pressed={Boolean(room.teacherSpeaking)} disabled={block} onClick={() => action('pause', {
       teacherSpeaking: !room.teacherSpeaking, stepId: intro?.stepId ?? attempt, pauseVersion: room.pauseVersion,
     })}>
     <Icon name="ear" size={18} /> Cô đang nói{room.teacherSpeaking && ' · Đang bật'}
   </button>
+  const finishEarlyButton = canFinishEarly && <button type="button" className="button quiet" disabled={block}
+    title="Bỏ qua các câu còn lại và xem tổng kết." onClick={() => finishEarlyDialog.current.showModal()}>Kết thúc sớm</button>
 
   const teachingStage = useRef(null)
   const localPointer = useRef(null)
@@ -544,7 +550,6 @@ export function Teacher({ view, connected, connection, action, operation, action
       </button>
     </TeacherPrimaryActions>
     <div className="teacher-round-secondary">
-      {!revealed && !speaking && pauseButton}
       {spelling && !revealed && <button type="button" className="button secondary"
         disabled={block || allSubmitted || hintSent} onClick={() => command('LETTERS_HINT')}>
         <Icon name={hintSent ? 'check' : 'lightbulb'} size={18} /> {hintSent ? 'Đã gửi gợi ý' : 'Hiện gợi ý'}
@@ -639,7 +644,20 @@ export function Teacher({ view, connected, connection, action, operation, action
         </div>
       </form>
     </dialog>
-    <TeacherGameplayLayout {...{ roster, liveRound }} pointer={pointerTool}>
+    <dialog ref={finishEarlyDialog} className="close-room-dialog" aria-labelledby="finish-early-title">
+      <form method="dialog">
+        <h2 id="finish-early-title">Kết thúc trò chơi?</h2>
+        <p>Các câu hỏi còn lại sẽ được bỏ qua. Kết quả đã hoàn thành vẫn được giữ nguyên.</p>
+        <div className="create-actions">
+          <button className="button secondary" autoFocus>Tiếp tục chơi</button>
+          <button type="button" className="button primary" disabled={block || !canFinishEarly} onClick={() => {
+            finishEarlyDialog.current.close()
+            command('FINISH_EARLY')
+          }}>Kết thúc và xem tổng kết</button>
+        </div>
+      </form>
+    </dialog>
+    <TeacherGameplayLayout {...{ roster, liveRound }} pointer={pointerTool} speaking={pauseButton} finishEarly={finishEarlyButton}>
         {finished && !race ? <>
           <section className="panel teacher-finished">
             <span className="teacher-emblem"><Icon name="check" size={28} /></span>
@@ -691,7 +709,6 @@ export function Teacher({ view, connected, connection, action, operation, action
                   onClick={() => command('INTRO_PREV')}>{pendingCommand === 'INTRO_PREV' ? 'Đang chuyển thẻ…' : 'Thẻ trước'}</button>
                 <button type="button" className="button quiet" disabled={block}
                   onClick={() => command('SKIP_INTRO')}>{pendingCommand === 'SKIP_INTRO' ? 'Đang vào chơi…' : 'Bỏ qua giới thiệu'}</button>
-                {pauseButton}
               </div></TeacherRoundActions>
             </> : race ? <div className="teacher-synced-board">
               {adventure ? <Suspense fallback={<p role="status">Đang tải đường đua…</p>}>
@@ -699,9 +716,9 @@ export function Teacher({ view, connected, connection, action, operation, action
               </Suspense>
                 : <RaceGameplay key={room.gameId} view={view} connected={connected} liveReveal={liveReveal} countdown={raceCue} titleRef={stageTitle} />}
             </div> : wheel ? <LuckyWheelRound key={round.attemptId} view={view} titleRef={stageTitle} connected={connected} blocked={block}
-              command={command} action={action} imageRoot={imageRoot} pause={pauseButton} />
+              command={command} action={action} imageRoot={imageRoot} />
               : find ? <FindRound view={view} titleRef={stageTitle} pending={block} command={command} imageRoot={imageRoot}
-              pause={pauseButton} previewPlayerId={previewPlayer?.id} board={board} />
+              previewPlayerId={previewPlayer?.id} board={board} />
               : mystery ? <MysteryRound key={round.attemptId} round={round} total={total} imageRoot={imageRoot}
               motion={liveMystery} pointing={pointerEnabled} titleRef={stageTitle} connected={connected} blocked={block} command={command}
               pupils={players.map((player, index) => ({ id: player.id, name: names[index] }))} />
@@ -737,8 +754,8 @@ export function Teacher({ view, connected, connection, action, operation, action
             </button>
             <RoomGamePicker room={room} lessonName={lessonName} finished action={action} blocked={block} pending={operation?.endpoint === 'game'} />
           </div> : adventure && !lobby && !intro
-            ? <Suspense fallback={pauseButton}>
-              <AdventureControls view={view} command={command} blocked={block} pauseSpeaking={pauseButton} />
+            ? <Suspense>
+              <AdventureControls view={view} command={command} blocked={block} />
             </Suspense>
             : liveRound && relay
             ? <RelayTeacherControls view={view} blocked={block} pendingCommand={pendingCommand} command={command} />

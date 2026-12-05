@@ -1,3 +1,5 @@
+import { maxLessonCards } from './lesson.js'
+
 const messages = {
   PDF_SIZE: 'Tệp PDF vượt quá 100 MB. Cô chọn tệp nhỏ hơn nhé.',
   PDF_FORMAT: 'Tệp PDF không hợp lệ hoặc bị lỗi. Cô thử mở tệp trên máy rồi chọn lại.',
@@ -68,7 +70,7 @@ const messages = {
   CURRICULUM_PREVIEW_REQUIRED: 'Cô xem trước tệp Excel rồi xác nhận lại nhé.',
   CURRICULUM_IMAGE_FIELDS: 'Cô nhập tên ảnh và kiểm tra mã ảnh.',
   CURRICULUM_SELECTION: 'Cô kiểm tra lại bài học và nội dung phù hợp với trò đã chọn.',
-  LESSON_SIZE: 'Một bài có thể lưu tối đa 30 thẻ.',
+  LESSON_SIZE: `Một bài có thể lưu tối đa ${maxLessonCards} thẻ.`,
   LESSON_NAME: 'Tên bài dài tối đa 100 ký tự.',
   LESSON_NOTE: 'Chủ đề hoặc ghi chú dài tối đa 500 ký tự.',
   READ_PROMPT: 'Câu đọc cần nằm trên một dòng và dài tối đa 240 ký tự.',
@@ -225,9 +227,11 @@ export function roomRoute(path) {
 export function roomReportText({ report, lessonName, nameFor }) {
   const termText = ({ word, meaning }) => meaning ? word + ' (' + meaning + ')' : word
   const lines = ['Tổng kết · ' + lessonName]
+  const early = Number.isInteger(report.completedRounds)
+  if (early) lines.push(completedRoundsText(report))
   for (const player of report.players) {
-    const score = player.firstCorrect + '/' + report.totalWords + ' từ đúng ngay lần đầu'
-    const participation = player.participatedRounds + '/' + report.totalRounds + ' câu đã tham gia'
+    const score = player.firstCorrect + (early ? '' : '/' + report.totalWords) + ' từ đúng ngay lần đầu'
+    const participation = player.participatedRounds + (early ? '' : '/' + report.totalRounds) + ' câu đã tham gia'
     const mistakes = player.mistakes.length ? ' · Từ nhầm: ' + player.mistakes.map(termText).join(', ') : ''
     lines.push(nameFor(player) + ' · ' + score + ' · ' + participation + mistakes)
   }
@@ -235,4 +239,7 @@ export function roomReportText({ report, lessonName, nameFor }) {
     lines.push('Từ khó của cả lớp: ' + report.hardWords.map(item => termText(item.term)).join(', '))
   }
   return lines.join('\n')
+}
+export function completedRoundsText({ completedRounds, totalRounds }) {
+  return `${completedRounds} câu đã hoàn thành · ${totalRounds - completedRounds} câu bỏ qua`
 }

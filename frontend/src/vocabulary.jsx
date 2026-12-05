@@ -725,7 +725,7 @@ function LessonEditor({ lesson }) {
       oneToOne: query.has('oneToOne') ? query.get('oneToOne') === '1' : undefined,
       letters: {
         difficulty: ['EASY', 'NORMAL', 'HARD'].includes(query.get('difficulty')) ? query.get('difficulty') : 'EASY',
-        questionCount: /^[1-9][0-9]?$/.test(query.get('rounds') ?? '') ? Math.min(30, Number(query.get('rounds'))) : null,
+        questionCount: /^[1-9][0-9]{0,2}$/.test(query.get('rounds') ?? '') ? Math.min(maxLessonCards, Number(query.get('rounds'))) : null,
         showPicture: query.get('showPicture') !== '0',
       },
     }

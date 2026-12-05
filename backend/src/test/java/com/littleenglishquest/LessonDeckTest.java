@@ -6,15 +6,41 @@ import static org.assertj.core.api.Assertions.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockMultipartFile;
 import tools.jackson.databind.json.JsonMapper;
 
 class LessonDeckTest {
     @TempDir Path storage;
+
+    @ParameterizedTest
+    @ValueSource(ints = {31, 50, 100})
+    void largePictureWordLessonsCanBeSavedReopenedEditedAndPlayed(int size) {
+        var decks = new LessonDecks(new LessonImages(storage.toString()));
+        var json = JsonMapper.builder().build();
+        var lessons = new LessonStore(storage.toString(), json, Clock.systemUTC());
+        var cards = IntStream.range(0, size)
+            .mapToObj(index -> card("word " + index, "", Character.toString(0x1F300 + index), "")).toList();
+        var original = decks.draft(new Lesson.Draft("Words", "", cards));
+        var saved = lessons.create(original);
+        var reopened = new LessonStore(storage.toString(), json, Clock.systemUTC());
+        assertThat(reopened.get(saved.id()).draft()).isEqualTo(original);
+        var adjusted = new ArrayList<>(original.cards());
+        adjusted.set(size - 1, card("new final word", "", adjusted.getLast().picture().value(), ""));
+        var edited = reopened.update(saved.id(), saved.revision(), decks.draft(new Lesson.Draft("Edited", "", adjusted)));
+        var draft = lessons.get(edited.id()).draft();
+        assertThat(draft.cards()).containsExactlyElementsOf(adjusted);
+        var deck = decks.build(draft, PICTURE_WORD, 3);
+        assertThat(deck.questions()).extracting(GameDeck.Question::answerWord).containsExactlyElementsOf(adjusted.stream().map(Lesson.Card::word).toList());
+        assertThat(deck.questions()).allSatisfy(question -> assertThat(question.options()).hasSize(3));
+    }
 
     @Test
     void lessonsSavedBeforeRevisionsCanBeOpenedAndUpdated() throws Exception {

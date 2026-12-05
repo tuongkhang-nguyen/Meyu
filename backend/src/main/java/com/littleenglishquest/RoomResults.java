@@ -32,6 +32,7 @@ final class RoomResults {
     private final Map<String, Integer> findReveals = new HashMap<>();
     private final Map<String, History> histories = new LinkedHashMap<>();
     private final Set<UUID> learningAttempts = new HashSet<>();
+    private final Set<RecordedAttempt> unpublished = new HashSet<>();
 
     Participant remember(String sessionId, String avatar, String name, Instant joinedAt) {
         History existing = histories.get(sessionId);
@@ -44,8 +45,30 @@ final class RoomResults {
     }
 
     void record(String sessionId, Attempt attempt) {
-        histories.get(sessionId).attempts().add(new RecordedAttempt(attempt, null));
-        participate(sessionId, attempt.roundNumber());
+        addAttempt(sessionId, new RecordedAttempt(attempt, null));
+    }
+
+    void recordPending(String sessionId, Attempt attempt) {
+        var pending = new RecordedAttempt(attempt, null);
+        unpublished.add(pending);
+        addAttempt(sessionId, pending);
+    }
+
+    private void addAttempt(String sessionId, RecordedAttempt attempt) {
+        histories.get(sessionId).attempts().add(attempt);
+        participate(sessionId, attempt.legacy().roundNumber());
+    }
+
+    void publishPending(int round, int attempt) {
+        unpublished.removeIf(record -> record.legacy().roundNumber() == round && record.legacy().attemptNumber() == attempt);
+    }
+
+    void discardUnpublished() {
+        for (var history : histories.values()) {
+            history.attempts().removeIf(unpublished::contains);
+            history.participatedRounds().retainAll(history.legacyAttempts().stream().map(Attempt::roundNumber).toList());
+        }
+        unpublished.clear();
     }
 
     boolean recordLearning(String player, AdventureLearning.Attempt learning, Attempt legacy) {
@@ -130,6 +153,7 @@ final class RoomResults {
         findReveals.clear();
         findAttempts.clear();
         learningAttempts.clear();
+        unpublished.clear();
     }
 
     void reset(Map<String, Participant> players) {

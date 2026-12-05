@@ -47,7 +47,7 @@ export function TeacherPrimaryActions({ children, more }) {
   </div>
 }
 
-export function TeacherGameplayLayout({ children, roster, pointer, liveRound }) {
+export function TeacherGameplayLayout({ children, roster, pointer, speaking, finishEarly, liveRound }) {
   const [target, setTarget] = useState(null)
   return <ActionsTarget.Provider value={target}>
     <div className="teacher-workspace adaptive-teacher-workspace" data-live-round={liveRound}>
@@ -57,7 +57,9 @@ export function TeacherGameplayLayout({ children, roster, pointer, liveRound }) 
       </aside>
       <section className="teacher-control-panel" aria-label="Điều khiển trò chơi">
         <div className="teacher-control-actions" ref={setTarget} />
-        {pointer && <div className="teacher-control-tools">{pointer}</div>}
+        {(pointer || speaking || finishEarly) && <div className="teacher-control-tools">
+          {speaking}{pointer}{finishEarly}
+        </div>}
       </section>
     </div>
   </ActionsTarget.Provider>

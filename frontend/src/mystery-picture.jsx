@@ -3,7 +3,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { TeacherRoundActions } from './teacher-controls.jsx'
 import { Icon, Star } from './art.jsx'
 import { SpeakerButton } from './audio.jsx'
-import { Picture, TeacherGameHeader } from './play.jsx'
+import { Picture, TeacherGameHeader, TeacherSpeakingCue } from './play.jsx'
 import { fetchJson } from './room.js'
 import { wordKey } from './lesson.js'
 import './mystery-picture.css'
@@ -119,7 +119,7 @@ function useRevealTime(clock, receivedAt, active) {
   return { elapsed, animationFloor: (clock?.elapsedMs ?? 0) + Math.max(0, visibleSince - receivedAt) }
 }
 
-export function MysteryRound({ round, total, imageRoot, motion, connected = true, blocked, command, titleRef, buzz, choose, pupils, pointing, readOnly }) {
+export function MysteryRound({ round, total, imageRoot, motion, connected = true, blocked, command, titleRef, buzz, choose, pupils, pointing, readOnly, teacherSpeaking }) {
   const [rewardPupil, setRewardPupil] = useState('')
   const stopBell = useRef(null)
   useEffect(() => () => stopBell.current?.(), [])
@@ -195,6 +195,7 @@ export function MysteryRound({ round, total, imageRoot, motion, connected = true
           : buzzing || phase === 'TEACHER_PAUSED' ? 'Tạm dừng' : 'Đang mở hình'}</small>
       </div>}
     </header>
+    {teacherSpeaking && <TeacherSpeakingCue />}
     {command && answer}
     <div className={'mystery-stage' + (command ? ' teacher-game-stage' : '')}>
     <div className="mystery-board" style={titleRef ? frameStyle : undefined} data-small-tiles={!showNumbers || undefined}>

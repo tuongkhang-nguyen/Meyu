@@ -137,7 +137,7 @@ function ServiceStation({ view, adventure, avatar, choose, blocked, pendingChoic
   </section>
 }
 
-export function AdventureControls({ view, command, blocked, pauseSpeaking }) {
+export function AdventureControls({ view, command, blocked }) {
   const { room, round } = view
   const { telemetry, completedStations, stations, stationSize, stationAnswered, hint } = room.race.adventure
   const { phase, paused, waiting, lane } = telemetry
@@ -150,7 +150,6 @@ export function AdventureControls({ view, command, blocked, pauseSpeaking }) {
     {round ? <>
       {!revealed ? <>
         <button className="button primary" type="button" disabled={blocked} onClick={() => command('REVEAL')}>Công bố đáp án</button>
-        {pauseSpeaking}
         <button className="button secondary" type="button" disabled={blocked || hint} onClick={() => command('RACE_HINT')}>Gợi ý</button>
         {round.review ? <button className="button secondary" type="button" disabled={blocked}
           onClick={() => command('SKIP_ROUND')}>Bỏ qua ôn tập</button>

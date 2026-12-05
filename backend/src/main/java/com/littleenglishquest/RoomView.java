@@ -64,7 +64,12 @@ interface RoomView {
             this(id, avatar, name, joinedAt, firstCorrect, participatedRounds, mistakes, null, null);
         }
     }
-    record Report(int totalWords, int totalRounds, List<PlayerResult> players, List<HardWord> hardWords, LuckyWheel.Summary wheel) {
+    record Report(int totalWords, int totalRounds, List<PlayerResult> players, List<HardWord> hardWords, LuckyWheel.Summary wheel,
+                  Integer completedRounds) {
+        Report(int totalWords, int totalRounds, List<PlayerResult> players, List<HardWord> hardWords, LuckyWheel.Summary wheel) {
+            this(totalWords, totalRounds, players, hardWords, wheel, null);
+        }
+
         Report(int totalWords, int totalRounds, List<PlayerResult> players, List<HardWord> hardWords) {
             this(totalWords, totalRounds, players, hardWords, null);
         }

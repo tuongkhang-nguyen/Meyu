@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Animal, Icon, participantLabels } from './art.jsx'
-import { roomReportText } from './room.js'
+import { completedRoundsText, roomReportText } from './room.js'
 
 const joinedTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
@@ -33,6 +33,7 @@ export function ClassReport({ report, gameId, lessonName }) {
   const [manualCopy, setManualCopy] = useState(false)
   const copyField = useRef(null)
   const hasHardWords = report.hardWords.length > 0
+  const early = Number.isInteger(report.completedRounds)
   const labels = participantLabels(report.players)
   const names = new Map(report.players.map((player, index) => [player.id, labels[index]]))
   const text = roomReportText({ report, lessonName, nameFor: player => names.get(player.id) })
@@ -62,13 +63,14 @@ export function ClassReport({ report, gameId, lessonName }) {
   return <section className="panel class-report" aria-labelledby={titleId}>
     <header>
       <h2 id={titleId}><Icon name="users" size={22} /> Tổng kết của lớp</h2>
+      {early && <p>{completedRoundsText(report)}</p>}
       <p>Cô nhớ lưu tóm tắt trước khi đóng phòng.</p>
     </header>
     <div className="report-hard">
       <h3>Từ khó của cả lớp</h3>
       {hasHardWords ? <ul>{report.hardWords.slice(0, 3).map(({ term, mistakenPlayers }) => <li key={term.word}>
         <WordChip term={term} /><span>{mistakenPlayers > 0 ? mistakenPlayers + ' bé nhầm' : 'Cần thêm lượt luyện'}</span>
-      </li>)}</ul> : <p>Cả lớp đã vượt qua mọi từ.</p>}
+      </li>)}</ul> : <p>{early ? 'Chưa ghi nhận từ khó.' : 'Cả lớp đã vượt qua mọi từ.'}</p>}
     </div>
     <table>
       <thead><tr><th scope="col">Tên bé</th><th scope="col">Đã tham gia</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th>{report.players.some(player => player.findSummary) && <th scope="col">Kết quả tìm đồ vật</th>}</tr></thead>
@@ -76,8 +78,8 @@ export function ClassReport({ report, gameId, lessonName }) {
         <th scope="row">
           <ReportPupil player={player} name={names.get(player.id)} />
         </th>
-        <td className="report-participation">{player.participatedRounds}/{report.totalRounds} câu</td>
-        <td className="report-score">{player.firstCorrect}/{report.totalWords} từ <Icon name="check" size={16} />
+        <td className="report-participation">{player.participatedRounds}{early ? '' : '/' + report.totalRounds} câu</td>
+        <td className="report-score">{player.firstCorrect}{early ? '' : '/' + report.totalWords} từ <Icon name="check" size={16} />
           {player.rewards && <small className="report-rewards">{player.rewards.gameStars} sao · {player.rewards.score} điểm · Combo {player.rewards.highestCombo}</small>}
         </td>
         <td>{player.mistakes.length

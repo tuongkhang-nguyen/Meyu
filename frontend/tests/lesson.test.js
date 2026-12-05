@@ -20,3 +20,12 @@ test('pasting vocabulary reports long lines and the card limit', () => {
   assert.equal(result.tooLong, 1)
   assert.equal(result.overCapacity, 1)
 })
+
+test('pasting lesson vocabulary keeps all 31, 50 or 100 cards', () => {
+  for (const count of [31, 50, 100]) {
+    const words = Array.from({ length: count }, (_, index) => 'word ' + index)
+    const result = quickWords(words.slice(1).join('\n'), [words[0]])
+    assert.deepEqual(result.words, words.slice(1))
+    assert.equal(result.overCapacity, 0)
+  }
+})

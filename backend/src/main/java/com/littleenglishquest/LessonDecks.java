@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 class LessonDecks {
-    static final int MAX_CARDS = 30;
+    static final int MAX_CARDS = 200;
     private static final Set<String> ANIMALS = Set.of("a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8");
     private static final Pattern GRAPHEME = Pattern.compile("\\X");
     private static final Pattern SPACES = Pattern.compile("(?U)\\s+");
