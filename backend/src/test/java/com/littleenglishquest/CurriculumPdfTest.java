@@ -9,6 +9,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.io.SequenceInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -186,7 +187,7 @@ class CurriculumPdfTest {
         var store = store(images);
         assertEquals(plan.revision(), store.get("demo").revision());
         assertTrue(store.uploadedImageIds().isEmpty());
-        try (var files = Files.list(root.resolve("images"))) { assertEquals(0, files.count()); }
+        try (var files = Files.list(root.resolve("images"))) { assertEquals(1, files.count()); }
         assertNotNull(session.image("teacher", "demo", plan.id(), first.id()));
     }
 
@@ -437,7 +438,7 @@ class CurriculumPdfTest {
             var cut = ImageIO.read(images.get(asset.id()).toFile());
             assertEquals(0, cut.getRGB(0, 0) >>> 24);
             assertEquals(255, cut.getRGB(cut.getWidth() / 2, cut.getHeight() / 2) >>> 24);
-            try (var files = Files.list(root.resolve("images"))) { assertEquals(2, files.count()); }
+            try (var files = Files.list(root.resolve("images"))) { assertEquals(3, files.count()); }
             var digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
             assertEquals(ObjectImage.Status.ORIGINAL_TRANSPARENT, images.objectImage(asset.id(), digest).status());
             var next = service.reanalyze("teacher", "demo", preview.id(), new CurriculumPdfImports.Scope("unit1", 1, 1, true));
@@ -510,7 +511,18 @@ class CurriculumPdfTest {
     }
 
     private CurriculumPdfImports setup(LessonImages images) {
+        return setup(images, new DataMaintenance(root.toString()));
+    }
+
+    private CurriculumPdfImports setup(LessonImages images, DataMaintenance maintenance) {
         var store = store(images);
+        var original = new ByteArrayOutputStream();
+        try {
+            ImageIO.write(new BufferedImage(24, 24, BufferedImage.TYPE_INT_RGB), "png", original);
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        }
+        String oldId = images.storePdfImage(original.toByteArray()).id().toString();
         store.save(new Curriculum.Book(0, row(Map.of("curriculum_code", "demo", "title", "Example")), Map.of(
             "Units", List.of(row(Map.of("unit_code", "unit1", "unit_number", "1", "title", "Toys", "unit_type", "STANDARD", "sort_order", "1")),
                 row(Map.of("unit_code", "unit2", "unit_number", "2", "title", "School", "unit_type", "STANDARD", "sort_order", "2"))),
@@ -519,8 +531,25 @@ class CurriculumPdfTest {
             "Vocabulary", List.of(row(Map.of("vocabulary_code", "toy-one", "word", "toy car", "meaning", "Giữ nguyên"), "one"),
                 row(Map.of("vocabulary_code", "toy-two", "word", "toy car"), "two"),
                 row(Map.of("vocabulary_code", "car", "word", "car"), "one"),
-                row(Map.of("vocabulary_code", "old", "word", "carpet", "image_key", "old-key"), "one")))));
-        return new CurriculumPdfImports(store, clock);
+                row(Map.of("vocabulary_code", "old", "word", "carpet", "image_key", oldId), "one")))));
+        return new CurriculumPdfImports(store, clock, maintenance);
+    }
+
+    @Test
+    void rejectsPdfPreviewFromAnOlderGenerationEvenWithTheSameRevision() throws Exception {
+        var maintenance = new DataMaintenance(root.toString());
+        var images = new LessonImages(root.toString());
+        try (var service = setup(images, maintenance)) {
+            var preview = preview(service, "unit1", 3, 3);
+            var write = maintenance.lock.writeLock();
+            write.lock();
+            try { maintenance.rotateGeneration(); }
+            finally { write.unlock(); }
+            var error = assertThrows(RoomError.class, () -> service.commit("teacher", "demo", preview.id(),
+                new CurriculumPdfImports.Confirm(preview.revision(), false, List.of())));
+            assertEquals("STORAGE_GENERATION_CONFLICT", error.code);
+            assertEquals(preview.revision(), store(images).get("demo").revision());
+        }
     }
 
     private static Curriculum.Row row(Map<String, String> values, String... lessons) {

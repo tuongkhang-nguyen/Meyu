@@ -4,12 +4,13 @@ import { CatalogSearch, CatalogStatus, LessonCover } from './catalog-ui.jsx'
 import { ExcelImport } from './excel-import.jsx'
 import { Picture, RoundGame, vocabularyModes } from './play.jsx'
 import { LetterOptions, MissingLettersPreview } from './missing-letters.jsx'
-import { fetchJson, maxDisplayName, messageFor } from './room.js'
+import { fetchJson, generationOf, maxDisplayName, messageFor } from './room.js'
 import { lessonGames, roomOpeningOptions } from './website.jsx'
 import { RevealOptions } from './reveal-options.jsx'
 import { teachingDefaults } from './website-preferences.js'
 import { WebsiteSettingsPage } from './website-settings.jsx'
 import { ValidationDialog } from './validation-dialog.jsx'
+import { TeacherActionMenu } from './teacher-controls.jsx'
 import { go, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
 import { curriculumApi, gamesPath, studyPath } from './curriculum-data.js'
 import { ImagePicker } from './image-picker.jsx'
@@ -176,6 +177,7 @@ export function TeacherLibrary({ lessonId, websitePage = false }) {
     }
   }
 
+  const showUnlock = settings?.supportsLibrary && settings.requiresAccessCode && settings.canUnlock !== false && !settings.child
   return <main className={'shell room-content vocabulary-editor workspace-shell' + (!lessonId && !websitePage ? ' workspace-wide catalog-shell' : '') +
     (websitePage ? ' workspace-wide' : '') +
     (websitePage ? ' settings-workspace' : '')}>
@@ -184,12 +186,12 @@ export function TeacherLibrary({ lessonId, websitePage = false }) {
         {websitePage ? <WebsiteSettingsPage /> : lessonId ? <OpenLesson key={lessonId} id={lessonId} />
           : view === 'curricula' ? <CurriculumLibrary />
             : view === 'study' ? <TeachingWorkflow QuickRoom={QuickRoom} />
-              : view === 'games' ? <GameLibrary /> : <LibraryList />}
+              : view === 'games' ? <GameLibrary /> : <LibraryList menuRoute={url} />}
       </Suspense>
     </>
       : !settings && !error ? <p role="status">{websitePage ? 'Đang mở cài đặt…' : 'Đang mở thư viện…'}</p> : <>
       <div className="page-heading"><h1>{websitePage ? 'Cài đặt website' : 'Thư viện bài học'}</h1><a className="button quiet" href="/">Về trang chủ</a></div>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && !(websitePage && showUnlock) && <p className="error" role="alert">{error}</p>}
       {!settings && error && <button type="button" className="button secondary" onClick={() => {
         setError('')
         setOpeningAttempt(attempt => attempt + 1)
@@ -199,19 +201,22 @@ export function TeacherLibrary({ lessonId, websitePage = false }) {
         Trình duyệt này đang dùng phiên học sinh. Cô mở trang chủ bằng cửa sổ ẩn danh hoặc hồ sơ trình duyệt khác để bắt đầu buổi học.
       </p>}
       {settings?.canUnlock === false && !settings.child && <p className="error" role="alert">{messageFor('TEACHER_ACCESS_UNCONFIGURED')}</p>}
-      {settings?.supportsLibrary && settings.requiresAccessCode && settings.canUnlock !== false && !settings.child && <form className="panel library-unlock" onSubmit={unlock}>
+      {showUnlock && <form className="panel library-unlock" onSubmit={unlock}>
         <label className="access-code">Mã giáo viên
           <input type="password" required autoComplete="off" value={accessCode}
+            aria-describedby={websitePage && error ? 'settings-access-error' : undefined}
             onChange={event => setAccessCode(event.target.value)} />
         </label>
+        {websitePage && error && <p id="settings-access-error" className="error" role="alert">{error}</p>}
         <button className="button primary" disabled={busy}>Xác nhận mã <Icon name="arrow" /></button>
       </form>}
     </>}
   </main>
 }
 
-function LibraryList() {
+function LibraryList({ menuRoute }) {
   const [lessons, setLessons] = useState(null)
+  const generation = useRef()
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
   const [roomFor, setRoomFor] = useState(null)
@@ -220,7 +225,10 @@ function LibraryList() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchJson(endpoint, undefined, controller.signal).then(setLessons).catch(failure => {
+    fetchJson(endpoint, undefined, controller.signal).then(items => {
+      generation.current = generationOf(items)
+      setLessons(items)
+    }).catch(failure => {
       if (!controller.signal.aborted) setError(failure.message)
     })
     return () => controller.abort()
@@ -234,18 +242,19 @@ function LibraryList() {
     setError('')
     try {
       if (operation === 'delete') {
-        await fetchJson(endpoint + '/' + lesson.id + '/delete', {})
+        await fetchJson(endpoint + '/' + lesson.id + '/delete', { revision: lesson.revision }, undefined, generation.current)
         setLessons(current => current.filter(item => item.id !== lesson.id))
         setRoomFor(current => current === lesson.id ? null : current)
       } else {
         const created = operation === 'create'
-          ? await fetchJson(endpoint, emptyDraft)
-          : await fetchJson(endpoint + '/' + lesson.id + '/duplicate', {})
+          ? await fetchJson(endpoint, emptyDraft, undefined, generation.current)
+          : await fetchJson(endpoint + '/' + lesson.id + '/duplicate', {}, undefined, generation.current)
         if (operation === 'duplicate') rememberLessonGame(created.id, lessonGamePreference(lesson.id))
         go('/lessons/' + created.id)
       }
     } catch (failure) {
-      setError(failure.message)
+      setError(operation === 'delete' && failure.code === 'LESSON_CHANGED'
+        ? 'Bài học này đã được cập nhật. Cô vui lòng tải lại danh sách trước khi xóa.' : failure.message)
     } finally {
       setWorking(false)
     }
@@ -276,7 +285,7 @@ function LibraryList() {
     }
   }
 
-  if (importedDraft) return <LessonEditor lesson={importedDraft} />
+  if (importedDraft) return <LessonEditor lesson={importedDraft} generation={generation.current} />
 
   const matching = lessons?.filter(lesson => [lesson.name, lesson.note].filter(Boolean).join(' ')
     .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
@@ -288,7 +297,8 @@ function LibraryList() {
           setImportedDraft({ draft: { ...emptyDraft, name, cards } })
           window.scrollTo(0, 0)
         }} />
-        <button type="button" className={'button ' + (roomFor ? 'secondary' : 'primary')} disabled={working} onClick={() => change('create')}>
+        <button type="button" className={'button ' + (roomFor ? 'secondary' : 'primary')} disabled={working || !lessons}
+          onClick={() => change('create')}>
           <Icon name="plus" /> Bài học mới
         </button>
       </div>
@@ -296,16 +306,17 @@ function LibraryList() {
     {Boolean(lessons?.length) && <div className="catalog-toolbar">
       <CatalogSearch label="Tìm bài học của tôi" value={query} onChange={setQuery} />
     </div>}
-    {error && <p className="error" role="alert">{error}</p>}
+    {error && <p className="error" role="alert">{error} <button type="button" className="button quiet"
+      onClick={() => location.reload()}>Tải lại danh sách</button></p>}
     {!lessons && !error && <CatalogStatus loading>Đang tải bài học…</CatalogStatus>}
     {matching?.length === 0 && <CatalogStatus>{lessons.length ? 'Không tìm thấy bài học phù hợp.' : 'Bắt đầu bằng một bài học mới.'}</CatalogStatus>}
-    {Boolean(matching?.length) && <ul className="catalog-grid">{matching.map(lesson => <LibraryLesson key={lesson.id} lesson={lesson} busy={working}
+    {Boolean(matching?.length) && <ul className="catalog-grid">{matching.map(lesson => <LibraryLesson key={lesson.id} lesson={lesson} busy={working} menuRoute={menuRoute}
       open={roomFor === lesson.id} onToggle={() => setRoomFor(roomFor === lesson.id ? null : lesson.id)}
       onChange={operation => change(operation, lesson)} openRoom={settings => createRoom(lesson, settings)} />)}</ul>}
   </section>
 }
 
-function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom }) {
+function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom, menuRoute }) {
   function opening() {
     const requested = new URLSearchParams(location.search).get('game')
     const next = lessonGamePreference(lesson.id)
@@ -347,16 +358,14 @@ function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom }) {
     <div className="lesson-list-actions">
       <button type="button" className="button secondary lesson-room-launch" disabled={busy} aria-expanded={open}
         onClick={() => { if (!open) setSettings(opening()); onToggle() }}>Tạo phòng <Icon name="arrow" size={17} /></button>
-      <details className="lesson-menu">
-        <summary className="button quiet" aria-label={'Thao tác bài ' + name}><Icon name="more" /></summary>
-        <div className="lesson-menu-actions">
-          <a className="button quiet" href={href}>Mở bài</a>
-          {lesson.cardCount >= 2 && <a className="button quiet"
-            href={studyPath({ game: 'FIND_OBJECTS', source: 'lessons', saved: lesson.id, configure: '1' })}>Chơi Tìm đồ vật</a>}
-          <button type="button" className="button quiet" disabled={busy} onClick={() => onChange('duplicate')}>Nhân bản</button>
-          <button type="button" className="button quiet danger-action" disabled={busy} onClick={() => onChange('delete')}>Xóa</button>
-        </div>
-      </details>
+      <TeacherActionMenu key={menuRoute} label={'Thao tác bài ' + name} buttonClass="button quiet lesson-menu-trigger"
+        popupClass="lesson-action-popup" triggerContent={<Icon name="more" />}>
+        <a className="button quiet" href={href}>Mở bài</a>
+        {lesson.cardCount >= 2 && <a className="button quiet"
+          href={studyPath({ game: 'FIND_OBJECTS', source: 'lessons', saved: lesson.id, configure: '1' })}>Chơi Tìm đồ vật</a>}
+        <button type="button" className="button quiet" disabled={busy} onClick={() => onChange('duplicate')}>Nhân bản</button>
+        <button type="button" className="button quiet danger-action" disabled={busy} onClick={() => onChange('delete')}>Xóa</button>
+      </TeacherActionMenu>
     </div>
     {open && <QuickRoom busy={busy} cardCount={lesson.cardCount} sentenceLessonId={lesson.id} settings={settings} updateSettings={updateSettings}
       {...(checkPictures && { pictureStatus })} openRoom={openRoom} />}
@@ -708,7 +717,7 @@ function ReadinessChecklist({ checks, minimum, lessonName, ready, sentenceFrame,
   </details>
 }
 
-function LessonEditor({ lesson }) {
+function LessonEditor({ lesson, generation = generationOf(lesson) }) {
   const hostDialog = useRef(null)
   const [name, setName] = useState(lesson.draft.name)
   const [note, setNote] = useState(lesson.draft.note)
@@ -853,7 +862,7 @@ function LessonEditor({ lesson }) {
     const play = { draft, ...settings, ...(mode === 'WORD_RACE' && { raceSettings: roomOptions.raceSettings, raceQuestions: roomOptions.raceQuestions }) }
     try {
       if (operation === 'save') {
-        const saved = await fetchJson(url, lessonId ? { draft, revision } : draft)
+        const saved = await fetchJson(url, lessonId ? { draft, revision } : draft, undefined, generation)
         setRevision(saved.revision)
         setConflict(false)
         if (!lessonId) {
@@ -873,7 +882,7 @@ function LessonEditor({ lesson }) {
       } else {
         let roomEndpoint = url + '/rooms'
         if (!lessonId) {
-          const saved = await fetchJson(endpoint, draft)
+          const saved = await fetchJson(endpoint, draft, undefined, generation)
           rememberLessonGame(saved.id, { mode, choiceCount })
           setLessonId(saved.id)
           setRevision(saved.revision)
@@ -882,13 +891,13 @@ function LessonEditor({ lesson }) {
         }
         const view = await fetchJson(roomEndpoint, {
           ...(lessonId && dirty ? { ...play, revision } : settings), teacherName, ...roomOptions,
-        })
+        }, undefined, generation)
         go('/teacher/' + view.room.code, { saved: true })
       }
     } catch (failure) {
       if (validation?.signal.aborted) return
-      if (failure.code === 'LESSON_CHANGED') {
-        setConflict(true)
+      if (['LESSON_CHANGED', 'STORAGE_GENERATION_CONFLICT'].includes(failure.code)) {
+        setConflict(failure.code)
         return
       }
       if (failure.issues?.length) {
@@ -911,8 +920,8 @@ function LessonEditor({ lesson }) {
     setValidationError(null)
   }} cards={cards} />
   const conflictNotice = conflict && <div className="panel">
-    <p className="error" role="alert">{messageFor('LESSON_CHANGED')}</p>
-    <a className="button secondary" href={'/lessons/' + lessonId} target="_blank" rel="noopener">
+    <p className="error" role="alert">{messageFor(conflict)}</p>
+    <a className="button secondary" href={lessonId ? '/lessons/' + lessonId : '/lessons'} target="_blank" rel="noopener">
       Tải phiên bản mới trong tab khác
     </a>
   </div>

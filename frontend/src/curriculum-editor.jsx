@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { assetUrl, choiceNames, codeOf, curriculumApi, fieldNames, groupNames, keys, labelOf, lessonRows, ordered, pdfCropFields, pdfSourceFields, pdfUploadLimit, rowsOf } from './curriculum-data.js'
-import { fetchJson } from './room.js'
+import { fetchJson, generationOf } from './room.js'
 import { CardImage } from './card-image.jsx'
 import { UnitCover } from './unit-cover.jsx'
 import { Icon } from './art.jsx'
@@ -244,7 +244,9 @@ export function RowEditor({ book, unit, sheet, row, defaults, assets, imageLibra
           <summary>{vocabularyEditor && <Icon name="down" size={18} />}Thông tin thêm</summary>
           <div className="curriculum-fields">{details.map(renderField)}</div>
         </details>}
-      {error && <p className="error" role="alert">{error.issues?.[0]?.message ?? error.message}</p>}
+      {error && <p className="error" role="alert">{error.issues?.[0]?.message ?? error.message}
+        {error.code === 'STORAGE_GENERATION_CONFLICT' && <button type="button" className="button quiet"
+          onClick={() => location.reload()}>Tải lại dữ liệu</button>}</p>}
       <div className="create-actions">
         <button type="button" className="button secondary" disabled={busy || uploading} onClick={dismiss}>Hủy</button>
         <button type="submit" className="button primary" disabled={busy || uploading}>
@@ -258,7 +260,7 @@ export function RowEditor({ book, unit, sheet, row, defaults, assets, imageLibra
   </CurriculumDialog>
 }
 
-export function CurriculumImport({ onImported, onClose, metadataBook }) {
+export function CurriculumImport({ onImported, onClose, metadataBook, generation = generationOf(metadataBook) }) {
   const [file, setFile] = useState(null)
   const [sourcePdf, setSourcePdf] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -272,7 +274,7 @@ export function CurriculumImport({ onImported, onClose, metadataBook }) {
     setError(null)
     try {
       if (preview) {
-        const book = await fetchJson(curriculumApi + '/import/commit', { token: preview.token })
+        const book = await fetchJson(curriculumApi + '/import/commit', { token: preview.token }, undefined, generationOf(preview))
         onImported(book, event.nativeEvent.submitter?.value === 'pdf')
         onClose()
       } else {
@@ -289,11 +291,11 @@ export function CurriculumImport({ onImported, onClose, metadataBook }) {
         }
         const endpoint = metadataBook
           ? '/' + encodeURIComponent(metadataBook.info.fields.curriculum_code) + '/pdf-metadata/preview' : '/import/preview'
-        setPreview(await fetchJson(curriculumApi + endpoint, form))
+        setPreview(await fetchJson(curriculumApi + endpoint, form, undefined, generation))
       }
     } catch (failure) {
       setError(failure)
-      if (failure.code === 'CURRICULUM_CHANGED' || failure.code === 'CURRICULUM_PREVIEW_REQUIRED') setPreview(null)
+      if (['CURRICULUM_CHANGED', 'CURRICULUM_PREVIEW_REQUIRED', 'STORAGE_GENERATION_CONFLICT'].includes(failure.code)) setPreview(null)
     } finally {
       setBusy(false)
     }

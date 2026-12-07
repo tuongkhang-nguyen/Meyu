@@ -112,7 +112,8 @@ class LessonStore {
         return create(new Lesson.Draft(fitName(name, 100 - suffix.length()) + suffix, original.note(), original.cards()));
     }
 
-    synchronized void delete(UUID id) {
+    synchronized void delete(UUID id, Long revision) {
+        requireRevision(id, revision);
         try {
             if (!Files.deleteIfExists(lessonPath(id))) {
                 throw new RoomError(NOT_FOUND, "LESSON_NOT_FOUND");
@@ -140,6 +141,7 @@ class LessonStore {
     }
 
     private Lesson write(Lesson lesson) {
+        ImageReferences.validateLesson(lesson.draft(), id -> LessonImages.exists(directory.resolveSibling("images"), id));
         try {
             Files.createDirectories(directory);
             Path temporary = Files.createTempFile(directory, "lesson-", ".tmp");

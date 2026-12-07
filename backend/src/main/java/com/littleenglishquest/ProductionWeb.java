@@ -20,8 +20,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 class ProductionWeb {
     private final ApplicationAvailability availability;
+    private final DataMaintenance storage;
 
-    ProductionWeb(ApplicationAvailability availability, @Value("${quest.teacher-access-code}") String accessCode,
+    ProductionWeb(ApplicationAvailability availability, DataMaintenance storageMaintenance, @Value("${quest.teacher-access-code}") String accessCode,
                   @Value("${QUEST_PUBLIC_ORIGIN:}") String publicOrigin, @Value("${QUEST_DEV_TUNNEL_ORIGIN:}") String tunnel,
                   @Value("${quest.data-dir}") String dataDir) {
         if (accessCode.isBlank()) throw new IllegalStateException("TEACHER_ACCESS_CODE is required in production");
@@ -41,11 +42,12 @@ class ProductionWeb {
             throw new IllegalStateException("QUEST_DATA_DIR must be writable by the application");
         }
         this.availability = availability;
+        this.storage = storageMaintenance;
     }
 
     @GetMapping("/healthz")
     ResponseEntity<Map<String, String>> health() {
-        boolean ready = availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC;
+        boolean ready = storage.startupReady() && availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC;
         return ResponseEntity.status(ready ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
             .cacheControl(CacheControl.noStore()).body(Map.of("status", ready ? "UP" : "NOT_READY"));
     }

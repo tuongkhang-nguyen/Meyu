@@ -40,6 +40,10 @@ class WebsiteSettingsStore {
         }
     }
 
+    synchronized void invalidate() {
+        current = null;
+    }
+
     private WebsiteSettings save(WebsiteSettings draft) {
         WebsiteSettings next = validate(draft);
         try {
@@ -83,6 +87,10 @@ class WebsiteSettingsStore {
     }
 
     private WebsiteSettings validate(WebsiteSettings draft) {
+        return validate(draft, logos);
+    }
+
+    static WebsiteSettings validate(WebsiteSettings draft, Path logos) {
         if (draft == null || draft.branding() == null) {
             throw invalid("WEBSITE_SETTINGS_INVALID");
         }

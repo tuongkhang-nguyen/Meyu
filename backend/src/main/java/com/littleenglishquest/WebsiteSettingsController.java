@@ -49,6 +49,7 @@ class WebsiteSettingsController {
     @PostMapping("/manage/reset")
     ResponseEntity<WebsiteSettings> reset(HttpServletRequest request, @RequestBody Reset reset) {
         requireTeacherMutation(request);
+        DataMaintenance.requireGeneration(request);
         var defaults = WebsiteSettings.defaults();
         return ok(switch (reset.group()) {
             case "appearance" -> settings.saveLook(defaults.look());
@@ -60,12 +61,14 @@ class WebsiteSettingsController {
     @PostMapping("/manage/details")
     ResponseEntity<WebsiteSettings> saveDetails(HttpServletRequest request, @RequestBody WebsiteSettings.Identity identity) {
         requireTeacherMutation(request);
+        DataMaintenance.requireGeneration(request);
         return ok(settings.saveIdentity(identity));
     }
 
     @PostMapping("/manage/appearance")
     ResponseEntity<WebsiteSettings> saveLook(HttpServletRequest request, @RequestBody WebsiteSettings.Look look) {
         requireTeacherMutation(request);
+        DataMaintenance.requireGeneration(request);
         return ok(settings.saveLook(look));
     }
 

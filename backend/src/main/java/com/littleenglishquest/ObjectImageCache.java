@@ -40,6 +40,11 @@ final class ObjectImageCache {
         this.version = version;
     }
 
+    void invalidate() {
+        synchronized (validated) { validated.clear(); }
+        synchronized (writeFailures) { writeFailures.clear(); }
+    }
+
     Asset prepare(Path original, String fingerprint) {
         return prepare(original, fingerprint, true);
     }

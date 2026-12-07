@@ -182,6 +182,19 @@
 .catalog-managed-lesson[data-expanded] { grid-column: 1 / -1; }
 .catalog-managed-lesson[data-expanded] > .catalog-cover { width: min(100%, 15rem); }
 .catalog-managed-lesson .lesson-list-actions { justify-self: stretch; justify-content: space-between; flex-wrap: wrap; }
+.lesson-menu-trigger { min-inline-size: 44px; }
+.catalog-managed-lesson:has(.lesson-action-popup:popover-open) .lesson-menu-trigger {
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface-raised));
+  border-color: var(--brand);
+}
+.lesson-action-popup { inline-size: max-content; min-inline-size: min(12rem, calc(100vw - 16px)); overflow: auto; }
+.lesson-action-popup .button {
+  inline-size: 100%; min-block-size: 44px; padding: .5rem .75rem;
+  justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere;
+}
+.lesson-action-popup .button:focus-visible, .lesson-menu-trigger:focus-visible {
+  outline: 2px solid var(--brand); outline-offset: -2px;
+}
 .catalog-page .curriculum-save-status:empty { display: none; }
 .catalog-card .curriculum-card-actions { grid-template-columns: minmax(0, 1fr) auto; }
 .catalog-card .curriculum-card-actions > a { white-space: normal; }

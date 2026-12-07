@@ -33,6 +33,7 @@ class LessonController {
     record RaceOptionsRequest(Curriculum.Selection curriculum, UUID lessonId, Lesson.Draft draft) {}
     record SentenceSource(UUID lessonId, Lesson.Draft draft) {}
     record UpdateRequest(Lesson.Draft draft, Long revision) {}
+    record DeleteRequest(Long revision) {}
     record Preview(GameDeck.Mode mode, int totalRounds, RoomView.Round round, String answer,
                    String answerWord, String prompt, String answerMeaning, String answerPrompt,
                    Lesson.Picture answerPicture, MissingLetters.Settings lettersSettings, boolean usingDefaultImages,
@@ -75,6 +76,7 @@ class LessonController {
     @PostMapping
     ResponseEntity<Lesson> create(HttpServletRequest request, @RequestBody Lesson.Draft body) {
         requireTeacherMutation(request);
+        DataMaintenance.requireGeneration(request);
         return created(lessons.create(decks.draft(body)));
     }
 
@@ -87,6 +89,7 @@ class LessonController {
     @PostMapping("/{id}")
     ResponseEntity<Lesson> update(HttpServletRequest request, @PathVariable UUID id, @RequestBody UpdateRequest body) {
         requireTeacherMutation(request);
+        DataMaintenance.requireGeneration(request);
         lessons.requireRevision(id, body.revision());
         return ok(lessons.update(id, body.revision(), decks.draft(body.draft())));
     }
@@ -94,13 +97,16 @@ class LessonController {
     @PostMapping("/{id}/duplicate")
     ResponseEntity<Lesson> duplicate(HttpServletRequest request, @PathVariable UUID id) {
         requireTeacherMutation(request);
+        DataMaintenance.requireGeneration(request);
         return created(lessons.duplicate(id));
     }
 
     @PostMapping("/{id}/delete")
-    ResponseEntity<Map<String, Boolean>> delete(HttpServletRequest request, @PathVariable UUID id) {
+    ResponseEntity<Map<String, Boolean>> delete(HttpServletRequest request, @PathVariable UUID id,
+                                               @RequestBody(required = false) DeleteRequest body) {
         requireTeacherMutation(request);
-        lessons.delete(id);
+        DataMaintenance.requireGeneration(request);
+        lessons.delete(id, body == null ? null : body.revision());
         return ok(Map.of("deleted", true));
     }
 
@@ -172,7 +178,10 @@ class LessonController {
     ResponseEntity<RoomView> createRoom(HttpServletRequest request, @PathVariable UUID id, @RequestBody PlayRequest body) {
         String teacher = requireTeacherMutation(request);
         String teacherName = RoomService.normalizeName(body.teacherName());
-        if (body.draft() != null) lessons.requireRevision(id, body.revision());
+        if (body.draft() != null) {
+            DataMaintenance.requireGeneration(request);
+            lessons.requireRevision(id, body.revision());
+        }
         var draft = LessonDecks.normalize(body.draft() == null ? lessons.get(id).draft() : body.draft());
         var deck = buildPlayDeck(draft, body).withRaceSource(WordRace.Source.lesson(id))
             .withMysterySettings(body.mystery()).withFindSettings(body.findObjects()).withWheelSettings(body.wheel());

@@ -28,18 +28,7 @@ class LessonDecks {
 
     Lesson.Draft draft(Lesson.Draft input) {
         Lesson.Draft draft = normalize(input);
-        List<Lesson.Issue> issues = new ArrayList<>();
-        for (int i = 0; i < draft.cards().size(); i++) {
-            Lesson.Picture picture = draft.cards().get(i).picture();
-            if (picture != null && picture.kind() == Lesson.PictureKind.UPLOAD) {
-                try {
-                    images.get(UUID.fromString(picture.value()));
-                } catch (RoomError error) {
-                    issues.add(new Lesson.Issue(i, "picture", error.code));
-                }
-            }
-        }
-        check(issues);
+        ImageReferences.validateLesson(draft, images::exists);
         return draft;
     }
 

@@ -9,7 +9,7 @@ import { draftChecklist, gameReadiness, lessonDefaults, lessonGamePreference, ma
 import { go, restoreScroll, useRouteUrl } from './navigation.js'
 import { PlaygroundPreview, playgroundGame } from './playground.jsx'
 import { vocabularyModes } from './play.jsx'
-import { fetchJson } from './room.js'
+import { fetchJson, generationOf } from './room.js'
 import { ValidationDialog } from './validation-dialog.jsx'
 import { UnitCollection } from './unit-collection.jsx'
 import { GamePreview } from './game-preview.jsx'
@@ -262,7 +262,7 @@ function StudyUnit({ QuickRoom, book, unit, game, pickedGame, initialLesson, cho
     if (saveStatus?.pending || !saveCards.length || saveCards.length > maxLessonCards) return
     setSaveStatus({ pending: true })
     try {
-      const saved = await fetchJson('/api/lessons', { name: labelOf(lesson ?? unit), cards: saveCards })
+      const saved = await fetchJson('/api/lessons', { name: labelOf(lesson ?? unit), cards: saveCards }, undefined, generationOf(book))
       go('/lessons/' + saved.id)
     } catch (error) {
       setSaveStatus({ error: error.message })

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { CardImage } from './card-image.jsx'
 import { assetUrl, availableRows, curriculumApi, labelOf, ordered, pdfUploadLimit, rowsOf } from './curriculum-data.js'
 import { CurriculumDialog } from './curriculum-editor.jsx'
-import { fetchJson, RequestError } from './room.js'
+import { fetchJson, generationOf, rememberGeneration, RequestError, storageGenerationHeader } from './room.js'
 
 const labels = {
   pending: 'Chờ kiểm tra',
@@ -174,9 +174,10 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
       const destination = session.current
         ? session.current + '/analyze' + (requestId ? '?requestId=' + requestId : '') : endpoint + '?' + params
       const response = await fetch(destination, {
-        method: 'POST', signal, ...(session.current
-          ? { body: JSON.stringify(scope), headers: { 'Content-Type': 'application/json' } }
-          : { body: file, headers: { 'Content-Type': 'application/pdf' } }),
+        method: 'POST', signal,
+        body: session.current ? JSON.stringify(scope) : file,
+        headers: { 'Content-Type': session.current ? 'application/json' : 'application/pdf',
+          [storageGenerationHeader]: generationOf(currentBook) },
       })
       const data = await response.json().catch(() => null)
       if (!response.ok || !data?.id) throw new RequestError(data?.code ?? ({ 413: 'PDF_SIZE', 504: 'PDF_TIMEOUT' }[response.status] || 'PDF_RESOURCE'))
@@ -188,7 +189,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
       setConfiguring(false)
       setFilterUnit(unit)
       setBackgrounds(new Map((data.backgrounds ?? []).map(item => [candidateKey(item.ref.vocabulary, item.ref.candidate), item])))
-      setPreview(data)
+      setPreview(rememberGeneration(data, response.headers.get(storageGenerationHeader)))
     } catch (failure) {
       if (failure.code === 'PDF_SESSION') session.current = null
       setError(failure instanceof RequestError ? failure.message : new RequestError(signal.aborted ? 'PDF_TIMEOUT' : 'NETWORK').message)
@@ -391,7 +392,9 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
     setError('')
     try {
       const result = await fetchJson(importUrl + '/commit', { revision: preview.revision, replace: confirmReplace && replacing, useCover,
-        picks: chosen.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match) })) })
+        picks: chosen.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match) })) },
+        undefined, generationOf(preview))
+      rememberGeneration(result.book, generationOf(result))
       setCurrentBook(result.book)
       setSaved(result)
       onSaved(result.book)

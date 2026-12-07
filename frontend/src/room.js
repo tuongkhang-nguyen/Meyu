@@ -1,6 +1,39 @@
 import { maxLessonCards } from './lesson.js'
 
 const messages = {
+  BACKUP_BUSY: 'Meyu đang xử lý hoặc có thay đổi dữ liệu. Cô thử lại sau nhé.',
+  BACKUP_INVALID: 'Tệp sao lưu không hợp lệ hoặc có dữ liệu, hình ảnh bị thiếu.',
+  BACKUP_VERSION: 'Phiên bản tệp sao lưu này chưa tương thích với Meyu.',
+  BACKUP_CHECKSUM: 'Nội dung tệp sao lưu đã thay đổi hoặc bị lỗi.',
+  BACKUP_LIMIT: 'Tệp sao lưu vượt giới hạn dung lượng hoặc số tệp.',
+  BACKUP_DISK: 'Máy chủ không còn đủ dung lượng trống cho thao tác này.',
+  BACKUP_IO: 'Meyu gặp lỗi khi đọc hoặc ghi dữ liệu sao lưu.',
+  BACKUP_TIMEOUT: 'Thao tác sao lưu hoặc khôi phục đã quá thời gian.',
+  BACKUP_TICKET: 'Lượt tải hoặc kiểm tra tệp đã hết hạn. Cô thử lại nhé.',
+  BACKUP_CONFIRM: 'Cô cần xác nhận thay thế dữ liệu hiện tại.',
+  BACKUP_ACTIVE_WORK: 'Cô đóng các phòng học đang mở và hoàn tất hoặc hủy lượt nhập PDF trước khi khôi phục.',
+  BACKUP_ROLLED_BACK: 'Khôi phục chưa hoàn tất. Máy chủ đã trả lại dữ liệu cũ.',
+  BACKUP_RECOVERY_REQUIRED: 'Một lượt khôi phục bị gián đoạn. Cô vào Sao lưu & Khôi phục để xử lý trước khi chỉnh sửa.',
+  CLOUD_BACKUP_DISABLED: 'Sao lưu Google Drive đang tắt.',
+  CLOUD_BACKUP_NOT_CONFIGURED: 'Máy chủ chưa có đủ cấu hình Google Drive.',
+  CLOUD_BACKUP_BUSY: 'Một thao tác với Google Drive đang diễn ra.',
+  CLOUD_BACKUP_ACTIVE_WORK: 'Cô đóng phòng học và hoàn tất hoặc hủy lượt nhập PDF trước khi sao lưu lên Google Drive.',
+  CLOUD_BACKUP_AUTH: 'Google không chấp nhận quyền hiện tại. Quản trị viên cần cấp lại quyền cho Meyu.',
+  CLOUD_BACKUP_PERMISSION: 'Tài khoản Google chưa có quyền ghi vào thư mục sao lưu.',
+  CLOUD_BACKUP_FOLDER: 'Cần thư mục Meyu Backups riêng tư mà tài khoản Google được phép ghi.',
+  CLOUD_BACKUP_QUOTA: 'Google Drive đã chạm giới hạn dung lượng hoặc số lượt truy cập.',
+  CLOUD_BACKUP_NETWORK: 'Kết nối với Google Drive bị gián đoạn. Cô thử lại sau nhé.',
+  CLOUD_BACKUP_TIMEOUT: 'Kết nối với Google Drive đã quá thời gian.',
+  CLOUD_BACKUP_REMOTE: 'Google Drive chưa xử lý được yêu cầu.',
+  CLOUD_BACKUP_RESPONSE: 'Google Drive trả về thông tin không hợp lệ.',
+  CLOUD_BACKUP_INTEGRITY: 'Meyu chưa xác minh được tệp trên Google Drive. Không ghi nhận lượt sao lưu này.',
+  CLOUD_BACKUP_INTERRUPTED: 'Lượt sao lưu đã bị gián đoạn.',
+  CLOUD_BACKUP_DELETE_TARGET: 'Không tìm thấy bản sao lưu hợp lệ do Meyu quản lý.',
+  CLOUD_BACKUP_LAST: 'Cần giữ lại ít nhất một bản sao lưu đã xác minh.',
+  CLOUD_BACKUP_DELETE_CONFIRM: 'Cô cần xác nhận trước khi xóa vĩnh viễn.',
+  CLOUD_BACKUP_DELETED_TRASH: 'Đã chuyển bản sao lưu vào thùng rác Google Drive.',
+  CLOUD_BACKUP_DELETED_PERMANENT: 'Đã xóa vĩnh viễn bản sao lưu khỏi Google Drive.',
+  CLOUD_BACKUP_RETENTION_SAVED: 'Đã lưu cách dọn bản sao lưu cũ.',
   PDF_SIZE: 'Tệp PDF vượt quá 100 MB. Cô chọn tệp nhỏ hơn nhé.',
   PDF_FORMAT: 'Tệp PDF không hợp lệ hoặc bị lỗi. Cô thử mở tệp trên máy rồi chọn lại.',
   PDF_PASSWORD: 'PDF đang được bảo vệ. Cô chọn bản PDF có thể mở mà không cần mật khẩu.',
@@ -61,6 +94,7 @@ const messages = {
   LIBRARY_TEACHER_ONLY: 'Cô mở thư viện bằng trình duyệt của mình rồi vào phiên giáo viên nhé.',
   LESSON_NOT_FOUND: 'Cô về Thư viện bài học và chọn lại bài cần mở nhé.',
   LESSON_CHANGED: 'Bài học đã được cập nhật ở nơi khác. Bản nháp của cô vẫn ở đây.',
+  STORAGE_GENERATION_CONFLICT: 'Dữ liệu hệ thống đã thay đổi. Cô vui lòng tải lại dữ liệu trước khi tiếp tục chỉnh sửa.',
   LESSON_INVALID: 'Cô kiểm tra các ô được đánh dấu nhé.',
   CURRICULUM_INVALID: 'Cô kiểm tra các mục bên dưới.',
   CURRICULUM_NOT_FOUND: 'Giáo trình này không còn trong thư viện.',
@@ -158,7 +192,15 @@ export class RequestError extends Error {
   }
 }
 
-export async function fetchJson(path, body, signal) {
+export const storageGenerationHeader = 'X-Storage-Generation'
+const generations = new WeakMap()
+export const generationOf = value => generations.get(value)
+export function rememberGeneration(value, generation) {
+  if (value && typeof value === 'object' && generation) generations.set(value, generation)
+  return value
+}
+
+export async function fetchJson(path, body, signal, generation) {
   const isUpload = body instanceof FormData
   const controller = new AbortController()
   const cancel = () => controller.abort()
@@ -174,11 +216,12 @@ export async function fetchJson(path, body, signal) {
         : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     })
   }
+  if (generation) options.headers = { ...options.headers, [storageGenerationHeader]: generation }
   try {
     const response = await fetch(path, options)
     const data = await response.json()
     if (!response.ok) throw new RequestError(data.code || 'NETWORK', data.issues)
-    return data
+    return rememberGeneration(data, response.headers.get(storageGenerationHeader))
   } catch (error) {
     if (error instanceof RequestError) throw error
     throw new RequestError('NETWORK')

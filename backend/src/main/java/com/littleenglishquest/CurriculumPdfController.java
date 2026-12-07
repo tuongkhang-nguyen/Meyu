@@ -26,6 +26,7 @@ class CurriculumPdfController {
             @RequestParam(required = false) Integer last, @RequestParam(defaultValue = "false") boolean replace,
             @RequestParam(defaultValue = "true") boolean removeBackground, @RequestParam(required = false) UUID requestId) throws IOException {
         String owner = mutation(request);
+        DataMaintenance.requireGeneration(request);
         if (request.getContentLengthLong() > CurriculumPdf.MAX_UPLOAD)
             throw new RoomError(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "PDF_SIZE");
         return imports.analyze(owner, code, new CurriculumPdfImports.Scope(unit, first, last, replace, removeBackground),
@@ -35,7 +36,9 @@ class CurriculumPdfController {
     @PostMapping("/{id}/analyze")
     CurriculumPdfImports.Preview reanalyze(HttpServletRequest request, @PathVariable String code, @PathVariable UUID id,
                                           @RequestBody CurriculumPdfImports.Scope scope, @RequestParam(required = false) UUID requestId) {
-        return imports.reanalyze(mutation(request), code, id, scope, requestId);
+        String owner = mutation(request);
+        DataMaintenance.requireGeneration(request);
+        return imports.reanalyze(owner, code, id, scope, requestId);
     }
 
     @GetMapping("/progress/{id}")
@@ -90,7 +93,9 @@ class CurriculumPdfController {
     @PostMapping("/{id}/commit")
     CurriculumStore.PdfSaved commit(HttpServletRequest request, @PathVariable String code, @PathVariable UUID id,
                                     @RequestBody CurriculumPdfImports.Confirm body) {
-        return imports.commit(mutation(request), code, id, body);
+        String owner = mutation(request);
+        DataMaintenance.requireGeneration(request);
+        return imports.commit(owner, code, id, body);
     }
 
     @PostMapping("/{id}/cancel")

@@ -10,7 +10,7 @@ export function TeacherRoundActions({ children }) {
   return target === undefined ? children : target && createPortal(children, target)
 }
 
-export function TeacherActionMenu({ label, buttonId, buttonClass, triggerContent, children }) {
+export function TeacherActionMenu({ label, buttonId, buttonClass, popupClass, triggerContent, children }) {
   const menuId = useId()
   const trigger = useRef(null)
   const popup = useRef(null)
@@ -32,9 +32,9 @@ export function TeacherActionMenu({ label, buttonId, buttonClass, triggerContent
   return <>
     <button ref={trigger} id={buttonId} type="button" className={buttonClass} aria-label={label}
       popoverTarget={menuId}>{triggerContent}</button>
-    <div id={menuId} ref={popup} popover="auto" className="teacher-actions-popup" role="group" aria-label={label}
-      onToggle={event => { if (event.currentTarget.matches(':popover-open')) alignPopup() }} onClick={event => {
-        if (event.target.closest('button:not(:disabled)') && popup.current.matches(':popover-open')) popup.current.hidePopover()
+    <div id={menuId} ref={popup} popover="auto" className={popupClass ? 'teacher-actions-popup ' + popupClass : 'teacher-actions-popup'} role="group" aria-label={label}
+      onToggle={event => { if (event.currentTarget.matches(':popover-open')) alignPopup() }} onClickCapture={event => {
+        if (event.target.closest('a[href], button:not(:disabled)') && popup.current.matches(':popover-open')) popup.current.hidePopover()
       }}>{children}</div>
   </>
 }

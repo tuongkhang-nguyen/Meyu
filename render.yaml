@@ -3,15 +3,11 @@ services:
     name: meyu
     runtime: docker
     region: singapore
-    plan: 1c-2g
+    plan: free
     numInstances: 1
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
     autoDeployTrigger: "off"
-    disk:
-      name: meyu-data
-      mountPath: /var/data
-      sizeGB: 5
     envVars:
       - key: TEACHER_ACCESS_CODE
         sync: false

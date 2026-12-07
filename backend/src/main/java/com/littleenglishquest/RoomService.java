@@ -1085,6 +1085,15 @@ class RoomService {
         });
     }
 
+    boolean hasActiveClassroom() {
+        Instant now = clock.instant();
+        return rooms.values().stream().anyMatch(room -> {
+            synchronized (room) {
+                return now.isBefore(room.expiresAt) && room.state != CLOSED;
+            }
+        });
+    }
+
 
     private static final class Room {
         final String code;

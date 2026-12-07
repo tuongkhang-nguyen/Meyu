@@ -48,12 +48,25 @@ test('the library delete option can be tapped outside its lesson card', async ({
   const otherName = 'Bài bên cạnh'
   const name = 'Bài kiểm thử menu xóa'
   for (const title of [otherName, name]) {
-    const created = await page.request.post('/api/lessons', { headers, data: { name: title, cards: [] } })
+    const created = await page.request.post('/api/lessons', { headers, data: { name: title, cards: [{ word: 'apple' }, { word: 'pear' }] } })
     expect(created.ok()).toBe(true)
   }
   await page.goto('/lessons')
   const item = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Mở bài ' + name, exact: true }) })
-  await item.locator('.lesson-menu summary').click()
+  const trigger = item.getByRole('button', { name: 'Thao tác bài ' + name })
+  const menu = item.getByRole('group', { name: 'Thao tác bài ' + name })
+  const otherTrigger = page.getByRole('button', { name: 'Thao tác bài ' + otherName })
+  await trigger.click()
+  await expect(menu.getByRole('link', { name: 'Chơi Tìm đồ vật' })).toBeInViewport({ ratio: 1 })
+  await otherTrigger.click()
+  await expect(menu).toBeHidden()
+  await expect(page.locator('.lesson-action-popup:popover-open')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.lesson-action-popup:popover-open')).toHaveCount(0)
+  await trigger.click()
+  await page.getByRole('heading', { name: 'Thư viện bài học' }).click()
+  await expect(menu).toBeHidden()
+  await trigger.click()
   const remove = item.getByRole('button', { name: 'Xóa', exact: true })
   await expect(remove).toBeInViewport({ ratio: 1 })
   expect(await remove.evaluate(button => {
@@ -64,6 +77,8 @@ test('the library delete option can be tapped outside its lesson card', async ({
   page.once('dialog', dialog => dialog.dismiss())
   await remove.click()
   await expect(item).toBeVisible()
+  await expect(menu).toBeHidden()
+  await trigger.click()
   page.once('dialog', dialog => dialog.accept())
   await remove.click()
   await expect(item).toHaveCount(0)

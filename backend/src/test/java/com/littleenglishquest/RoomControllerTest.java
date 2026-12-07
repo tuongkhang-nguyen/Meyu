@@ -212,24 +212,37 @@ class RoomControllerTest {
         var draft = new Lesson.Draft("Weather", "", List.of(
             new Lesson.Card("sunny", "Nang", new Lesson.Picture(Lesson.PictureKind.ANIMAL, "a1"), ""),
             new Lesson.Card("rainy", "Mua", new Lesson.Picture(Lesson.PictureKind.ANIMAL, "a2"), "")));
-        var created = mvc.perform(teacherPost("/api/lessons", teacher, json.writeValueAsString(draft)))
+        var header = DataMaintenance.GENERATION_HEADER;
+        String generation = mvc.perform(get("/api/lessons").session(teacher)).andExpect(status().isOk())
+            .andReturn().getResponse().getHeader(header);
+        var created = mvc.perform(teacherPost("/api/lessons", teacher, json.writeValueAsString(draft)).header(header, generation))
             .andExpect(status().isCreated()).andReturn();
         JsonNode lesson = json.readTree(created.getResponse().getContentAsString());
         String path = "/api/lessons/" + lesson.path("id").asText();
         long revision = lesson.path("revision").asLong();
         try {
             var changed = new Lesson.Draft(draft.name(), "Latest edit", draft.cards());
-            mvc.perform(teacherPost(path, teacher, json.writeValueAsString(Map.of("draft", changed, "revision", revision))))
+            mvc.perform(teacherPost(path, teacher, json.writeValueAsString(Map.of("draft", changed, "revision", revision)))
+                .header(header, generation))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value((int) revision + 1));
-            mvc.perform(teacherPost(path, teacher, json.writeValueAsString(Map.of("draft", draft, "revision", revision))))
+            mvc.perform(teacherPost(path, teacher, json.writeValueAsString(Map.of("draft", draft, "revision", revision)))
+                .header(header, generation))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LESSON_CHANGED"));
             mvc.perform(teacherPost(path + "/rooms", teacher, json.writeValueAsString(Map.of(
-                "draft", draft, "revision", revision, "mode", "LISTEN_PICTURE", "choiceCount", 2, "teacherName", "Mai"))))
+                "draft", draft, "revision", revision, "mode", "LISTEN_PICTURE", "choiceCount", 2, "teacherName", "Mai")))
+                .header(header, generation))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LESSON_CHANGED"));
             mvc.perform(get(path).session(teacher)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.draft.note").value("Latest edit"));
+            mvc.perform(teacherPost(path + "/delete", teacher, "{}").header(header, generation))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LESSON_CHANGED"));
+            mvc.perform(teacherPost(path + "/delete", teacher, "{\"revision\":" + revision + "}").header(header, generation))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LESSON_CHANGED"));
+            mvc.perform(teacherPost(path + "/delete", teacher, "{\"revision\":" + (revision + 1) + "}").header(header, "obsolete"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STORAGE_GENERATION_CONFLICT"));
         } finally {
-            mvc.perform(teacherPost(path + "/delete", teacher, "{}")).andExpect(status().isOk());
+            mvc.perform(teacherPost(path + "/delete", teacher, "{\"revision\":" + (revision + 1) + "}").header(header, generation))
+                .andExpect(status().isOk());
         }
     }
 

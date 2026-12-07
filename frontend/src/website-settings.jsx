@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { fetchJson, isPlayerName, maxDisplayName } from './room.js'
+import { fetchJson, generationOf, isPlayerName, maxDisplayName, RequestError } from './room.js'
 import { defaultBranding, useWebsiteBranding, websiteManageUrl } from './website.jsx'
 import { PreviewBrand, ThemeSettings } from './theme-settings.jsx'
 import { useNavigationGuard } from './navigation.js'
 import { MascotSettingsPreview } from './mascot-preview.jsx'
 import { playTap, useGameAudio } from './audio.jsx'
 import { gameMusicEnabled, rewardMotion, setGameMusic, setRewardMotion, saveTeachingDefaults, setWheelSound, teachingDefaults, wheelSoundEnabled } from './website-preferences.js'
+import { BackupSettings } from './backup-settings.jsx'
 
-const tabs = { general: 'Tổng quan', appearance: 'Giao diện', identity: 'Cá nhân hóa', sound: 'Âm thanh' }
+const tabs = { general: 'Tổng quan', appearance: 'Giao diện', identity: 'Cá nhân hóa', sound: 'Âm thanh', backup: 'Sao lưu & Khôi phục' }
 
 function sections({ branding: { palette, name, welcome, logoId }, theme, reduceMotion }) {
   return {
@@ -19,6 +20,7 @@ function sections({ branding: { palette, name, welcome, logoId }, theme, reduceM
 }
 
 export function WebsiteSettingsPage() {
+  const { applySettings } = useWebsiteBranding()
   const [state, setState] = useState({})
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -26,7 +28,7 @@ export function WebsiteSettingsPage() {
     fetchJson(websiteManageUrl, undefined, controller.signal).then(settings => {
       if (!controller.signal.aborted) setState({ settings })
     }).catch(error => {
-      if (!controller.signal.aborted) setState({ error: error.message })
+      if (!controller.signal.aborted) setState({ error: error.message, recovery: error.code === 'BACKUP_RECOVERY_REQUIRED' })
     })
     return () => controller.abort()
   }, [attempt])
@@ -34,6 +36,10 @@ export function WebsiteSettingsPage() {
   return <>
     <div className="page-heading"><h1>Cài đặt website</h1></div>
     {state.settings ? <SettingsForm settings={state.settings} />
+      : state.recovery ? <BackupSettings active onRecovered={settings => {
+        applySettings(settings)
+        setState({ settings })
+      }} />
       : state.error ? <><p className="error" role="alert">{state.error}</p>
         <button type="button" className="button secondary" onClick={() => { setState({}); retry(value => value + 1) }}>Thử lại</button></>
         : <p role="status">Đang tải cài đặt website…</p>}
@@ -44,10 +50,12 @@ function SettingsForm({ settings }) {
   const { hear } = useGameAudio()
   const { applySettings } = useWebsiteBranding()
   const [saved, setSaved] = useState(() => sections(settings))
+  const [generation, setGeneration] = useState(() => generationOf(settings))
   const [draft, setDraft] = useState(saved)
   const [tab, setTab] = useState('appearance')
   const [soundCheck, setSoundCheck] = useState(null)
   const [operation, setOperation] = useState(null)
+  const [backupBusy, setBackupBusy] = useState(false)
   const [notice, setNotice] = useState(null)
   const busy = useRef(false)
   const fileInput = useRef(null)
@@ -56,7 +64,7 @@ function SettingsForm({ settings }) {
   const invalid = tab === 'general' ? !draft.general.name.trim() ||
     Boolean(draft.general.teacherName && !isPlayerName(draft.general.teacherName))
     : tab === 'identity' && !draft.identity.welcome.trim()
-  useNavigationGuard(changed.length > 0)
+  useNavigationGuard(changed.length > 0 || backupBusy)
 
   function edit(group, fields) {
     setDraft(current => ({ ...current, [group]: { ...current[group], ...fields } }))
@@ -93,26 +101,27 @@ function SettingsForm({ settings }) {
     try {
       if (tab === 'appearance') {
         result = await fetchJson(websiteManageUrl + (reset ? '/reset' : '/appearance'),
-          reset ? { group: tab } : draft.appearance)
+          reset ? { group: tab } : draft.appearance, undefined, generation)
       } else if (tab === 'sound') {
         setWheelSound(reset || draft.sound.wheel)
         setGameMusic(reset || draft.sound.music)
         setRewardMotion(reset ? 'full' : draft.sound.rewardMotion)
       } else {
         const current = await fetchJson(websiteManageUrl)
+        if (generationOf(current) !== generation) throw new RequestError('STORAGE_GENERATION_CONFLICT')
         const { name, welcome, logoId } = current.branding
         const identity = { name, welcome, logoId }
         if (tab === 'general') {
           const next = reset ? { name: defaultBranding.name, teacherName: '', oneToOne: false } : draft.general
           if (next.name.trim() !== name) {
-            result = await fetchJson(websiteManageUrl + '/details', { ...identity, name: next.name.trim() })
+            result = await fetchJson(websiteManageUrl + '/details', { ...identity, name: next.name.trim() }, undefined, generation)
           } else result = current
           if (reset || next.teacherName !== saved.general.teacherName || next.oneToOne !== saved.general.oneToOne) {
             saveTeachingDefaults({ teacherName: next.teacherName.trim(), oneToOne: next.oneToOne })
           }
         } else {
           result = await fetchJson(websiteManageUrl + '/details',
-            { ...identity, ...(reset ? { welcome: defaultBranding.welcome, logoId: null } : draft.identity) })
+            { ...identity, ...(reset ? { welcome: defaultBranding.welcome, logoId: null } : draft.identity) }, undefined, generation)
         }
       }
       if (result) applySettings(result)
@@ -128,7 +137,7 @@ function SettingsForm({ settings }) {
         setSaved(previous => ({ ...previous, general: { ...previous.general, name: result.branding.name } }))
         setDraft(previous => ({ ...previous, general: { ...previous.general, name: result.branding.name } }))
       }
-      setNotice({ group: tab, error: failure.message })
+      setNotice({ group: tab, error: failure.message, code: failure.code })
     } finally {
       busy.current = false
       setOperation(null)
@@ -146,7 +155,7 @@ function SettingsForm({ settings }) {
 
   return <div className="website-settings">
     <div className="website-tabs" role="tablist" aria-label="Danh mục cài đặt" onKeyDown={event => {
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+      if (operation || backupBusy || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
       const keys = Object.keys(tabs)
       const step = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1
@@ -157,6 +166,7 @@ function SettingsForm({ settings }) {
     }}>
       {Object.entries(tabs).map(([id, title]) =>
         <button key={id} type="button" role="tab" id={'website-tab-' + id} aria-controls={'website-panel-' + id}
+          disabled={Boolean(operation) || backupBusy}
           aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} className={'button ' + (tab === id ? 'secondary' : 'quiet')}
           onClick={() => setTab(id)}>{title}{changed.includes(id) && <span className="settings-dirty-dot" aria-hidden="true" />}</button>)}
     </div>
@@ -233,9 +243,21 @@ function SettingsForm({ settings }) {
           unavailable: "Chưa phát được âm thanh. Cô kiểm tra giọng đọc tiếng Anh và thử lại." }[soundCheck] ?? soundCheck}</p>}
       </div>
     </section>
+    <div role="tabpanel" id="website-panel-backup" aria-labelledby="website-tab-backup" hidden={tab !== 'backup'}>
+      <BackupSettings active={tab === 'backup'} onBusy={setBackupBusy} onRestored={result => {
+        setGeneration(result.generation ?? generationOf(result.settings))
+        applySettings(result.settings)
+        const restored = sections(result.settings)
+        setSaved(restored)
+        setDraft(restored)
+        setNotice(null)
+      }} />
     </div>
-    <div className="website-settings-footer">
-      {currentNotice?.error && <p className="error" role="alert">{currentNotice.error}</p>}
+    </div>
+    {tab !== 'backup' && <div className="website-settings-footer">
+      {currentNotice?.error && <p className="error" role="alert">{currentNotice.error}
+        {currentNotice.code === 'STORAGE_GENERATION_CONFLICT' && <button type="button" className="button quiet"
+          onClick={() => location.reload()}>Tải lại dữ liệu</button>}</p>}
       <div className="website-settings-actions">
         <button type="button" className="button primary" disabled={Boolean(operation) || !dirty || invalid} onClick={() => persist()}>Lưu thay đổi</button>
         <button type="button" className="button secondary" disabled={Boolean(operation) || !dirty} onClick={cancel}>Hủy thay đổi</button>
@@ -243,6 +265,6 @@ function SettingsForm({ settings }) {
         <span role="status">{operation === 'upload' ? 'Đang tải logo…' : operation ? 'Đang lưu…'
           : dirty ? 'Chưa lưu' : currentNotice?.status}</span>
       </div>
-    </div>
+    </div>}
   </div>
 }

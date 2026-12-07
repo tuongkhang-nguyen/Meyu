@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/curricula")
 class CurriculumController {
     private static final String PENDING = CurriculumController.class.getName() + ".pending";
-    record Pending(UUID token, Curriculum.Book book) {}
+    record Pending(UUID token, Curriculum.Book book, String generation) {}
     record ImportPreview(UUID token, String title, Map<String, CurriculumExcel.Count> counts,
                          List<CurriculumExcel.Addition> additions, List<CurriculumExcel.Change> changes) {}
     record Confirm(UUID token) {}
@@ -84,12 +84,14 @@ class CurriculumController {
     @PostMapping
     ResponseEntity<Curriculum.Book> save(HttpServletRequest request, @RequestBody Curriculum.Book book) {
         requireMutation(request);
+        DataMaintenance.requireGeneration(request);
         return ok(curricula.save(book));
     }
 
     @PostMapping("/{code}/delete")
     ResponseEntity<Map<String, Boolean>> delete(HttpServletRequest request, @PathVariable String code, @RequestBody Revision revision) {
         requireMutation(request);
+        DataMaintenance.requireGeneration(request);
         curricula.delete(code, revision.revision());
         return ok(Map.of("deleted", true));
     }
@@ -119,12 +121,14 @@ class CurriculumController {
     @PostMapping("/import/preview")
     ResponseEntity<ImportPreview> preview(HttpServletRequest request, @RequestParam("workbook") MultipartFile file) {
         requireMutation(request);
+        String generation = DataMaintenance.requireGeneration(request);
         var session = request.getSession();
         session.removeAttribute(PENDING);
         var imported = CurriculumExcel.read(file);
         var preview = CurriculumExcel.merge(imported, curricula.find(imported.book().code()));
         UUID token = UUID.randomUUID();
-        session.setAttribute(PENDING, new Pending(token, preview.book()));
+        curricula.validateImageReferences(preview.book());
+        session.setAttribute(PENDING, new Pending(token, preview.book(), generation));
         return ok(new ImportPreview(token, preview.book().info().get("title"), preview.counts(), preview.additions(), preview.changes()));
     }
 
@@ -132,21 +136,28 @@ class CurriculumController {
     MetadataImport pdfMetadata(HttpServletRequest request, @PathVariable String code,
             @RequestParam("workbook") MultipartFile file, @RequestParam(required = false) String fingerprint) {
         requireMutation(request);
+        String generation = DataMaintenance.requireGeneration(request);
         var session = request.getSession();
         session.removeAttribute(PENDING);
         var result = CurriculumExcel.metadata(file, curricula.get(code), fingerprint);
         UUID token = UUID.randomUUID();
-        session.setAttribute(PENDING, new Pending(token, result.book()));
+        curricula.validateImageReferences(result.book());
+        session.setAttribute(PENDING, new Pending(token, result.book(), generation));
         return new MetadataImport(token, result.changes(), result.skipped());
     }
 
     @PostMapping("/import/commit")
     ResponseEntity<Curriculum.Book> commit(HttpServletRequest request, @RequestBody Confirm confirm) {
         requireMutation(request);
+        String generation = DataMaintenance.requireGeneration(request);
         var session = request.getSession();
         synchronized (session) {
             if (!(session.getAttribute(PENDING) instanceof Pending pending) || !pending.token().equals(confirm.token())) {
                 throw new RoomError(CONFLICT, "CURRICULUM_PREVIEW_REQUIRED");
+            }
+            if (!pending.generation().equals(generation)) {
+                session.removeAttribute(PENDING);
+                throw DataMaintenance.generationConflict();
             }
             var book = curricula.save(pending.book());
             session.removeAttribute(PENDING);

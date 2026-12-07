@@ -75,14 +75,17 @@ class CurriculumPdfImports implements AutoCloseable {
         int size() { return bytes == null ? 0 : bytes.length; }
     }
     private record Manual(String vocabulary, byte[] bytes, CurriculumPdf.Crop region) {}
-    private record Upload(Path file, String fingerprint) {}
+    private record Upload(Path file, String fingerprint, String generation) {}
     private record Terms(List<CurriculumPdf.Term> vocabulary, List<CurriculumPdf.Unit> units) {}
     private record Session(String owner, String code, Upload pdf, Instant expiresAt, Scope scope,
                            Preview preview, Map<UUID, byte[]> images, Map<UUID, Manual> manual, Map<CandidateRef, Prepared> backgrounds, byte[] cover) {}
 
-    CurriculumPdfImports(CurriculumStore curricula, Clock clock) {
+    private final DataMaintenance maintenance;
+
+    CurriculumPdfImports(CurriculumStore curricula, Clock clock, DataMaintenance maintenance) {
         this.curricula = curricula;
         this.clock = clock;
+        this.maintenance = maintenance;
     }
 
     Preview analyze(String owner, String code, String unit, Integer first, Integer last, boolean replace, InputStream input) {
@@ -99,7 +102,7 @@ class CurriculumPdfImports implements AutoCloseable {
             var book = curricula.get(code);
             var terms = terms(book, scope.unit());
             temporary = Files.createTempFile("quest-curriculum-", ".pdf");
-            var pdf = new Upload(temporary, copyPdf(input, temporary));
+            var pdf = new Upload(temporary, copyPdf(input, temporary), maintenance.generation());
             UUID id = UUID.randomUUID();
             var session = inspect(owner, code, id, pdf, scope, book, terms, null);
             sessions.put(id, session);
@@ -479,6 +482,7 @@ class CurriculumPdfImports implements AutoCloseable {
         var session = sessions.get(id);
         if (session == null || !session.owner().equals(owner) || !session.code().equals(code) ||
             !clock.instant().isBefore(session.expiresAt())) throw new RoomError(NOT_FOUND, "PDF_SESSION");
+        if (!session.pdf().generation().equals(maintenance.generation())) throw DataMaintenance.generationConflict();
         return session;
     }
 
@@ -497,6 +501,12 @@ class CurriculumPdfImports implements AutoCloseable {
         if (!analyzer.tryAcquire()) return;
         try { expireSessions(clock.instant()); }
         finally { analyzer.release(); }
+    }
+
+    boolean hasPendingImport() {
+        Instant now = clock.instant();
+        return activeJob != null || sessions.values().stream().anyMatch(session -> now.isBefore(session.expiresAt()) &&
+            session.pdf().generation().equals(maintenance.generation()));
     }
 
     private void expireSessions(Instant now) {

@@ -1,0 +1,75 @@
+.backup-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; min-inline-size: 0; }
+.backup-section h2, .backup-section h3, .backup-section p { margin: 0; }
+.backup-section p { overflow-wrap: anywhere; }
+.backup-section h2 { font-size: 1.2rem; }
+.backup-section h3 { font-size: 1rem; }
+.backup-counts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: .5rem 1rem; margin: .6rem 0 0;
+}
+.backup-counts dt { display: flex; align-items: center; gap: .35rem; color: var(--ink-muted); font-size: .875rem; }
+.backup-counts dd { margin-inline: 0; font-weight: 850; overflow-wrap: anywhere; }
+.backup-counts svg, .backup-drive-title svg { flex: none; color: var(--brand); }
+.backup-drive { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.backup-drive-header, .backup-drive-title, .backup-actions, .backup-history-pages, .backup-history-heading, .backup-history-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+}
+.backup-drive-header { flex-wrap: nowrap; justify-content: space-between; }
+.backup-refresh { flex: none; inline-size: 44px; padding: 0; }
+.backup-actions .button, .backup-refresh { min-block-size: 44px; white-space: normal; }
+.backup-drive-overview, .backup-manual-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .65rem;
+}
+.backup-storage, .backup-manual-grid > section, .backup-preview {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; gap: .4rem; min-inline-size: 0;
+  padding: .7rem; border: 1px solid var(--line); border-radius: .75rem;
+}
+.backup-storage {
+  padding: .55rem .65rem; gap: .25rem;
+  background: color-mix(in srgb, var(--brand) 5%, var(--surface-raised));
+}
+.backup-storage > p > strong { font-size: 1.22rem; color: var(--ink); }
+.backup-drive-quota { inline-size: 100%; accent-color: var(--brand); }
+.backup-badge {
+  display: inline-flex; padding: .12rem .45rem; border: 1px solid var(--line);
+  border-radius: 2rem; font-size: .8rem; font-weight: 800; color: var(--ink-muted);
+}
+.backup-badge[data-verified] { background: color-mix(in srgb, var(--brand) 12%, var(--surface-raised)); color: var(--ink); }
+.backup-last { font-size: .88rem; color: var(--ink-muted); }
+.backup-filename {
+  display: block; min-inline-size: 0; max-inline-size: 100%;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.backup-disclosure > summary {
+  display: inline-flex; align-items: center; gap: .25rem; min-block-size: 30px;
+  color: var(--ink-muted); cursor: pointer; font-weight: 800; list-style: none;
+}
+.backup-disclosure > summary::-webkit-details-marker { display: none; }
+.backup-disclosure[open] > summary svg { transform: rotate(180deg); }
+.backup-disclosure > summary:hover { color: var(--brand); }
+.backup-settings summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.backup-storage-details { display: grid; gap: .2rem; margin-block: 0; font-size: .88rem; }
+.backup-storage-details > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .6rem; }
+.backup-storage-details dd { margin-inline: 0; font-weight: 800; }
+.backup-drive-history { margin: .35rem 0 0; padding: 0; list-style: none; }
+.backup-history-heading { justify-content: space-between; }
+.backup-history-heading > span, .backup-history-meta { color: var(--ink-muted); font-size: .88rem; }
+.backup-history-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .75rem;
+  padding-block: .35rem; border-block-start: 1px solid var(--line); font-size: .9rem;
+}
+.backup-history-file { flex: 1 1 min(100%, 14rem); min-inline-size: 0; }
+.backup-history-row .backup-actions { min-inline-size: 0; }
+.backup-actions .button { overflow-wrap: anywhere; }
+.backup-settings .backup-destructive { color: var(--danger); }
+.backup-history-pages { justify-content: flex-end; }
+.backup-manual-grid { margin-block-start: .55rem; }
+.backup-manual-grid > section > p, .backup-section > p:not(.error) { color: var(--ink-muted); }
+.backup-drop, .backup-file { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; overflow-wrap: anywhere; }
+.backup-drop { padding: .6rem; border: 1px dashed var(--control-border); border-radius: .75rem; }
+.backup-drop, .backup-preview { inline-size: 100%; box-sizing: border-box; }
+.backup-preview .backup-counts { inline-size: 100%; }
+.backup-drive .backup-drive-confirm { display: flex; align-items: start; gap: .55rem; }
+.backup-drive-dialog { max-inline-size: min(32rem, calc(100% - 2rem)); overflow-wrap: anywhere; }
+.backup-drive-dialog form { display: grid; gap: .75rem; }
+.backup-drive-dialog form > * { margin-block: 0; }

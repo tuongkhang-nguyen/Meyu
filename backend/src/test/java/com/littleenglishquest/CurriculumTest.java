@@ -30,9 +30,11 @@ class CurriculumTest {
     void importRequiresTeacherAndConfirmationForThePreviewedRevision() throws Exception {
         String api = "/api/curricula";
         var store = store();
+        var maintenance = new DataMaintenance(storage.toString());
+        String header = DataMaintenance.GENERATION_HEADER;
         var teachers = new TeacherSessions("test-library-code", false, "127.0.0.1", "none", Clock.systemUTC());
         var mvc = MockMvcBuilders.standaloneSetup(new CurriculumController(teachers, store, null, null, null))
-            .setControllerAdvice(new ApiErrors()).build();
+            .setControllerAdvice(new ApiErrors()).addFilters(maintenance).build();
         var request = new MockHttpServletRequest();
         var session = new MockHttpSession();
         request.setSession(session);
@@ -45,16 +47,36 @@ class CurriculumTest {
         var file = workbook(fixture());
         mvc.perform(multipart(api + "/import/preview").file(file).header("Origin", "http://localhost"))
             .andExpect(status().isForbidden());
-        var preview = mvc.perform(multipart(api + "/import/preview").file(file).session(session).header("Origin", "http://localhost"))
+        mvc.perform(multipart(api + "/import/preview").file(file).session(session).header("Origin", "http://localhost"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STORAGE_GENERATION_CONFLICT"));
+        mvc.perform(multipart(api + "/import/preview").file(file).session(session).header("Origin", "http://localhost")
+            .header(header, maintenance.generation())).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.issues[0].column").value("image_key"));
+        store.upload("red-umbrella", "Umbrella", "", picture());
+        var validPreview = mvc.perform(multipart(api + "/import/preview").file(file).session(session).header("Origin", "http://localhost")
+            .header(header, maintenance.generation()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.counts.Vocabulary.added").value(1))
             .andExpect(jsonPath("$.additions").isArray()).andReturn();
         assertTrue(store.list().isEmpty());
-        String token = json.readTree(preview.getResponse().getContentAsByteArray()).get("token").asString();
+        String token = json.readTree(validPreview.getResponse().getContentAsByteArray()).get("token").asString();
         byte[] confirmation = json.writeValueAsBytes(Map.of("token", token));
+        var write = maintenance.lock.writeLock();
+        write.lock();
+        try { maintenance.rotateGeneration(); }
+        finally { write.unlock(); }
         mvc.perform(post(api + "/import/commit").session(session).header("Origin", "http://localhost")
+            .header(header, maintenance.generation()).contentType(MediaType.APPLICATION_JSON).content(confirmation))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STORAGE_GENERATION_CONFLICT"));
+        assertTrue(store.list().isEmpty());
+        var fresh = mvc.perform(multipart(api + "/import/preview").file(file).session(session).header("Origin", "http://localhost")
+            .header(header, maintenance.generation())).andExpect(status().isOk()).andReturn();
+        confirmation = json.writeValueAsBytes(Map.of("token", json.readTree(fresh.getResponse().getContentAsByteArray()).get("token").asString()));
+        mvc.perform(post(api + "/import/commit").session(session).header("Origin", "http://localhost")
+            .header(header, maintenance.generation())
             .contentType(MediaType.APPLICATION_JSON).content(confirmation)).andExpect(status().isOk())
             .andExpect(jsonPath("$.info.fields.curriculum_code").value("demo"));
         mvc.perform(post(api + "/import/commit").session(session).header("Origin", "http://localhost")
+            .header(header, maintenance.generation())
             .contentType(MediaType.APPLICATION_JSON).content(confirmation)).andExpect(status().isConflict());
         assertEquals(1, store.get("demo").rows("Vocabulary").size());
     }
@@ -91,6 +113,17 @@ class CurriculumTest {
         assertEquals(new CurriculumExcel.Count(0, 0), repeated.counts().get("Vocabulary"));
         assertEquals(saved, store.save(repeated.book()));
         assertEquals("CURRICULUM_CHANGED", assertThrows(RoomError.class, () -> store.save(book)).code);
+    }
+
+    @Test
+    void missingFileInImageIndexCannotBeCommitted() throws Exception {
+        var store = store();
+        java.nio.file.Files.write(storage.resolve("curriculum-images.json"), json.writeValueAsBytes(
+            new CurriculumStore.Assets(List.of(new CurriculumStore.Asset("red-umbrella", "Umbrella", "", java.util.UUID.randomUUID())))));
+        var book = CurriculumExcel.merge(CurriculumExcel.read(workbook(fixture())), null).book();
+        var invalid = assertThrows(Invalid.class, () -> store.save(book));
+        assertEquals("id", invalid.issues.getFirst().column());
+        assertTrue(store.list().isEmpty());
     }
 
     @Test
@@ -147,6 +180,7 @@ class CurriculumTest {
     @Test
     void sentenceModesResolveUnitLessonsAndNormalizeImportedRows() throws Exception {
         var store = store();
+        store.upload("red-umbrella", "Umbrella", "", picture());
         var data = fixture();
         data.put("Grammar", List.of(
             List.of("objects", "phonics", "Tên đồ vật", "What’s this? / It’s a ...", "", "It’s a folder."),
@@ -328,7 +362,10 @@ class CurriculumTest {
         data.put("Vocabulary", List.of(List.of("umbrella", "words", "umbrella"),
             List.of("sunny", "words", "sunny", "", "", "", "missing-art")));
         var preview = CurriculumExcel.merge(CurriculumExcel.read(workbook(data)), null);
-        var saved = store.save(preview.book());
+        assertThrows(Invalid.class, () -> store.save(preview.book()));
+        var cleared = new LinkedHashMap<>(data);
+        cleared.put("Vocabulary", List.of(List.of("umbrella", "words", "umbrella"), List.of("sunny", "words", "sunny")));
+        var saved = store.save(CurriculumExcel.merge(CurriculumExcel.read(workbook(cleared)), null).book());
         var selected = new Selection("demo", "weather", List.of("words"), List.of());
         var mode = GameDeck.Mode.LISTEN_PICTURE;
         var strict = assertThrows(Lesson.Invalid.class, () -> adapter.prepare(selected, mode, 2, null, false, false));
@@ -343,6 +380,7 @@ class CurriculumTest {
         assertEquals(saved, store.get("demo"));
 
         var real = store.upload("missing-art", "Nắng", "", picture());
+        store.save(CurriculumExcel.merge(CurriculumExcel.read(workbook(data)), saved).book());
         var mixed = adapter.prepare(selected, mode, 2, null, false, false, true).deck();
         assertEquals(real.id().toString(), mixed.sourceCards().get(1).picture().value());
         assertEquals(Lesson.PictureKind.UPLOAD, mixed.questions().get(1).answerPicture().kind());
@@ -353,6 +391,7 @@ class CurriculumTest {
     @Test
     void updatesOnlyImageHintsForExistingLinksAndKeepsThemAfterStoreReload() throws Exception {
         var store = store();
+        store.upload("red-umbrella", "Umbrella", "", picture());
         var original = store.save(CurriculumExcel.merge(CurriculumExcel.read(legacyWorkbook()), null).book());
         var changed = fixture();
         changed.put("Vocabulary", List.of(
@@ -392,6 +431,7 @@ class CurriculumTest {
         data.put("Vocabulary", List.of(List.of("umbrella", "words", "umbrella", "Cái ô", "", "", "red-umbrella", "",
             "2", "1", "1", "umbrella", ".1", ".2", ".3", ".4")));
         var store = store();
+        store.upload("red-umbrella", "Umbrella", "", picture());
         var original = store.save(CurriculumExcel.merge(CurriculumExcel.read(workbook(data)), null).book());
         var row = original.rows("Vocabulary").getFirst();
         assertEquals(hash, row.get(PDF_HASH));

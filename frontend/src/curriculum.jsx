@@ -8,7 +8,7 @@ import { CurriculumPdfImport } from './curriculum-pdf.jsx'
 import { ValidationDialog } from './validation-dialog.jsx'
 import { assetUrl, choiceNames, codeOf, curriculumApi, groupNames, groups, keys,
   labelOf, lessonRows, rowsOf, studyPath } from './curriculum-data.js'
-import { fetchJson } from './room.js'
+import { fetchJson, generationOf } from './room.js'
 import { go, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
 import './curriculum.css'
 
@@ -268,8 +268,8 @@ export default function CurriculumLibrary() {
     go(path({ book: saved?.info.fields.curriculum_code, unit: null, lesson: null, tab: null, page: null }), { saved: true })
   }
 
-  async function persist(candidate) {
-    const saved = await fetchJson(curriculumApi, candidate)
+  async function persist(candidate, source = book ?? catalog ?? schema) {
+    const saved = await fetchJson(curriculumApi, candidate, undefined, generationOf(source))
     setBook(saved)
     setStatus('Đã lưu')
     void updateCatalog()
@@ -304,7 +304,8 @@ export default function CurriculumLibrary() {
   async function saveRow(row) {
     const { table, row: previous } = editor
     if (table === 'Curriculum') {
-      const saved = await persist({ revision: 0, tables: {}, ...(editor.book ?? book), info: row })
+      const source = editor.book ?? book
+      const saved = await persist({ revision: 0, tables: {}, ...source, info: row }, source ?? catalog ?? schema)
       if (!previous) viewBook(saved)
       return
     }
@@ -330,8 +331,8 @@ export default function CurriculumLibrary() {
     setBusy(true)
     try {
       if (table === 'Curriculum') {
-        const current = book ?? await fetchJson(curriculumApi + '/' + id)
-        await fetchJson(curriculumApi + '/' + id + '/delete', { revision: current.revision })
+        const current = book ?? catalog.find(item => item.code === id)
+        await fetchJson(curriculumApi + '/' + id + '/delete', { revision: current.revision }, undefined, generationOf(book ?? catalog))
         viewBook(null)
         await updateCatalog()
       } else {
@@ -450,7 +451,7 @@ export default function CurriculumLibrary() {
       <div className="create-actions"><button className="button primary" type="button" disabled={uploading}
         onClick={() => setEditor(null)}>Xong</button></div>
     </CurriculumDialog>}
-    {importing && <CurriculumImport onClose={() => setImporting(false)} onImported={(next, openPdf) => {
+    {importing && <CurriculumImport generation={generationOf(catalog ?? schema)} onClose={() => setImporting(false)} onImported={(next, openPdf) => {
       viewBook(next)
       void updateCatalog()
       if (openPdf) setPdfImport({ book: next })

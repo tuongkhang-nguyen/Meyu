@@ -1,6 +1,7 @@
 package com.littleenglishquest;
 
 import static com.littleenglishquest.Curriculum.*;
+import static com.littleenglishquest.ImageReferences.uuid;
 import static org.springframework.http.HttpStatus.*;
 
 import java.io.IOException;
@@ -23,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 class CurriculumStore {
     record Summary(String code, String title, String level, String edition, String description,
-                   String imageKey, int unitCount, List<String> topics, Instant updatedAt, UUID coverId) {}
+                   String imageKey, int unitCount, List<String> topics, Instant updatedAt, UUID coverId, long revision) {}
     record Asset(String key, String name, String tags, UUID id, UUID originalId) {
         Asset(String key, String name, String tags, UUID id) { this(key, name, tags, id, null); }
     }
@@ -53,7 +54,7 @@ class CurriculumStore {
             var topics = units.stream().map(row -> row.get("title") + " " + row.get("topic")).toList();
             return new Summary(book.code(), info.get("title"), info.get("level"), info.get("edition"),
                 info.get("description"), info.get("image_key"), units.size(), topics, updatedAt(book.code()),
-                identifiers.getOrDefault(info.get("image_key"), uuid(info.get("image_key"))));
+                identifiers.getOrDefault(info.get("image_key"), uuid(info.get("image_key"))), book.revision());
         }).sorted(Comparator.comparing(Summary::title, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
@@ -92,10 +93,16 @@ class CurriculumStore {
         if (old != null && !old.code().equals(code)) throw new RoomError(CONFLICT, "CURRICULUM_CODE_USED");
         long revision = old == null ? 0 : old.revision();
         if (revision != incoming.revision()) throw new RoomError(CONFLICT, "CURRICULUM_CHANGED");
+        validateImageReferences(incoming);
         if (old != null && old.info().equals(incoming.info()) && old.tables().equals(incoming.tables())) return old;
         Book next = new Book(revision + 1, incoming.info(), incoming.tables());
         write(path(code), next);
         return next;
+    }
+
+    synchronized void validateImageReferences(Book book) {
+        var keys = ImageReferences.index(uploadedAssets(), this::available);
+        ImageReferences.validateBook(book, keys, this::available);
     }
 
     synchronized PdfSaved savePdfImages(String code, long revision, Map<String, PdfImage> selections,
@@ -247,6 +254,7 @@ class CurriculumStore {
             throw new RoomError(BAD_REQUEST, "CURRICULUM_IMAGE_FIELDS");
         }
         var items = new ArrayList<>(uploadedAssets());
+        ImageReferences.index(items, this::available);
         if (items.stream().anyMatch(asset -> asset.key().equalsIgnoreCase(key))) throw new RoomError(CONFLICT, "CURRICULUM_CODE_USED");
         UUID id = UUID.fromString(images.upload(file).value());
         var asset = new Asset(key.isEmpty() ? id.toString() : key, name, tags, id);
@@ -271,28 +279,12 @@ class CurriculumStore {
     }
 
     Lesson.Picture picture(String key, Map<String, UUID> ids) {
-        UUID id = ids.get(key);
-        if (id == null) id = uuid(key);
+        UUID id = ImageReferences.resolve(key, ids);
         return id == null || !available(id) ? null : new Lesson.Picture(Lesson.PictureKind.UPLOAD, id.toString());
     }
 
     private boolean available(UUID id) {
-        try {
-            images.get(id);
-            return true;
-        } catch (RoomError error) {
-            if (error.status == NOT_FOUND) return false;
-            throw error;
-        }
-    }
-
-    private static UUID uuid(String value) {
-        if (value == null || value.length() != 36) return null;
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException failure) {
-            return null;
-        }
+        return images.exists(id);
     }
 
     private List<Asset> uploadedAssets() {

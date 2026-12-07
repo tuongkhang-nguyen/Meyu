@@ -13,11 +13,11 @@ record Lesson(UUID id, Draft draft, Instant updatedAt, Long revision) {
     record Card(String word, String meaning, Picture picture, String readPrompt) {}
     record Picture(PictureKind kind, String value) {}
     enum PictureKind { EMOJI, ANIMAL, UPLOAD, PLACEHOLDER }
-    record Summary(UUID id, String name, String note, int cardCount, Instant updatedAt) {}
+    record Summary(UUID id, String name, String note, int cardCount, Instant updatedAt, Long revision) {}
     record Issue(Integer cardIndex, String field, String code) {}
 
     Summary summary() {
-        return new Summary(id, draft.name(), draft.note(), draft.cards().size(), updatedAt);
+        return new Summary(id, draft.name(), draft.note(), draft.cards().size(), updatedAt, revision);
     }
 
     static class Invalid extends RuntimeException {

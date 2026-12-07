@@ -161,6 +161,14 @@ class LessonImages {
         return requireImage(directory, id);
     }
 
+    boolean exists(UUID id) {
+        return exists(directory, id);
+    }
+
+    static boolean exists(Path directory, UUID id) {
+        return Files.isRegularFile(imagePath(directory, id), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+    }
+
     ObjectImageCache.Asset objectImage(UUID id, String fingerprint) {
         return objectImages.prepare(imagePath(directory, id), fingerprint);
     }
@@ -215,6 +223,13 @@ class LessonImages {
             return analysis;
         } catch (IOException | RuntimeException failure) {
             return null;
+        }
+    }
+
+    void invalidateAnalysis() {
+        objectImages.invalidate();
+        synchronized (mysteryCache) {
+            mysteryCache.clear();
         }
     }
 
