@@ -145,7 +145,7 @@ export function WordRacePreview({ musicSource }) {
     <div className="wr-preview-inner">
       <header className="wr-header">
         <div className="wr-brand">
-          <a href={gamesPath} className="wr-back" aria-label="Quay lại danh sách trò chơi" title="Quay lại danh sách trò chơi"><Icon name="arrow" /></a>
+          <a href={gamesPath} data-restore-scroll className="wr-back" aria-label="Quay lại danh sách trò chơi" title="Quay lại danh sách trò chơi"><Icon name="arrow" /></a>
           <div className="brand wr-preview-brand"><BrandIdentity name={name} logoUrl={logoUrl} /></div>
           <div><p>Bản chơi thử</p><h1 lang="en">Word Race</h1></div>
         </div>

@@ -3,6 +3,7 @@ import { Icon } from '../art.jsx'
 import { useGameAudio } from '../audio.jsx'
 import { Picture } from '../play.jsx'
 import { cancelSpeech } from '../speech.js'
+import { answerCue } from '../student-accessibility.js'
 
 export const raceInstructions = {
   PICTURE_WORD: 'Con nhìn hình và chọn từ nhé!',
@@ -91,14 +92,18 @@ export function RaceQuestion({ type, round, imageRoot, listeningUrl, teacherProm
       </div>}
     </div>}
     <div className="wr-answers" data-pointer-board="board:options" role="group" aria-label="Phương án trả lời" style={{ '--wr-option-count': round.options.length }}>
-      {round.options.map((option, index) => <button key={option} type="button" lang="en"
+      {round.options.map((option, index) => {
+      const cue = answerCue(revealed, selected === option, answer === option)
+      return <button key={option} type="button" lang={listening ? 'vi' : 'en'}
         data-pointer-target={'option:' + option} data-pointer-art={listening || undefined} aria-pressed={selected === option}
+        aria-label={listening ? 'Hình ' + (index + 1) : undefined} aria-description={cue?.description}
         aria-disabled={!choose || blocked || choiceLocked || revealed} data-wrong={revealed && selected === option && answer !== option || undefined}
         data-correct={revealed && answer === option || undefined}
         onClick={() => { if (choose && !blocked && !choiceLocked && !revealed) choose(option) }}>
         {listening ? <Picture picture={round.pictures[option]} imageRoot={imageRoot} label={'Hình ' + (index + 1)} />
-          : <><span aria-hidden="true">{'ABCD'[index]}</span>{round.labels?.[option] ?? (type === 'TRUE_FALSE' ? option === 'true' ? 'True' : 'False' : option)}</>}
-      </button>)}
+          : <><span aria-hidden="true" data-student-answer-cue={cue?.kind}>{cue ? <Icon name={cue.icon} size={16} /> : 'ABCD'[index]}</span>{round.labels?.[option] ?? (type === 'TRUE_FALSE' ? option === 'true' ? 'True' : 'False' : option)}</>}
+        {listening && cue && <span className="student-answer-mark" data-cue={cue.kind} aria-hidden="true"><Icon name={cue.icon} size={18} /></span>}
+      </button>})}
     </div>
     {revealed && revealedText && <div className="wr-race-reveal" data-pointer-target="answer-word">
       <strong lang="en">{revealedText}</strong>

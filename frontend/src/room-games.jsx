@@ -1,9 +1,11 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LoadingState, PendingLabel } from './loading-state.jsx'
 import { Icon } from './art.jsx'
 import { draftChecklist, gameReadiness, lessonDefaults, lessonRoomDefaults, maxLessonCards, minimumCards } from './lesson.js'
 import { farmGame, vocabularyModes } from './play.jsx'
 import { ClassReport } from './report.jsx'
-import { fetchJson } from './room.js'
+import { actionErrorMessage, fetchJson, isCurriculumBook, isRecoverableReadError, isUnconfirmedMutation } from './room.js'
+import { CatalogStatus } from './catalog-ui.jsx'
 import { ValidationDialog } from './validation-dialog.jsx'
 import { LessonPreviewGame, RoomOptionFields } from './vocabulary.jsx'
 import { mysteryOptionsInvalid, mysterySettings } from './mystery-picture.jsx'
@@ -19,23 +21,32 @@ const defaultDraft = { choiceCount: lessonDefaults.choiceCount }
 const selectableMode = mode => mode === 'FARM' || teachingGames.includes(mode) ? mode : lessonDefaults.mode
 const playedTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 const CurriculumSource = lazy(() => import('./curriculum-source.jsx'))
-const incompatibleUnit = /^(?:RACE_NO_QUESTIONS|SENTENCE_NO_QUESTIONS|CURRICULUM_SELECTION|LESSON_INVALID|LESSON_SIZE|INVALID_GAME_SETTINGS|MYSTERY_NEEDS_OPTIONS|RELAY_NEEDS_CARDS|WHEEL_(?:NEEDS_WORDS|CONFIRM_FEWER|SETTINGS)|FIND_(?:NEEDS_IMAGES|CONFIRM_FEWER|SCENE_CONFIRM_FALLBACK|SCENE_CHANGED))$/
+const incompatibleUnit = /^(?:RACE_NO_QUESTIONS|RACE_NEEDS_VOCABULARY|SENTENCE_NO_QUESTIONS|CURRICULUM_SELECTION|LESSON_INVALID|LESSON_SIZE|NOT_ENOUGH_CARDS|VOCABULARY_SIZE|INVALID_GAME_SETTINGS|MYSTERY_NEEDS_OPTIONS|RELAY_NEEDS_CARDS|WHEEL_(?:NEEDS_WORDS|CONFIRM_FEWER|SETTINGS)|FIND_(?:NEEDS_IMAGES|CONFIRM_FEWER|SCENE_CONFIRM_FALLBACK|SCENE_CHANGED))$/
 
 export function RoomGamePicker({ room, lessonName, finished, action, blocked, pending }) {
   const dialog = useRef(null)
   const gameAtOpen = useRef(null)
   const [open, setOpen] = useState(false)
   const [quickUnit, setQuickUnit] = useState(false)
-  const [unitBook, setUnitBook] = useState(null)
+  const [unitQuery, setUnitQuery] = useState('')
+  const [loadedUnitBook, setUnitBook] = useState(null)
+  const [contentCatalog, setContentCatalog] = useState(null)
+  const [catalogError, setCatalogError] = useState(null)
+  const [catalogAttempt, retryCatalog] = useState(0)
+  const [bookAttempt, retryBook] = useState(0)
+  const [selectedBook, setSelectedBook] = useState(null)
+  const [selectedUnit, setSelectedUnit] = useState(null)
+  const [currentUnitTitle, setCurrentUnitTitle] = useState('')
+  const [contentError, setContentError] = useState(null)
+  const [uncertainContent, setUncertainContent] = useState(false)
   const [unitError, setUnitError] = useState(null)
   const [switchingUnit, setSwitchingUnit] = useState(null)
   const [unitFallback, setUnitFallback] = useState(null)
   const unitRequest = useRef(false)
-  const [lessons, setLessons] = useState([])
-  const [libraryStatus, setLibraryStatus] = useState('')
   const [source, setSource] = useState('current')
   const [configuration, setConfiguration] = useState(null)
   const [configurationError, setConfigurationError] = useState('')
+  const [configurationAttempt, retryConfiguration] = useState(0)
   const [mode, setMode] = useState(() => selectableMode(room.mode))
   const [drafts, setDrafts] = useState({})
   const [failure, setFailure] = useState(null)
@@ -51,11 +62,16 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
   }, [])
   const quickList = quickUnit && !unitFallback
   const bookCode = configuration?.curriculum?.curriculum
+  const currentBookTitle = contentCatalog?.find(book => book.code === bookCode)?.title
+  const contentBookCode = selectedBook ?? bookCode
+  const unitBook = loadedUnitBook?.info.fields.curriculum_code === contentBookCode ? loadedUnitBook : null
+  const currentUnit = configuration?.curriculum?.unit
   const draft = drafts[mode] ?? defaultDraft
   const isSentence = mode === 'SENTENCE_FRAME'
   const choiceCount = (isSentence ? [2, 3, 4] : [2, 3]).includes(draft.choiceCount) ? draft.choiceCount : lessonDefaults.choiceCount
   const currentFarm = source === 'current' && room.mode === 'FARM'
-  const invalidCurriculum = source === 'curriculum' && (!curriculum || quickUnit && curriculum.selection.unit === configuration?.curriculum?.unit || !isSentence && curriculum.count > maxLessonCards)
+  const invalidCurriculum = source === 'curriculum' && (!curriculum || quickUnit &&
+    curriculum.selection.curriculum === bookCode && curriculum.selection.unit === currentUnit || !isSentence && curriculum.count > maxLessonCards)
   const visibleGames = teachingGames
   const fixedChoices = mode === 'FARM' ? farmGame.fixedChoiceCount : vocabularyModes[mode]?.fixedChoiceCount
   const isFind = mode === playgroundGame
@@ -82,7 +98,7 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
     ...(isSentence && { sentence: { kind: sentenceKind, ...(sentenceCurriculum && { include: sentenceQuestions.include }) } }),
     introduceWords: !isFind && mode !== 'FARM' && mode !== 'GUESS_PICTURE' && mode !== 'LUCKY_WHEEL'
       && (draft.introduceWords ?? lessonRoomDefaults(cardCount).introduceWords),
-    allowDefaultImages: false,
+    allowDefaultImages: quickUnit && Boolean(draft.allowDefaultImages),
     ...(mode === 'MISSING_LETTERS' && {
       letters: draft.letters ?? (cards?.some(card => !card.picture) ? { difficulty: 'NORMAL' } : undefined),
     }),
@@ -105,22 +121,7 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
   const items = useMemo(() => source === 'curriculum' ? curriculum?.items ?? [] : (cards ?? []).map((card, index) => ({
     vocabularyId: String(index), word: card.word, imageId: card.picture?.kind === 'UPLOAD' ? card.picture.value : undefined,
   })), [source, curriculum, cards])
-  const sourceName = source === 'current' ? lessonName : source === 'curriculum' ? curriculum?.title ?? 'Giáo trình'
-    : lessons.find(lesson => lesson.id === source)?.name
-
-  useEffect(() => {
-    if (!open || quickUnit) return
-    const controller = new AbortController()
-    setLibraryStatus('Đang tải bài đã lưu…')
-    fetchJson('/api/lessons', undefined, controller.signal).then(items => {
-      if (controller.signal.aborted) return
-      setLessons(items)
-      setLibraryStatus('')
-    }).catch(error => {
-      if (!controller.signal.aborted) setLibraryStatus(error.message)
-    })
-    return () => controller.abort()
-  }, [open, quickUnit])
+  const sourceName = source === 'curriculum' ? curriculum?.title ?? 'Giáo trình' : lessonName
 
   useEffect(() => {
     if (!open) return
@@ -132,16 +133,36 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
       setDrafts({ [data.mode]: { ...data, ...(data.sentenceKind && { sentence: { kind: data.sentenceKind } }) } })
     }).catch(error => { if (!controller.signal.aborted) setConfigurationError(error.message) })
     return () => { controller.abort(); previewRequest.current?.abort() }
-  }, [open, room.code])
+  }, [open, room.code, configurationAttempt])
 
   useEffect(() => {
-    if (!open || !quickList || !bookCode) return
+    if (!open || !quickList) return
     const controller = new AbortController()
-    fetchJson(curriculumApi + '/' + encodeURIComponent(bookCode), undefined, controller.signal)
-      .then(book => { if (!controller.signal.aborted) setUnitBook(book) })
-      .catch(error => { if (!controller.signal.aborted) setUnitError(error.message) })
+    fetchJson(curriculumApi, undefined, controller.signal, undefined, { expected: Array.isArray })
+      .then(books => { if (!controller.signal.aborted) setContentCatalog(books) })
+      .catch(error => { if (!controller.signal.aborted) setCatalogError(error) })
     return () => controller.abort()
-  }, [open, quickList, bookCode])
+  }, [open, quickList, catalogAttempt])
+
+  useEffect(() => {
+    if (!open || !quickList || !contentBookCode) return
+    const controller = new AbortController()
+    fetchJson(curriculumApi + '/' + encodeURIComponent(contentBookCode), undefined, controller.signal, undefined, { expected: isCurriculumBook })
+      .then(book => {
+        if (controller.signal.aborted) return
+        setUnitBook(book)
+        if (contentBookCode === bookCode) {
+          const unit = rowsOf(book, 'Units').find(row => codeOf('Units', row) === currentUnit)
+          if (unit) setCurrentUnitTitle(labelOf(unit))
+        }
+      })
+      .catch(error => { if (!controller.signal.aborted) setUnitError(error) })
+    return () => controller.abort()
+  }, [open, quickList, contentBookCode, bookCode, currentUnit, bookAttempt])
+
+  useEffect(() => {
+    if (open && quickUnit && uncertainContent && room.gameId !== gameAtOpen.current) dialog.current?.close()
+  }, [open, quickUnit, uncertainContent, room.gameId])
 
   useEffect(() => {
     if (!open || source === 'current' || (source === 'curriculum' && !curriculumToLoad)) return
@@ -167,8 +188,16 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
   function openPicker(unitOnly = false) {
     gameAtOpen.current = room.gameId
     setQuickUnit(unitOnly)
+    setUnitQuery('')
     setUnitBook(null)
     setUnitError(null)
+    setCatalogError(null)
+    setContentCatalog(null)
+    setSelectedBook(null)
+    setSelectedUnit(null)
+    setCurrentUnitTitle('')
+    setContentError(null)
+    setUncertainContent(false)
     setUnitFallback(null)
     setSource('current')
     setCurriculum(null)
@@ -182,40 +211,40 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
     dialog.current.showModal()
   }
 
-  async function selectQuickUnit(row) {
-    const unit = codeOf('Units', row)
-    if (unitRequest.current || blocked || stale || !bookCode || unit === configuration.curriculum.unit) return
+  const canChangeContent = Boolean(configuration && contentCatalog && unitBook && selectedUnit && !blocked && !stale &&
+    (contentBookCode !== bookCode || codeOf('Units', selectedUnit) !== currentUnit))
+
+  async function applyContent() {
+    if (unitRequest.current || !canChangeContent) return
+    const unit = codeOf('Units', selectedUnit)
     unitRequest.current = true
     setSwitchingUnit(unit)
-    setUnitError(null)
+    setContentError(null)
+    setUncertainContent(false)
     try {
-      const { mode, sentenceKind, introduceWords, letters, mystery, wheel, findObjects, choiceCount, raceQuestions, raceSettings, autoReveal } = configuration
+      const { mode, sentenceKind, introduceWords, allowDefaultImages, letters, mystery, wheel, findObjects,
+        choiceCount, raceQuestions, raceSettings, autoReveal } = configuration
+      // Scene proof certifies the old vocabulary, so the server must validate the new scene.
+      const nextFindObjects = findObjects && { ...findObjects, sceneSeed: undefined, sceneProof: undefined }
       const response = await action('game', {
-        gameId: gameAtOpen.current, unitOnly: true, curriculum: { curriculum: bookCode, unit, lessons: [], items: [] },
-        mode: selectableMode(mode), choiceCount: sentenceKind === 'ORDER' ? 2 : choiceCount, introduceWords, allowDefaultImages: false, letters,
-        mystery: mode === 'GUESS_PICTURE' ? mysterySettings(mystery) : mystery, wheel, findObjects, raceQuestions, raceSettings, autoReveal,
+        gameId: gameAtOpen.current, unitOnly: true, curriculum: { curriculum: contentBookCode, unit, lessons: [], items: [] },
+        mode, choiceCount: sentenceKind === 'ORDER' ? 2 : choiceCount, introduceWords, allowDefaultImages, letters,
+        mystery: mode === 'GUESS_PICTURE' ? mysterySettings(mystery) : mystery, wheel, findObjects: nextFindObjects, raceQuestions, raceSettings, autoReveal,
         ...(sentenceKind && { sentence: { kind: sentenceKind } }),
       })
       if (response?.view) dialog.current?.close()
       else if (incompatibleUnit.test(response?.error?.code ?? '') || response?.error?.issues?.length) {
-        setUnitFallback(row)
+        setUnitFallback(selectedUnit)
+        setContentError(response.error)
         setSource('curriculum')
       } else {
-        setUnitError(response?.error?.message ?? 'Chưa đổi được Unit. Cô thử lại nhé.')
+        setUncertainContent(isUnconfirmedMutation(response?.error))
+        setContentError(response?.error ?? null)
       }
     } finally {
       unitRequest.current = false
       setSwitchingUnit(null)
     }
-  }
-
-  function changeSource(value) {
-    if (mode === 'FARM' && value !== 'current') setMode(lessonDefaults.mode)
-    setSource(value)
-    setLoaded(null)
-    setCurriculum(null)
-    setPreview(null)
-    setFailure(null)
   }
 
   function edit(fields) {
@@ -234,7 +263,7 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
       const result = await fetchJson('/api/lessons/preview', {
         draft: sentenceCurriculum || raceCurriculum ? undefined : { name: sourceName, cards }, curriculum: sentenceCurriculum || raceCurriculum || undefined,
         mode, choiceCount: isSentence && sentenceKind === 'ORDER' ? 2 : fixedChoices ?? choiceCount, ...options,
-      }, controller.signal)
+      }, controller.signal, undefined, { readOnly: true, expected: data => typeof data?.mode === 'string' && Boolean(data.round) })
       if (!controller.signal.aborted) setPreview(result)
     } catch (error) {
       if (!controller.signal.aborted) setFailure(error)
@@ -244,21 +273,28 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
   }
 
   async function apply(findObjects) {
-    if (!canApply || previewing || (isFind && !findObjects)) return
+    if (!canApply || previewing || unitRequest.current || (isFind && !findObjects)) return
+    if (quickUnit) unitRequest.current = true
     setFailure(null)
-    const response = await action('game', {
-      gameId: gameAtOpen.current,
-      ...(quickUnit && { unitOnly: true }),
-      lessonId: source === 'current' || source === 'curriculum' ? undefined : source,
-      curriculum: isSentence && sentenceCurriculum ? sentenceCurriculum : source === 'curriculum' ? curriculum?.selection : undefined,
-      mode,
-      choiceCount: isSentence && sentenceKind === 'ORDER' ? 2 : fixedChoices ?? choiceCount,
-      ...options,
-      findObjects,
-      ...(findObjects && { autoReveal: findObjects.revealMode === 'AUTO' }),
-    })
-    if (response?.error) setFailure(response.error)
-    else if (response?.view) dialog.current?.close()
+    try {
+      const response = await action('game', {
+        gameId: gameAtOpen.current,
+        ...(quickUnit && { unitOnly: true }),
+        lessonId: source === 'current' || source === 'curriculum' ? undefined : source,
+        curriculum: isSentence && sentenceCurriculum ? sentenceCurriculum : source === 'curriculum' ? curriculum?.selection : undefined,
+        mode,
+        choiceCount: isSentence && sentenceKind === 'ORDER' ? 2 : fixedChoices ?? choiceCount,
+        ...options,
+        findObjects,
+        ...(findObjects && { autoReveal: findObjects.revealMode === 'AUTO' }),
+      })
+      if (response?.error) {
+        if (quickUnit) setUncertainContent(isUnconfirmedMutation(response.error))
+        setFailure(response.error)
+      } else if (response?.view) dialog.current?.close()
+    } finally {
+      if (quickUnit) unitRequest.current = false
+    }
   }
 
   const locked = Boolean(pending || previewing)
@@ -267,72 +303,100 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
       <button type="button" className="button secondary" disabled={pending} onClick={() => dialog.current.close()}>Hủy</button>
       <button type="button" className="button primary" disabled={!eligible || !canApply || locked}
         onClick={() => apply(findObjects)}>
-        {pending ? 'Đang áp dụng…' : 'Áp dụng thay đổi'}
+        <PendingLabel pending={pending} label="Đang áp dụng…">Áp dụng thay đổi</PendingLabel>
       </button>
     </div>
   }
 
   return <>
-    <button type="button" className={'button ' + (finished ? 'primary' : 'secondary')} disabled={blocked} onClick={() => openPicker()}>
+    <button type="button" className="button secondary" disabled={blocked} onClick={() => openPicker()}>
       <Icon name="retry" /> {finished ? 'Chọn trò tiếp theo' : 'Đổi bài hoặc đổi kiểu chơi'}
     </button>
     {!finished && room.state === 'LOBBY' && room.curriculumTitle &&
-      <button type="button" className="button secondary" disabled={blocked} onClick={() => openPicker(true)}>Đổi Unit</button>}
+      <button type="button" className="button secondary" disabled={blocked} onClick={() => openPicker(true)}>Đổi nội dung</button>}
     <dialog ref={dialog} className={'close-room-dialog room-game-dialog' + (quickList ? ' room-unit-dialog' : mode === 'LUCKY_WHEEL' ? ' wheel-preparation' : '')} aria-labelledby="room-game-title"
       onClose={() => { setOpen(false); setConfiguration(null); setPreview(null); setSource('current') }}
       onCancel={event => { if (pending || unitRequest.current) event.preventDefault() }}>
-      {quickList ? <>
+      {quickList ? <form className="room-content-picker" onSubmit={event => { event.preventDefault(); void applyContent() }}>
         <header className="room-unit-heading">
-          <h2 id="room-game-title">Đổi Unit</h2>
+          <h2 id="room-game-title">Đổi nội dung</h2>
           <button type="button" className="button quiet" aria-label="Đóng" disabled={Boolean(switchingUnit) || pending}
             onClick={() => { if (!unitRequest.current) dialog.current.close() }}><Icon name="close" /></button>
         </header>
-        {configurationError && <p role="alert">{configurationError}</p>}
+        {configurationError && <CatalogStatus error={configurationError}
+          onRetry={() => { setConfigurationError(''); retryConfiguration(value => value + 1) }} />}
         {stale && <p role="alert">Phòng đã đổi trạng thái. Cô đóng và mở lại danh sách nhé.</p>}
-        {unitError && <p role="alert">{unitError}</p>}
-        {!unitBook && !configurationError && !unitError && <p role="status">Đang tải danh sách Unit…</p>}
+        <p className="room-current-content">Đang dùng <strong>{currentBookTitle && currentUnitTitle
+          ? currentBookTitle + ' · ' + currentUnitTitle : room.curriculumTitle}</strong></p>
+        <label className="teacher-name-field">Giáo trình
+          <select value={contentBookCode ?? ''} disabled={!contentCatalog || !configuration || Boolean(switchingUnit) || pending}
+            onChange={event => {
+              setSelectedBook(event.target.value)
+              setSelectedUnit(null)
+              setUnitQuery('')
+              setUnitBook(null)
+              setUnitError(null)
+              setContentError(null)
+            }}>
+            {(!contentBookCode || !contentCatalog?.some(book => book.code === contentBookCode)) &&
+              <option value={contentBookCode ?? ''}>{contentBookCode === bookCode ? room.curriculumTitle : 'Chọn giáo trình'}</option>}
+            {contentCatalog?.map(book => <option key={book.code} value={book.code}>{book.title}</option>)}
+          </select>
+        </label>
+        {catalogError && <CatalogStatus error={catalogError} onRetry={() => { setCatalogError(null); retryCatalog(value => value + 1) }} />}
+        {!contentCatalog && !catalogError && <LoadingState>Đang tải giáo trình…</LoadingState>}
+        {unitError && <CatalogStatus error={unitError} onRetry={() => { setUnitError(null); retryBook(value => value + 1) }} />}
+        {contentBookCode && !unitBook && !unitError && <LoadingState>Đang tải danh sách Unit…</LoadingState>}
+        {contentError && <p className="ui-feedback" data-tone="warning" role="alert">{actionErrorMessage(contentError)}</p>}
+          <label className="room-unit-search">
+            <span>Tìm Unit</span>
+            <span className="room-unit-search-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" aria-hidden="true" focusable="false">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m15.5 15.5 4.5 4.5" />
+              </svg>
+              <input type="search" placeholder="Nhập số hoặc tên Unit…" value={unitQuery}
+                onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }}
+                disabled={!unitBook || Boolean(switchingUnit) || pending} onChange={event => setUnitQuery(event.target.value)} />
+            </span>
+          </label>
         {unitBook && <ul className="room-unit-list" aria-label="Danh sách Unit" aria-busy={Boolean(switchingUnit)}>
-          {visibleUnits(rowsOf(unitBook, 'Units'), '', 'number-asc').map(row => {
+          {visibleUnits(rowsOf(unitBook, 'Units'), unitQuery, 'number-asc').map(row => {
             const id = codeOf('Units', row)
-            const current = id === configuration?.curriculum?.unit
+            const current = contentBookCode === bookCode && id === currentUnit
+            const selected = id === selectedUnit?.fields.unit_code
             return <li key={id}>
               <button type="button" className="button secondary" aria-current={current || undefined}
-                disabled={current || Boolean(switchingUnit) || pending || blocked || stale} onClick={() => selectQuickUnit(row)}>
+                aria-pressed={selected} disabled={Boolean(switchingUnit) || pending || stale}
+                onClick={() => { setSelectedUnit(row); setContentError(null) }}>
                 <span>{row.fields.unit_number || 'Starter'}</span>
-                <span>{labelOf(row)}</span>
+                <span>{labelOf(row)}{current && <small> · Đang dùng</small>}</span>
               </button>
             </li>
           })}
+          {!visibleUnits(rowsOf(unitBook, 'Units'), unitQuery, 'number-asc').length &&
+            <li role="status">{unitQuery ? 'Không tìm thấy Unit phù hợp.' : 'Giáo trình này chưa có Unit.'}</li>}
         </ul>}
-        {switchingUnit && <p role="status">Đang đổi Unit…</p>}
-      </> : <form onSubmit={event => event.preventDefault()}>
-        <h2 id="room-game-title">Chọn trò chơi</h2>
-        <p>Các bé giữ nguyên chỗ trong phòng. Cô bấm Bắt đầu khi cả lớp sẵn sàng.</p>
-        {unitFallback ? <p role="status">
-          <strong>{labelOf(unitFallback)}</strong> chưa phù hợp với cấu hình hiện tại. Cô chọn kiểu chơi, chế độ hoặc cấu hình khác nhé.
-        </p> : finished ? <label className="teacher-name-field">Nội dung chơi
-          <select value={source} disabled={locked || !configuration} onChange={event => changeSource(event.target.value)}>
-            <option value="current">Bài hiện tại · {lessonName}</option>
-            <option value="curriculum">Giáo trình</option>
-            {lessons.map(lesson => <option key={lesson.id} value={lesson.id} disabled={!lesson.name}>{lesson.name || 'Bài chưa đặt tên'}</option>)}
-          </select>
-        </label> : <details className="room-change-lesson">
-          <summary>Đổi bài học</summary>
-          <ul aria-label="Bài học">
-            <li><button type="button" className="button quiet" disabled={locked || !configuration}
-              aria-pressed={source === 'current'} onClick={() => changeSource('current')}>Bài hiện tại · {lessonName}</button></li>
-            <li><button type="button" className="button quiet" disabled={locked || !configuration}
-              aria-pressed={source === 'curriculum'} onClick={() => changeSource('curriculum')}>Giáo trình</button></li>
-            {lessons.filter(lesson => lesson.name).map(lesson => <li key={lesson.id}>
-              <button type="button" className="button quiet" disabled={locked || !configuration}
-                aria-pressed={source === lesson.id} onClick={() => changeSource(lesson.id)}>{lesson.name}</button>
-            </li>)}
-          </ul>
-        </details>}
-        {!unitFallback && libraryStatus && <span className="room-library-status" role="status">{libraryStatus}</span>}
+        <div className="create-actions room-content-actions">
+          <button type="button" className="button secondary" disabled={Boolean(switchingUnit) || pending} onClick={() => dialog.current.close()}>Hủy</button>
+          <button type="submit" className="button primary" disabled={!canChangeContent || Boolean(switchingUnit) || pending}>
+            <PendingLabel pending={Boolean(switchingUnit) || pending} label="Đang áp dụng…">Áp dụng thay đổi</PendingLabel>
+          </button>
+        </div>
+      </form> : <form onSubmit={event => event.preventDefault()}>
+        <h2 id="room-game-title">{unitFallback ? 'Đổi nội dung' : 'Chọn trò chơi'}</h2>
+        <p>{finished ? 'Các bé vẫn ở trong phòng. Cô chọn trò chơi tiếp theo rồi áp dụng thay đổi nhé.'
+          : 'Các bé vẫn ở trong phòng. Cô chọn kiểu chơi rồi áp dụng thay đổi nhé.'}</p>
+        {unitFallback && <div>
+          <p role="status"><strong>{contentCatalog?.find(book => book.code === contentBookCode)?.title} · {labelOf(unitFallback)}</strong>
+            {' '}chưa phù hợp với cấu hình hiện tại. {actionErrorMessage(contentError)} Cô chọn kiểu chơi, chế độ hoặc cấu hình khác nhé.</p>
+          <button type="button" className="button quiet" disabled={locked || blocked} onClick={() => {
+            setUnitFallback(null); setSource('current'); setCurriculum(null); setFailure(null); setPreview(null)
+          }}>Chọn lại nội dung</button>
+        </div>}
         {!configuration && (configurationError
           ? <p role="alert">{configurationError} Cô đóng rồi mở lại cấu hình nhé.</p>
-          : <p role="status">Đang tải cấu hình phòng…</p>)}
+          : <LoadingState>Đang tải cấu hình phòng…</LoadingState>)}
         {stale && <p role="alert">Phòng đã đổi bài ở nơi khác. Cô đóng rồi mở lại cấu hình nhé.</p>}
         <label className="teacher-name-field">Kiểu chơi
           <select value={mode} disabled={locked || !configuration} onChange={event => {
@@ -354,10 +418,10 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
             onChange={() => setPreview(null)} />}
         {isSentence && sentenceModes && !sentenceCount(sentenceModes, sentenceKind) && <p role="status">
           {sentenceKind === 'FILL' ? 'Chưa đủ câu có nghĩa và phương án điền phù hợp.' : 'Chưa có câu phù hợp để xếp từ.'}
-          {' '}Cô chọn chế độ còn câu hoặc đổi nội dung nhé.</p>}
-        {source === 'curriculum' && <Suspense fallback={<p role="status">Đang tải giáo trình…</p>}>
+          {' '}{unitFallback ? 'Cô chọn chế độ còn câu hoặc đổi nội dung nhé.' : 'Cô chọn chế độ còn câu hoặc chọn trò khác nhé.'}</p>}
+        {source === 'curriculum' && <Suspense fallback={<LoadingState variant="catalog">Đang tải giáo trình…</LoadingState>}>
           {(!quickUnit || configuration?.curriculum) && <CurriculumSource mode={mode} disabled={locked || stale}
-            fixedBook={quickUnit ? configuration.curriculum.curriculum : undefined}
+            fixedBook={quickUnit ? contentBookCode : undefined}
             initialUnit={unitFallback ? codeOf('Units', unitFallback) : undefined} onChange={chooseCurriculum} />}
           {!isSentence && curriculum?.count > maxLessonCards && <p>Chọn tối đa {maxLessonCards} mục cho mỗi trò.</p>}
         </Suspense>}
@@ -398,7 +462,9 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
       </form>}
       {!quickList && preview && <LessonPreviewGame key={preview.round.attemptId} preview={preview} title={sourceName} busy={pending} />}
       {!quickList && (!isFind || !configuration) && <div className="room-game-footer">{actions()}</div>}
-      <ValidationDialog error={failure} onDismiss={() => setFailure(null)} cards={cards} />
+      {failure && (isRecoverableReadError(failure) || isUnconfirmedMutation(failure)
+        ? <p className="ui-feedback" data-tone="warning" role="alert">{actionErrorMessage(failure)}</p>
+        : <ValidationDialog error={failure} onDismiss={() => setFailure(null)} cards={cards} />)}
     </dialog>
   </>
 }

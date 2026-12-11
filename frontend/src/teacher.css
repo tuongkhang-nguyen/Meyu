@@ -20,6 +20,8 @@
   --teacher-ink: var(--ink);
   --teacher-muted: var(--ink-muted);
   --teacher-line: var(--line);
+  --button-primary-ink: var(--surface-raised);
+  --button-primary-depth: 2px;
   width: calc(100% - clamp(24px, 3vw, 58px));
   margin-inline: auto;
   padding-block: 20px 32px;
@@ -27,21 +29,9 @@
 }
 .teacher-page .panel {
   border-color: var(--teacher-line);
-  border-radius: 19px;
-  background: var(--surface-raised);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--ink) 5%, transparent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel) color-mix(in srgb, var(--ink) 7%, transparent);
 }
-.teacher-page .panel p:not(.reading-label) { color: var(--teacher-muted); }
-.teacher-page .button.primary {
-  background: var(--brand);
-  border-color: var(--brand-strong);
-  color: var(--surface-raised);
-  box-shadow: 0 2px 0 var(--brand-strong);
-}
-.teacher-page .button.primary:not(:disabled):hover { background: var(--brand-strong); }
-.teacher-page .button.secondary { background: var(--brand-soft); border-color: var(--control-border); color: var(--brand); }
-.teacher-page .button.secondary:not(:disabled):hover { background: color-mix(in srgb, var(--brand) 14%, var(--surface-raised)); }
-.teacher-page :focus-visible { outline-color: var(--info); }
 .teacher-page .teacher-speaking-toggle[aria-pressed='true'] {
   color: var(--surface-raised); background: var(--brand); border-color: var(--brand-strong);
 }
@@ -91,28 +81,24 @@
 .teacher-connection {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--accent) 15%, var(--surface-raised));
-  color: var(--warning);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   font-size: var(--text-sm);
-  font-weight: 750;
+  font-weight: var(--weight-semibold);
 }
-.teacher-connection svg { flex: none; }
 .teacher-prompt .speaker-button { width: 44px; height: 44px; border-radius: 12px; }
 .teacher-menu { position: relative; }
 .teacher-menu summary { min-height: 44px; list-style: none; cursor: pointer; }
 .teacher-menu summary::-webkit-details-marker { display: none; }
 .teacher-menu[open] > summary { background: var(--line); }
 .teacher-menu-items {
-  position: absolute; inset-inline-end: 0; z-index: 6; display: grid; gap: 4px;
-  padding: 6px; width: max-content; max-width: min(245px, calc(100vw - 36px));
-  border: 1px solid var(--control-border); border-radius: 12px; background: var(--surface-raised);
-  box-shadow: 0 3px 8px color-mix(in srgb, var(--ink) 20%, transparent);
+  position: absolute; inset-inline-end: 0; z-index: 6; display: grid; gap: var(--space-1);
+  width: max-content; max-width: min(245px, calc(100vw - 36px));
 }
-.teacher-menu-items :is(.reading-setting, .button) {
-  min-height: 44px; min-width: 44px; width: 100%; justify-content: start; text-align: start;
+.teacher-menu-items .reading-setting {
+  min-height: var(--control-size-compact); min-width: var(--control-size-compact); width: 100%;
+  justify-content: start; text-align: start;
 }
 .teacher-invite { display: grid; justify-items: end; gap: 6px; min-width: 0; }
 .teacher-invite input {
@@ -282,8 +268,6 @@
 .teacher-answer { display: flex; align-items: center; gap: 5px; color: var(--brand); font-size: var(--text-sm); }
 .teacher-round-secondary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; border-top: 1px solid var(--line); padding-top: 7px; }
 .teacher-round-secondary .button { min-height: 44px; }
-.teacher-page .danger-action { color: var(--danger); }
-.teacher-page .danger-action:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 9%, var(--surface-raised)); }
 
 .roster-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 15px 14px; }
 .roster-heading h2 { display: flex; align-items: center; gap: 7px; font-size: var(--text-base); }
@@ -363,6 +347,13 @@
   overflow: auto;
 }
 .room-unit-dialog { width: min(450px, calc(100% - 24px)); }
+.room-unit-dialog > .room-content-picker {
+  display: flex; flex-direction: column; max-block-size: calc(100dvh - 5rem);
+}
+.room-content-picker > :not(.room-unit-list) { flex: none; }
+.room-content-picker > .room-unit-list { flex: 0 1 auto; min-block-size: 0; margin-block: 0; }
+.room-content-actions { margin-block: 0; }
+.room-current-content { color: var(--ink-muted); overflow-wrap: anywhere; }
 .room-unit-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .room-unit-heading h2 { margin: 0; }
 .room-unit-heading .button { min-inline-size: 44px; min-block-size: 44px; }
@@ -377,6 +368,9 @@
 .room-unit-list [aria-current="true"] {
   opacity: 1; border-color: var(--teacher-accent);
   background: color-mix(in srgb, var(--teacher-accent) 10%, var(--surface-raised));
+}
+.room-unit-list .button[aria-pressed="true"] {
+  border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand);
 }
 .room-game-dialog > form { display: grid; gap: 12px; min-width: 0; }
 .room-game-source { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -484,3 +478,16 @@
 .teacher-synced-board .wheel-workspace, .teacher-synced-board .mystery-child-layout { --game-stage-budget: 380px; }
 .teacher-synced-board .wheel-workspace[data-variant="student"] { --wheel-diameter: 21rem; }
 .teacher-synced-board .play-option button:disabled { pointer-events: none; }
+
+/* UX2.3: long names and connection messages must not widen the room. */
+.teacher-top > *, .teacher-tools, .teacher-context, .teacher-connection { min-inline-size: 0; max-inline-size: 100%; }
+.teacher-connection { overflow-wrap: anywhere; }
+.teacher-menu-items { max-block-size: min(70dvh, 30rem); overflow: auto; overscroll-behavior: contain; }
+@media (max-width: 570px) {
+  .teacher-top { grid-template-columns: minmax(0, 1fr); }
+  .teacher-tools .teacher-connection { flex: 1 1 100%; }
+  .teacher-tools .teacher-invite { flex: 1 1 auto; }
+}
+@media (max-width: 340px) {
+  .teacher-page .teacher-main { padding-inline: .5rem; }
+}

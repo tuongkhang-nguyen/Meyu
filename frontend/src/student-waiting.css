@@ -144,3 +144,13 @@
   .lobby-profile > .animal-disc, .lobby-wait-dots i { animation: none; }
 }
 [data-reduce-motion] :is(.lobby-profile > .animal-disc, .lobby-wait-dots i) { animation: none; }
+
+/* UX2.3: retain the welcome card and touch targets on short landscape displays. */
+.student-waiting > *, .student-waiting .lobby-actions > * { min-inline-size: 0; max-inline-size: 100%; }
+.student-waiting .lobby-actions .button { white-space: normal; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .student-waiting { min-block-size: 0; padding: .65rem; gap: .55rem; }
+  .student-waiting .lobby-profile > .animal-disc { inline-size: clamp(4.5rem, 18dvh, 6rem); }
+  .student-waiting .classroom-character { --character-height: clamp(5rem, 29dvh, 10rem); }
+  .student-waiting .classroom-dialogue { min-block-size: 3.5rem; }
+}

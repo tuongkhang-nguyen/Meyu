@@ -12,11 +12,12 @@ import { MysteryRound } from './mystery-picture.jsx'
 import { ClassReport, RelayReport } from './report.jsx'
 import { RoomGameHistory, RoomGamePicker } from './room-games.jsx'
 import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
-import { connectionMessages, fetchJson, isPlayerName, maxDisplayName, teachingBoardView } from './room.js'
+import { connectionMessages, fetchJson, isPlayerName, isUnconfirmedMutation, maxDisplayName, teachingBoardView } from './room.js'
 import { ScreenStatus, useScreenPolling } from './student-screen.jsx'
 import { BrandMark, BrandName } from './brand.jsx'
 import { useWebsiteBranding } from './website.jsx'
 import { ThemeMotifs } from './theme-motifs.jsx'
+import { teacherQuickActions } from './teacher-quick-actions.js'
 import { TeacherActionMenu, TeacherGameplayLayout, TeacherPrimaryActions, TeacherRoundActions } from './teacher-controls.jsx'
 
 const AdventureGameplay = lazy(() => import('./word-race/adventure-gameplay.jsx').then(module => ({ default: module.AdventureGameplay })))
@@ -27,6 +28,7 @@ function Invite({ code, primary = false, label = 'Sao chép link' }) {
   const [status, setStatus] = useState(null)
   const [copying, setCopying] = useState(false)
   const field = useRef(null)
+  const copyingRef = useRef(false)
   const fallback = status === 'fallback'
 
   useEffect(() => {
@@ -37,6 +39,8 @@ function Invite({ code, primary = false, label = 'Sao chép link' }) {
   }, [fallback])
 
   async function copy() {
+    if (copyingRef.current) return
+    copyingRef.current = true
     setStatus(null)
     setCopying(true)
     try {
@@ -45,16 +49,17 @@ function Invite({ code, primary = false, label = 'Sao chép link' }) {
     } catch {
       setStatus('fallback')
     } finally {
+      copyingRef.current = false
       setCopying(false)
     }
   }
 
-  return <div className="teacher-invite">
+  return <div className="teacher-invite" aria-busy={copying || undefined}>
     <button type="button" className={'button ' + (primary ? 'primary' : 'secondary')} disabled={copying} onClick={copy}>
       <Icon name="link" size={18} /> {copying ? 'Đang sao chép…' : label}
     </button>
     {fallback && <input ref={field} aria-label="Link mời" readOnly value={url} onFocus={event => event.target.select()} />}
-    <p className="teacher-copy-message" role="status">{fallback ? 'Đã chọn link. Cô có thể sao chép bằng bàn phím.'
+    <p className="teacher-copy-message" role="status" data-micro-success={status === 'copied' || undefined}>{fallback ? 'Đã chọn link. Cô có thể sao chép bằng bàn phím.'
       : status === 'copied' ? 'Đã sao chép link mời' : null}</p>
   </div>
 }
@@ -192,8 +197,8 @@ function RejoinCodeResult({ result }) {
   </>
 }
 
-function Roster({ code, players, round, speaking, imageRoot, revealed, block, action, mark, publishFind, count, capacity, screens,
-  invitedSpeakerId, inviteSpeaker, wheel, assignWheel }) {
+function Roster({ code, players, round, speaking, imageRoot, revealed, connected, block, action, mark, publishFind, count, capacity, screens,
+  invitedSpeakerId, inviteSpeaker, wheel, assignWheel, rewardRequests }) {
   const focusedControl = useRef(null)
   const editDialog = useRef(null)
   const kickDialog = useRef(null)
@@ -202,7 +207,6 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
   const [target, setTarget] = useState(null)
   const [name, setName] = useState('')
   const targetPresent = players.some(player => player.id === target?.id)
-  const rewardRequests = useRef(new Map())
   const [awarded, setAwarded] = useState(null)
   useEffect(() => {
     if (!awarded) return
@@ -211,10 +215,12 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
   }, [awarded])
   async function giveStar(event, player) {
     if (event.detail > 1) return
-    const requestId = rewardRequests.current.get(player.id) ?? crypto.randomUUID()
+    const existing = rewardRequests.current.get(player.id)
+    const requestId = existing ?? crypto.randomUUID()
     rewardRequests.current.set(player.id, requestId)
     const response = await action('players/' + player.id + '/reward', { requestId })
-    if (response && response.error?.code !== 'NETWORK') rewardRequests.current.delete(player.id)
+    if (response?.view || (!existing && response?.error && !isUnconfirmedMutation(response.error)))
+      rewardRequests.current.delete(player.id)
     if (response?.view?.players?.some(member => member.id === player.id)) {
       setAwarded({ pupil: player.id })
     }
@@ -250,9 +256,11 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
     data-solo={capacity === 1 || undefined}>
     <div className="roster-heading">
       <h2 id="roster-title"><Icon name="users" size={20} /> Các bé trong phòng</h2>
-      <span className="roster-count">{count}</span>
+      {connected && <span className="roster-count">{count}</span>}
     </div>
-    {players.length === 0 ? <div className="roster-empty"><Icon name="users" size={29} />
+    {!connected && <p className="roster-sync ui-feedback" data-tone="warning" role="status"><Icon name="wait" size={16} />
+      Danh sách đang chờ đồng bộ.</p>}
+    {players.length === 0 ? connected && <div className="roster-empty"><Icon name="users" size={29} />
       <p>Đang chờ các bé tham gia…</p></div> :
       <ul aria-labelledby="roster-title" tabIndex={0} onFocus={event => { focusedControl.current = event.target }}
         onBlur={event => {
@@ -266,7 +274,7 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, block, ac
             {round?.findObjects ? <span className="find-roster-status">{findResult
               ? findResult.awaiting ? 'Đang chờ công bố' : findResult.correct ? 'Đã tìm đúng' : 'Đã trả lời sai' : 'Chưa trả lời'}
               {findResult?.word && <> · <strong lang="en">{findResult.word}</strong></>}</span> : round && !wheel && <PlayerStatus player={player} round={round} speaking={speaking} revealed={revealed} imageRoot={imageRoot} showLetters={false} />}
-            {!player.letters && <ScreenStatus screen={screens.get(player.id)} />}
+            {connected && !player.letters && <ScreenStatus screen={screens.get(player.id)} />}
             {!wheel && player.rewards && <span className="roster-rewards">
               {player.rewards.sessionStars} sao buổi học{player.rewards.score > 0 && <> · {player.rewards.score} điểm</>}
             </span>}
@@ -391,7 +399,8 @@ function QuestionOptions({ view, imageRoot, revealed }) {
   </ul>
 }
 
-export function Teacher({ view, connected, connection, action, operation, actionError, expiryMinutes, liveMystery, liveReveal, sendPointer, renderBoard, pointerEnabled, setPointerEnabled }) {
+export function Teacher({ view, connected, connection, action, operation, actionError, expiryMinutes, liveMystery, liveReveal,
+  sendPointer, renderBoard, pointerEnabled, setPointerEnabled, rewardRequests }) {
   const { room, round, players, intro, relay } = view
   const closeDialog = useRef(null)
   const stopDialog = useRef(null)
@@ -425,7 +434,7 @@ export function Teacher({ view, connected, connection, action, operation, action
   const allSubmitted = room.playerCount > 0 && remaining === 0
   const block = Boolean(operation || !connected)
   const pendingCommand = operation?.body.command
-  const canStop = !lobby && !finished && connected && !['STOP', 'CLOSE'].includes(pendingCommand)
+  const canStop = !lobby && !finished && !block
   const canFinishEarly = Boolean((intro || liveRound) && !race && room.mode !== 'LUCKY_WHEEL' && !speaking && !relay)
 
   useEffect(() => {
@@ -482,12 +491,16 @@ export function Teacher({ view, connected, connection, action, operation, action
     else revealDialog.current.showModal()
   }
 
-  const pauseButton = (intro || liveRound && !revealed && !speaking && !relay) &&
+  const pointerStep = pointerScope(view).s
+  const quick = teacherQuickActions(view, pointerStep, connection)
+  const pauseButton = quick.canSpeak &&
     <button type="button" className="button secondary teacher-speaking-toggle" aria-label="Cô đang nói"
     aria-pressed={Boolean(room.teacherSpeaking)} disabled={block} onClick={() => action('pause', {
       teacherSpeaking: !room.teacherSpeaking, stepId: intro?.stepId ?? attempt, pauseVersion: room.pauseVersion,
     })}>
-    <Icon name="ear" size={18} /> Cô đang nói{room.teacherSpeaking && ' · Đang bật'}
+    <Icon name="ear" size={18} /> <span className="teacher-quick-label">Cô đang nói
+      <small>{operation?.endpoint === 'pause' ? 'Đang cập nhật…' : room.teacherSpeaking ? 'Đang bật · Bấm để tiếp tục' : 'Tạm dừng cho cô nói'}</small>
+    </span>
   </button>
   const finishEarlyButton = canFinishEarly && <button type="button" className="button quiet" disabled={block}
     title="Bỏ qua các câu còn lại và xem tổng kết." onClick={() => finishEarlyDialog.current.showModal()}>Kết thúc sớm</button>
@@ -495,8 +508,7 @@ export function Teacher({ view, connected, connection, action, operation, action
   const teachingStage = useRef(null)
   const localPointer = useRef(null)
   const currentStep = intro?.stepId ?? (liveRound ? attempt : null)
-  const pointerStep = pointerScope(view).s
-  const pointerOn = Boolean(pointerStep && pointerEnabled && connection === 'connected')
+  const pointerOn = Boolean(quick.canPoint && pointerEnabled && quick.pointerConnected)
   const mirrorPointer = useCallback(frame => {
     localPointer.current?.(frame)
   }, [])
@@ -510,11 +522,16 @@ export function Teacher({ view, connected, connection, action, operation, action
     : intro || liveRound && !race && !wheel && !mystery ? teachingBoardView(view) : null
   const board = boardView ? renderBoard(boardView) : null
   useTeacherPointer(view, pointerOn, sendPointer, teachingStage, mirrorPointer)
-  const pointerTool = (pointerStep || pointerEnabled) && <button type="button" className="button secondary teacher-pointer-toggle"
+  const pointerTool = quick.canPoint && <button type="button" className="button secondary teacher-pointer-toggle"
     aria-label="Con trỏ của cô" aria-pressed={pointerEnabled}
+    disabled={!quick.pointerConnected && !pointerEnabled}
     onClick={() => setPointerEnabled(enabled => !enabled)}>
-    <Icon name="hand" size={18} /> Con trỏ của cô{pointerEnabled && ' · Đang bật'}
+    <Icon name="hand" size={18} /> <span className="teacher-quick-label">Con trỏ của cô
+      <small>{!quick.pointerConnected ? 'Chờ kết nối trực tiếp' : pointerEnabled ? 'Đang bật · Bấm để tắt' : 'Đang tắt'}</small>
+    </span>
   </button>
+  const pronunciation = quick.speechText && <SpeakerButton key={quick.scope} text={quick.speechText}
+    label="Phát âm nhanh" quickLabel="Phát âm nhanh" />
   const sharedPrompt = room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM'
 
   const retrySuggested = view.roundPassed === false
@@ -531,14 +548,15 @@ export function Teacher({ view, connected, connection, action, operation, action
   </>
 
   const controls = standardRound && <section className="round-control" aria-label="Điều khiển câu hiện tại"
-    data-round-status={revealed ? 'revealed' : allSubmitted ? 'ready' : 'waiting'}>
+    aria-busy={Boolean(operation) || undefined} data-round-status={revealed ? 'revealed' : allSubmitted ? 'ready' : 'waiting'}>
     <div className="round-control-progress">
       <div className="round-control-status" role="status">
-        <strong>{room.playerCount === 1 ? `Bé ${allSubmitted ? 'đã' : 'chưa'} ${speaking ? 'báo nói xong' : spelling ? 'ghép xong' : 'chọn'}` : count}</strong>
+        <strong>{!connected ? 'Đang chờ đồng bộ đáp án…' : room.playerCount === 1
+          ? `Bé ${allSubmitted ? 'đã' : 'chưa'} ${speaking ? 'báo nói xong' : spelling ? 'ghép xong' : 'chọn'}` : count}</strong>
         {!race && connected && !revealed && !room.teacherSpeaking && !speaking && remaining > 0 &&
           <span>{`Còn ${remaining} bé ${spelling ? 'chưa ghép xong' : 'chưa chọn'} · Chờ thêm hoặc nhắc`}</span>}
       </div>
-      {room.playerCount > 0 && <div className="round-meter" role="progressbar"
+      {connected && room.playerCount > 0 && <div className="round-meter" role="progressbar"
         aria-label={speaking ? 'Tiến độ luyện nói' : spelling ? 'Tiến độ ghép từ' : 'Tiến độ chọn đáp án'}
         aria-valuemin={0} aria-valuemax={room.playerCount} aria-valuenow={room.submittedCount}>
         {players.map((player, index) => <span key={player.id} data-received={index < room.submittedCount} />)}
@@ -559,14 +577,14 @@ export function Teacher({ view, connected, connection, action, operation, action
   </section>
 
   const roster = <Roster code={room.code} players={players} round={standardRound || find ? round : null} speaking={speaking}
-    imageRoot={imageRoot} revealed={revealed} block={block} action={action} mark={(playerId, ok) => command('MARK', { playerId, ok })}
+    imageRoot={imageRoot} revealed={revealed} connected={connected} block={block} action={action} mark={(playerId, ok) => command('MARK', { playerId, ok })}
     publishFind={find && room.capacity > 1 ? (playerId, attempts) => command('FIND_PUBLISH', { findAttempts: { [playerId]: attempts } }) : undefined}
     count={players.length + '/' + (room.capacity ?? 6) + ' bé'} capacity={room.capacity} invitedSpeakerId={view.invitedSpeakerId}
     inviteSpeaker={(playerId, finish) => command(finish ? 'FINISH_SPEAKER' : 'INVITE_SPEAKER', { playerId })}
     wheel={wheel} assignWheel={wheel?.phase === 'READY' && room.capacity > 1 ? playerId => action('wheel', {
       gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, action: 'ASSIGN', playerId, controlId: wheel.controlId,
     }) : undefined}
-    screens={screens} />
+    screens={screens} rewardRequests={rewardRequests} />
   const replay = { MISSING_LETTERS: 'REPLAY_LETTERS', GUESS_PICTURE: 'MYSTERY_REPLAY',
     FIND_OBJECTS: 'FIND_REPLAY', LUCKY_WHEEL: 'WHEEL_REPLAY', WORD_RACE: 'RACE_REPLAY' }[room.mode] ?? 'REPLAY'
 
@@ -657,7 +675,8 @@ export function Teacher({ view, connected, connection, action, operation, action
         </div>
       </form>
     </dialog>
-    <TeacherGameplayLayout {...{ roster, liveRound }} pointer={pointerTool} speaking={pauseButton} finishEarly={finishEarlyButton}>
+    <TeacherGameplayLayout {...{ roster, liveRound }} pointer={pointerTool} speaking={pauseButton} pronunciation={pronunciation || null} finishEarly={finishEarlyButton}
+      stage={quick.stage} scope={quick.scope}>
         {finished && !race ? <>
           <section className="panel teacher-finished">
             <span className="teacher-emblem"><Icon name="check" size={28} /></span>
@@ -682,7 +701,7 @@ export function Teacher({ view, connected, connection, action, operation, action
               <div className="teacher-lobby-guide">
                 <span className="teacher-emblem"><Icon name={players.length ? 'users' : 'link'} size={25} /></span>
                 <div>
-                  <h3>{players.length ? 'Sẵn sàng bắt đầu' : 'Gửi link qua Google Meet'}</h3>
+                  <h3>{players.length >= (room.mode === 'RELAY' ? 2 : 1) ? 'Sẵn sàng bắt đầu' : players.length ? 'Chờ thêm học sinh' : 'Gửi link qua Google Meet'}</h3>
                   <p>{players.length ? 'Cô vẫn có thể mời thêm bé qua Meet.'
                     : 'Dán link vào phần trò chuyện của Meet. Các bé chọn nhân vật để vào phòng.'}</p>
                   <Invite code={room.code} primary={players.length === 0} label="Sao chép link mời" />
@@ -746,10 +765,10 @@ export function Teacher({ view, connected, connection, action, operation, action
         </div>}
         <TeacherRoundActions>
           {finished ? <div className="teacher-actions">
-            <button type="button" className="button primary" disabled={block} onClick={returnToLobby}>
+            <button type="button" className="button quiet" disabled={block} onClick={returnToLobby}>
               {pendingCommand === 'STOP' ? 'Đang về phòng chờ…' : 'Về phòng chờ'}
             </button>
-            <button type="button" className="button secondary" disabled={block || !players.length} onClick={() => command(replay)}>
+            <button type="button" className="button primary" disabled={block || !players.length} onClick={() => command(replay)}>
               <Icon name="retry" /> Chơi lại
             </button>
             <RoomGamePicker room={room} lessonName={lessonName} finished action={action} blocked={block} pending={operation?.endpoint === 'game'} />

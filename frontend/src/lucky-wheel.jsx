@@ -1,3 +1,4 @@
+import { useReducedMotion } from './use-reduced-motion.js'
 import { setWheelSound, wheelSoundEnabled } from './website-preferences.js'
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { TeacherRoundActions } from './teacher-controls.jsx'
@@ -41,9 +42,7 @@ export function wheelBlocked(cards, input) {
 }
 
 function WheelPicture({ picture, imageRoot }) {
-  return picture?.kind === 'UPLOAD'
-    ? <img src={imageRoot + picture.value} alt="" draggable="false" />
-    : picture ? <Picture picture={picture} imageRoot={imageRoot} /> : null
+  return picture ? <Picture picture={picture} imageRoot={imageRoot} /> : null
 }
 
 const point = (angle, radius) => [50 + Math.sin(angle) * radius, 50 - Math.cos(angle) * radius]
@@ -52,13 +51,14 @@ export function wheelAngle(index, count) {
   return 360 * 5 - (index + .5) * 360 / count
 }
 
-function WheelFace({ segments, imageRoot, spin, timeline, phase, sparkle, readyGlow }) {
+function WheelFace({ segments, imageRoot, spin, timeline, phase, sparkle, readyGlow, reduceMotion }) {
+  const reduced = useReducedMotion(reduceMotion)
   const disc = useRef(null)
   const paintId = useId() + '-wheel-paint'
   const count = segments.length
   const rotation = spin ? wheelAngle(spin.index, count) : 0
   useLayoutEffect(() => {
-    if (!timeline || matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!timeline || reduced
       || document.querySelector('[data-reduce-motion]') || !disc.current?.animate) return
     const elapsed = timeline.elapsed + performance.now() - timeline.receivedAt
     if (elapsed >= timeline.duration) return
@@ -68,7 +68,7 @@ function WheelFace({ segments, imageRoot, spin, timeline, phase, sparkle, readyG
     ], { duration: timeline.duration, fill: 'none' })
     motion.currentTime = elapsed
     return () => motion.cancel()
-  }, [timeline, rotation])
+  }, [timeline, rotation, reduced])
 
   const track = count > 6 ? 36 : 32
   const labelRadius = Math.min(47 - track, track * Math.sin(Math.PI / count) - .6)
@@ -269,7 +269,7 @@ export function LuckyWheelRound({ view, imageRoot, action, command, titleRef, bl
     <div className="wheel-stage">
       <div className="wheel-presentation" data-pointer-board="board:wheel">
         <span className="wheel-twinkle" aria-hidden="true">✦</span>
-        <WheelFace segments={wheel.segments} imageRoot={imageRoot} spin={spin} phase={visualPhase} timeline={timeline}
+        <WheelFace segments={wheel.segments} reduceMotion={view.room.appearance?.reduceMotion} imageRoot={imageRoot} spin={spin} phase={visualPhase} timeline={timeline}
           readyGlow={pulseSpin && !disabled && wheel.canSpin} sparkle={visualPhase === 'CHALLENGE' && settled === spin?.id} />
       </div>
       <section className="wheel-challenge" aria-label="Thử thách vòng quay"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pointerScope, samePointerScope } from './teacher-pointer.jsx'
 import { rewardChange } from './reward-events.js'
-import { acceptSnapshot, fetchJson, RequestError } from './room.js'
+import { acceptSnapshot, fetchJson, isRoomSnapshot, isUnconfirmedMutation, RequestError } from './room.js'
 
 const heartbeatInterval = 7000
 const checkingAfter = 9000
@@ -12,6 +12,7 @@ export function useRoom(code) {
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
   const [connection, setConnection] = useState('connecting')
+  const [checkedAt, setCheckedAt] = useState(-1)
   const [liveReveal, setLiveReveal] = useState(null)
   const [liveReward, setLiveReward] = useState(null)
   const [liveFinish, setLiveFinish] = useState(false)
@@ -177,20 +178,28 @@ export function useRoom(code) {
       delay = Math.min(delay * 2, 12000)
     }
 
+    let checkAgain = false
+    let reconcileAfter
     async function readRoom() {
       if (reading || stopped || !navigator.onLine || latest.current?.role === 'ended') return
       clearTimeout(pollTimer)
       pollTimer = undefined
       reading = true
+      const started = performance.now()
       request = new AbortController()
       const signal = request.signal
       try {
         const view = latest.current
         const keepPause = fallback && view?.role === 'teacher' && view.room.teacherSpeaking
-        const snapshot = await fetchJson(keepPause ? endpoint + '/heartbeat' : endpoint, keepPause ? {} : undefined, signal)
+        const snapshot = await fetchJson(keepPause ? endpoint + '/heartbeat' : endpoint, keepPause ? {} : undefined,
+          signal, undefined, { expected: value => isRoomSnapshot(value) && value.room.code === code })
         if (signal.aborted || stopped) return
         if (accept(snapshot).role === 'ended') {
           return
+        }
+        if (reconcileAfter != null && started >= reconcileAfter) {
+          reconcileAfter = undefined
+          setCheckedAt(started)
         }
         if (fallback) transition('fallback')
       } catch (failure) {
@@ -204,7 +213,10 @@ export function useRoom(code) {
         else schedule()
       } finally {
         reading = false
-        if (fallback && !stopped && navigator.onLine && latest.current?.role !== 'ended') {
+        if (checkAgain && !stopped && navigator.onLine && latest.current?.role !== 'ended') {
+          checkAgain = false
+          void readRoom()
+        } else if (fallback && !stopped && navigator.onLine && latest.current?.role !== 'ended') {
           pollTimer = setTimeout(readRoom, fallbackInterval)
         }
       }
@@ -274,6 +286,10 @@ export function useRoom(code) {
         watchFrames()
         delay = 450
         transition('connected')
+        if (checkAgain && !reading) {
+          checkAgain = false
+          void readRoom()
+        }
       }
       socket.onclose = schedule
       heartbeat = setInterval(() => {
@@ -305,10 +321,16 @@ export function useRoom(code) {
       }, Math.max(0, reconnectAfter - elapsed))
     }
 
-    function revalidate() {
-      if (!navigator.onLine || stopped || latest.current?.role === 'ended') return
+    function revalidate(afterMutation) {
+      if (stopped || latest.current?.role === 'ended') return
+      if (afterMutation != null) reconcileAfter = afterMutation
+      if (!navigator.onLine) {
+        if (afterMutation != null) checkAgain = true
+        return
+      }
       if (status === 'connected') transition('checking')
-      void readRoom()
+      if (afterMutation != null && reading) checkAgain = true
+      else void readRoom()
     }
 
     function resume() {
@@ -368,17 +390,21 @@ export function useRoom(code) {
   async function send(action, body, signal) {
     if (!ready.current?.()) throw new RequestError('ROOM_SYNCING')
     try {
-      const snapshot = await fetchJson('/api/rooms/' + code + '/' + action, body, signal)
+      const snapshot = await fetchJson('/api/rooms/' + code + '/' + action, body, signal, undefined, {
+        expected: value => isRoomSnapshot(value) && value.room.code === code,
+      })
       return accept(snapshot, action === 'choices' || action === 'commands' && snapshot.room.mode === 'WORD_RACE'
         || ['commands', 'buzz', 'mystery-answer'].includes(action) && Boolean(snapshot.round?.mystery))
     } catch (failure) {
-      if (!signal?.aborted && ['STALE_ATTEMPT', 'STALE_GAME', 'STALE_PAUSE', 'STALE_LETTER', 'TEACHER_SPEAKING', 'INVALID_STATE', 'NETWORK'].includes(failure.code)) {
-        refresh.current?.()
+      if (!signal?.aborted && (isUnconfirmedMutation(failure) ||
+          ['STALE_ATTEMPT', 'STALE_GAME', 'STALE_PAUSE', 'STALE_LETTER', 'TEACHER_SPEAKING', 'INVALID_STATE'].includes(failure.code))) {
+        failure.checkAfter = performance.now()
+        refresh.current?.(failure.checkAfter)
       }
       throw failure
     }
   }
 
-  return { view, error, connection, connected: connection === 'connected' || connection === 'fallback', liveReveal, liveFinish, liveDesk,
+  return { view, error, connection, checkedAt, connected: connection === 'connected' || connection === 'fallback', liveReveal, liveFinish, liveDesk,
     liveMystery, liveReward, send, sendPointer, pointerListener, steerAdventure }
 }

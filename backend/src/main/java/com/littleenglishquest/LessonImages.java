@@ -157,6 +157,10 @@ class LessonImages {
         }
     }
 
+    ImageMetadata metadata(UUID id) {
+        return ImageMetadata.inspect(imagePath(directory, id));
+    }
+
     Path get(UUID id) {
         return requireImage(directory, id);
     }

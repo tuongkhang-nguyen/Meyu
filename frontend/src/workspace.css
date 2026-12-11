@@ -119,12 +119,12 @@
 .catalog-page > .page-heading h1 { margin: .2rem 0; overflow-wrap: anywhere; }
 .catalog-page > .page-heading p { margin: .2rem 0 0; color: var(--ink-muted); }
 .catalog-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
-.catalog-toolbar label { display: grid; gap: .3rem; flex: 1 1 10rem; min-width: 0; font-weight: 750; }
+.catalog-toolbar label { display: grid; gap: var(--space-1); flex: 1 1 10rem; min-width: 0; font-weight: var(--weight-bold); }
 .catalog-toolbar .catalog-search { flex: 3 1 19rem; }
 .catalog-toolbar :is(input, select) { width: 100%; min-width: 0; }
 .catalog-status {
-  display: flex; align-items: center; gap: .75rem; min-height: 5.5rem; padding: 1rem;
-  border: 1px dashed var(--control-border); border-radius: .9rem; color: var(--ink-muted);
+  display: flex; align-items: center; gap: var(--space-3); min-height: 5.5rem; padding: var(--space-4);
+  border-style: dashed; border-color: var(--control-border); border-radius: var(--radius-lg);
 }
 .catalog-status p { margin: 0; }
 .catalog-status .step-icon { flex: none; }
@@ -138,11 +138,14 @@
 .workspace-game-grid > li, .catalog-grid > li:not(.catalog-card) { display: grid; }
 .panel.catalog-card {
   display: grid; grid-template-rows: auto auto 1fr auto; gap: .45rem; min-width: 0;
-  padding: .72rem; text-align: start; color: var(--ink); background: var(--surface-raised);
-  border: 1px solid var(--control-border); border-radius: .95rem; box-shadow: none;
+  padding: var(--space-3); text-align: start; color: var(--ink);
+  border-color: var(--control-border); border-radius: var(--radius-lg); box-shadow: none;
   text-decoration: none; overflow: visible; overflow-wrap: anywhere;
 }
-.catalog-card:is(a, button) { transition: border-color .18s, background-color .18s, box-shadow .18s; }
+.catalog-card:is(a, button) { transition: border-color var(--transition-standard), background-color var(--transition-standard), box-shadow var(--transition-standard); }
+@media (prefers-reduced-motion: reduce) {
+  .catalog-card:is(a, button) { transition: none; }
+}
 .catalog-card:not(:disabled):hover { border-color: var(--brand); box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 9%, transparent); }
 .catalog-game-card:not(:disabled):active { background: var(--brand-soft); border-color: var(--brand); }
 .catalog-page .catalog-current-game { display: flex; align-items: center; gap: .35rem; color: var(--brand-strong); font-weight: 800; }
@@ -182,19 +185,13 @@
 .catalog-managed-lesson[data-expanded] { grid-column: 1 / -1; }
 .catalog-managed-lesson[data-expanded] > .catalog-cover { width: min(100%, 15rem); }
 .catalog-managed-lesson .lesson-list-actions { justify-self: stretch; justify-content: space-between; flex-wrap: wrap; }
-.lesson-menu-trigger { min-inline-size: 44px; }
+.lesson-menu-trigger { min-inline-size: var(--control-size-compact); }
 .catalog-managed-lesson:has(.lesson-action-popup:popover-open) .lesson-menu-trigger {
   background: color-mix(in srgb, var(--brand) 12%, var(--surface-raised));
   border-color: var(--brand);
 }
 .lesson-action-popup { inline-size: max-content; min-inline-size: min(12rem, calc(100vw - 16px)); overflow: auto; }
-.lesson-action-popup .button {
-  inline-size: 100%; min-block-size: 44px; padding: .5rem .75rem;
-  justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere;
-}
-.lesson-action-popup .button:focus-visible, .lesson-menu-trigger:focus-visible {
-  outline: 2px solid var(--brand); outline-offset: -2px;
-}
+.lesson-menu-trigger:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
 .catalog-page .curriculum-save-status:empty { display: none; }
 .catalog-card .curriculum-card-actions { grid-template-columns: minmax(0, 1fr) auto; }
 .catalog-card .curriculum-card-actions > a { white-space: normal; }
@@ -250,4 +247,67 @@
 }
 @media (max-width: 470px) {
   .study-sources { grid-template-columns: 1fr; }
+}
+
+/* UX2.3: keep navigation and management content within the available width. */
+.workspace-header > .brand { min-inline-size: 0; max-inline-size: 100%; }
+.workspace-nav { min-inline-size: 0; max-inline-size: 100%; }
+.workspace-nav a { min-inline-size: 0; text-align: center; overflow-wrap: anywhere; }
+.workspace-shell, .workspace-shell > *, .workspace-home .hero > * { min-inline-size: 0; }
+.workspace-shell .page-heading { flex-wrap: wrap; }
+.workspace-shell .page-heading > * { min-inline-size: 0; max-inline-size: 100%; }
+.workspace-shell .page-heading h1 { overflow-wrap: anywhere; }
+.workspace-shell :is(.catalog-toolbar, .catalog-card, .study-sources) > * { min-inline-size: 0; }
+@media (max-width: 760px) {
+  .workspace-header { gap: .35rem; }
+  .workspace-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
+  .workspace-nav a { justify-content: center; padding-inline: .25rem; }
+  .workspace-home .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 35%); }
+}
+@media (max-width: 470px) {
+  .workspace-home .hero { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .workspace-home .hero-illustration { max-inline-size: 16rem; justify-self: center; }
+  .workspace-home .home-actions > .button { inline-size: 100%; }
+  .workspace-home .workspace-links { gap: .5rem; }
+  .workspace-home .workspace-links a { padding: .65rem; overflow-wrap: anywhere; }
+  .workspace-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-nav a:first-child { grid-column: 1 / -1; }
+  .catalog-toolbar label, .catalog-toolbar .catalog-search { flex: 1 1 100%; }
+  .workspace-shell .page-heading { gap: .5rem; }
+  .workspace-shell .page-heading h1 { font-size: clamp(1.5rem, 7vw, 2rem); }
+}
+@media (max-width: 340px) {
+  .workspace-home .workspace-links { grid-template-columns: minmax(0, 1fr); }
+}
+/* Short landscape windows keep a compact wrapping navigation instead of a tall grid. */
+@media (max-width: 760px) and (orientation: landscape) and (max-height: 460px) {
+  .workspace-nav { display: flex; flex-wrap: wrap; }
+  .workspace-nav a { flex: 1 1 auto; }
+}
+
+/* UX2.17: active destination remains distinct from hover, including mobile. */
+.workspace-nav a[aria-current="page"] {
+  box-shadow: inset 0 -2px 0 var(--brand);
+  font-weight: 850;
+}
+.workspace-crumbs > * { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+.workspace-crumbs > [aria-current="page"] {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  min-height: 36px;
+}
+.workspace-crumbs > [aria-current="page"]::before {
+  content: '';
+  flex: 0 0 auto;
+  height: .7rem;
+  margin-inline: .12rem .55rem;
+  border-inline-start: 1px solid var(--ink-muted);
+  transform: skewX(-20deg);
+}
+@media (max-width: 470px) {
+  .workspace-crumbs { gap: 0 .3rem; }
+  .workspace-crumbs a { min-height: 40px; }
 }

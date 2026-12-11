@@ -1,14 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { fetchJson, generationOf, isPlayerName, maxDisplayName, RequestError } from './room.js'
+import { LoadingState, PendingLabel } from './loading-state.jsx'
+import { actionErrorMessage, fetchJson, generationOf, isPlayerName, isUnconfirmedMutation, isWebsiteSettings, maxDisplayName, RequestError } from './room.js'
+import { CatalogStatus } from './catalog-ui.jsx'
+import { ErrorBoundary } from './error-boundary.jsx'
 import { defaultBranding, useWebsiteBranding, websiteManageUrl } from './website.jsx'
 import { PreviewBrand, ThemeSettings } from './theme-settings.jsx'
-import { useNavigationGuard } from './navigation.js'
+import { restoreScroll, useNavigationGuard } from './navigation.js'
 import { MascotSettingsPreview } from './mascot-preview.jsx'
 import { playTap, useGameAudio } from './audio.jsx'
 import { gameMusicEnabled, rewardMotion, setGameMusic, setRewardMotion, saveTeachingDefaults, setWheelSound, teachingDefaults, wheelSoundEnabled } from './website-preferences.js'
 import { BackupSettings } from './backup-settings.jsx'
+import { WorkspaceCrumbs } from './workspace-navigation.jsx'
 
 const tabs = { general: 'Tổng quan', appearance: 'Giao diện', identity: 'Cá nhân hóa', sound: 'Âm thanh', backup: 'Sao lưu & Khôi phục' }
+const settingsResponse = { expected: isWebsiteSettings }
 
 function sections({ branding: { palette, name, welcome, logoId }, theme, reduceMotion }) {
   return {
@@ -25,24 +30,24 @@ export function WebsiteSettingsPage() {
   const [attempt, retry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    fetchJson(websiteManageUrl, undefined, controller.signal).then(settings => {
+    fetchJson(websiteManageUrl, undefined, controller.signal, undefined, settingsResponse).then(settings => {
       if (!controller.signal.aborted) setState({ settings })
     }).catch(error => {
-      if (!controller.signal.aborted) setState({ error: error.message, recovery: error.code === 'BACKUP_RECOVERY_REQUIRED' })
+      if (!controller.signal.aborted) setState({ error, recovery: error.code === 'BACKUP_RECOVERY_REQUIRED' })
     })
     return () => controller.abort()
   }, [attempt])
 
+  useEffect(() => { if (state.settings) restoreScroll() }, [state.settings])
   return <>
-    <div className="page-heading"><h1>Cài đặt website</h1></div>
-    {state.settings ? <SettingsForm settings={state.settings} />
+    <div className="page-heading"><div><WorkspaceCrumbs current="Cài đặt website" /><h1>Cài đặt website</h1></div></div>
+    {state.settings ? <ErrorBoundary editable><SettingsForm settings={state.settings} /></ErrorBoundary>
       : state.recovery ? <BackupSettings active onRecovered={settings => {
         applySettings(settings)
         setState({ settings })
       }} />
-      : state.error ? <><p className="error" role="alert">{state.error}</p>
-        <button type="button" className="button secondary" onClick={() => { setState({}); retry(value => value + 1) }}>Thử lại</button></>
-        : <p role="status">Đang tải cài đặt website…</p>}
+      : state.error ? <CatalogStatus page error={state.error} onRetry={() => { setState({}); retry(value => value + 1) }} />
+        : <LoadingState variant="form">Đang tải cài đặt website…</LoadingState>}
   </>
 }
 
@@ -57,6 +62,8 @@ function SettingsForm({ settings }) {
   const [operation, setOperation] = useState(null)
   const [backupBusy, setBackupBusy] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [unconfirmed, setUnconfirmed] = useState({})
+  const [logoFile, setLogoFile] = useState(null)
   const busy = useRef(false)
   const fileInput = useRef(null)
   const changed = Object.keys(tabs).filter(group => JSON.stringify(draft[group]) !== JSON.stringify(saved[group]))
@@ -64,7 +71,7 @@ function SettingsForm({ settings }) {
   const invalid = tab === 'general' ? !draft.general.name.trim() ||
     Boolean(draft.general.teacherName && !isPlayerName(draft.general.teacherName))
     : tab === 'identity' && !draft.identity.welcome.trim()
-  useNavigationGuard(changed.length > 0 || backupBusy)
+  useNavigationGuard(changed.length > 0 || backupBusy || Boolean(operation) || Boolean(logoFile))
 
   function edit(group, fields) {
     setDraft(current => ({ ...current, [group]: { ...current[group], ...fields } }))
@@ -74,17 +81,18 @@ function SettingsForm({ settings }) {
   async function upload(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file || busy.current) return
+    if (!file || busy.current || logoFile) return
     busy.current = true
     const form = new FormData()
     form.set('image', file)
     setOperation('upload')
     setNotice(null)
     try {
-      const { id } = await fetchJson(websiteManageUrl + '/logos', form)
+      const { id } = await fetchJson(websiteManageUrl + '/logos', form, undefined, undefined, { expected: data => typeof data?.id === 'string' })
       edit('identity', { logoId: id })
     } catch (failure) {
-      setNotice({ group: 'identity', error: failure.message })
+      if (isUnconfirmedMutation(failure)) setLogoFile(file)
+      else setNotice({ group: 'identity', error: actionErrorMessage(failure) })
     } finally {
       busy.current = false
       setOperation(null)
@@ -92,7 +100,7 @@ function SettingsForm({ settings }) {
   }
 
   async function persist(reset = false) {
-    if (busy.current || (!reset && (!dirty || invalid))) return
+    if (busy.current || unconfirmed[tab] || (!reset && (!dirty || invalid))) return
     if (reset && !window.confirm('Khôi phục mặc định cho mục ' + tabs[tab] + '?')) return
     busy.current = true
     setOperation('save')
@@ -101,27 +109,27 @@ function SettingsForm({ settings }) {
     try {
       if (tab === 'appearance') {
         result = await fetchJson(websiteManageUrl + (reset ? '/reset' : '/appearance'),
-          reset ? { group: tab } : draft.appearance, undefined, generation)
+          reset ? { group: tab } : draft.appearance, undefined, generation, settingsResponse)
       } else if (tab === 'sound') {
         setWheelSound(reset || draft.sound.wheel)
         setGameMusic(reset || draft.sound.music)
         setRewardMotion(reset ? 'full' : draft.sound.rewardMotion)
       } else {
-        const current = await fetchJson(websiteManageUrl)
+        const current = await fetchJson(websiteManageUrl, undefined, undefined, undefined, settingsResponse)
         if (generationOf(current) !== generation) throw new RequestError('STORAGE_GENERATION_CONFLICT')
         const { name, welcome, logoId } = current.branding
         const identity = { name, welcome, logoId }
         if (tab === 'general') {
           const next = reset ? { name: defaultBranding.name, teacherName: '', oneToOne: false } : draft.general
           if (next.name.trim() !== name) {
-            result = await fetchJson(websiteManageUrl + '/details', { ...identity, name: next.name.trim() }, undefined, generation)
+            result = await fetchJson(websiteManageUrl + '/details', { ...identity, name: next.name.trim() }, undefined, generation, settingsResponse)
           } else result = current
           if (reset || next.teacherName !== saved.general.teacherName || next.oneToOne !== saved.general.oneToOne) {
             saveTeachingDefaults({ teacherName: next.teacherName.trim(), oneToOne: next.oneToOne })
           }
         } else {
           result = await fetchJson(websiteManageUrl + '/details',
-            { ...identity, ...(reset ? { welcome: defaultBranding.welcome, logoId: null } : draft.identity) }, undefined, generation)
+            { ...identity, ...(reset ? { welcome: defaultBranding.welcome, logoId: null } : draft.identity) }, undefined, generation, settingsResponse)
         }
       }
       if (result) applySettings(result)
@@ -137,7 +145,9 @@ function SettingsForm({ settings }) {
         setSaved(previous => ({ ...previous, general: { ...previous.general, name: result.branding.name } }))
         setDraft(previous => ({ ...previous, general: { ...previous.general, name: result.branding.name } }))
       }
-      setNotice({ group: tab, error: failure.message, code: failure.code })
+      if (isUnconfirmedMutation(failure) || failure.code === 'STORAGE_GENERATION_CONFLICT') {
+        setUnconfirmed(current => ({ ...current, [tab]: actionErrorMessage(failure) }))
+      } else setNotice({ group: tab, error: actionErrorMessage(failure) })
     } finally {
       busy.current = false
       setOperation(null)
@@ -153,7 +163,7 @@ function SettingsForm({ settings }) {
   const identity = { ...draft.identity, name: draft.general.name }
   const currentNotice = notice?.group === tab ? notice : null
 
-  return <div className="website-settings">
+  return <div className="website-settings ui-panel">
     <div className="website-tabs" role="tablist" aria-label="Danh mục cài đặt" onKeyDown={event => {
       if (operation || backupBusy || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
@@ -200,7 +210,7 @@ function SettingsForm({ settings }) {
               </label>
               <div className="website-settings-actions">
                 <input ref={fileInput} hidden aria-label="Logo website" type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} />
-                <button type="button" className="button secondary" onClick={() => fileInput.current.click()}>Thay đổi logo</button>
+                <button type="button" className="button secondary" disabled={Boolean(logoFile)} onClick={() => fileInput.current.click()}>Thay đổi logo</button>
                 {draft.identity.logoId && <button type="button" className="button quiet"
                   onClick={() => edit('identity', { logoId: null })}>Dùng logo mặc định</button>}
               </div>
@@ -230,7 +240,7 @@ function SettingsForm({ settings }) {
           <option value="light">Nhẹ</option>
           <option value="off">Tắt animation</option>
         </select></label>
-        <small>Áp dụng trên trình duyệt này.</small>
+        <small className="ui-help">Áp dụng trên trình duyệt này.</small>
         <div className="create-actions">
           <button className="button secondary" type="button" onClick={() => {
             setSoundCheck(null)
@@ -255,14 +265,18 @@ function SettingsForm({ settings }) {
     </div>
     </div>
     {tab !== 'backup' && <div className="website-settings-footer">
-      {currentNotice?.error && <p className="error" role="alert">{currentNotice.error}
-        {currentNotice.code === 'STORAGE_GENERATION_CONFLICT' && <button type="button" className="button quiet"
-          onClick={() => location.reload()}>Tải lại dữ liệu</button>}</p>}
+      {currentNotice?.error && <p className="error" role="alert">{currentNotice.error}</p>}
+      {unconfirmed[tab] && <p className="ui-feedback" data-tone="warning" role="alert">{unconfirmed[tab]}
+        {' '}<a href={location.href} target="_blank" rel="noopener">Kiểm tra cài đặt trong tab khác</a>
+      </p>}
+      {tab === 'identity' && logoFile && <p className="ui-feedback" data-tone="warning" role="alert">
+        Chưa xác nhận được lượt tải logo “{logoFile.name}”. Bản chỉnh sửa vẫn ở đây.
+      </p>}
       <div className="website-settings-actions">
-        <button type="button" className="button primary" disabled={Boolean(operation) || !dirty || invalid} onClick={() => persist()}>Lưu thay đổi</button>
+        <button type="button" className="button primary" disabled={Boolean(operation) || Boolean(unconfirmed[tab]) || !dirty || invalid} onClick={() => persist()}><PendingLabel pending={Boolean(operation) && operation !== "upload"} label="Đang lưu…">Lưu thay đổi</PendingLabel></button>
         <button type="button" className="button secondary" disabled={Boolean(operation) || !dirty} onClick={cancel}>Hủy thay đổi</button>
-        <button type="button" className="button quiet" disabled={Boolean(operation)} onClick={() => persist(true)}>Khôi phục mặc định</button>
-        <span role="status">{operation === 'upload' ? 'Đang tải logo…' : operation ? 'Đang lưu…'
+        <button type="button" className="button quiet" disabled={Boolean(operation) || Boolean(unconfirmed[tab])} onClick={() => persist(true)}>Khôi phục mặc định</button>
+        <span role="status" data-micro-success={!operation && !dirty && Boolean(currentNotice?.status) || undefined}>{operation === 'upload' ? 'Đang tải logo…' : operation ? 'Đang lưu…'
           : dirty ? 'Chưa lưu' : currentNotice?.status}</span>
       </div>
     </div>}

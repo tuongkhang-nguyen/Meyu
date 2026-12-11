@@ -1,0 +1,68 @@
+/* UX2.4: scoped preparation and editing styles; no student/game geometry. */
+.study-progress { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; padding: .65rem; margin: 0 0 .75rem; border: 1px solid var(--control-border); border-radius: .75rem; background: var(--surface-raised); }
+.study-progress li { display: flex; align-items: center; gap: .4rem; min-width: 0; padding: .4rem; color: var(--ink-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.study-progress-number { flex: 0 0 1.65rem; width: 1.65rem; height: 1.65rem; display: grid; place-items: center; border: 1px solid var(--control-border); border-radius: 50%; font-weight: 800; }
+.study-progress li[aria-current="step"] { color: var(--brand); font-weight: 800; background: var(--line); border-radius: .5rem; }
+.study-progress li[aria-current="step"] .study-progress-number { background: var(--brand); color: var(--surface-raised); }
+.study-progress li[data-complete] { color: var(--ink); }
+.study-lesson-summary, .study-config-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
+.study-lesson-summary { padding: .8rem 1rem; }
+.study-lesson-summary > div, .study-config-summary { display: grid; gap: .25rem; }
+.study-lesson-summary small, .study-config-summary span, .study-room-hint { color: var(--ink-muted); font-size: var(--text-sm); margin: 0; }
+.study-section-title { font-size: var(--text-lg); margin: .5rem 0 0; }
+.study-advanced-options { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--control-border); border-radius: .75rem; padding: .35rem .7rem; background: var(--surface-raised); }
+.study-advanced-options summary { cursor: pointer; padding: .55rem 0; font-weight: 800; overflow-wrap: anywhere; }
+.study-advanced-options summary span { display: block; font-weight: 600; color: var(--ink-muted); font-size: var(--text-sm); margin-top: .25rem; }
+.study-advanced-fields { display: grid; gap: .65rem; padding-block: .4rem; }
+.quick-room .study-room-actions, .quick-room > .study-room-hint { grid-column: 1 / -1; }
+.study-room-actions { justify-content: flex-end; }
+.study-image-summary { display: flex; align-items: center; gap: .35rem .65rem; flex-wrap: wrap; font-size: var(--text-sm); color: var(--ink-muted); overflow-wrap: anywhere; min-width: 0; }
+.study-image-selected { color: var(--ink); font-weight: 700; }
+@media (max-width: 540px) { .study-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); } .study-room-actions > button { flex: 1 1 100%; } }
+
+/* UX2.4.F1: quick Unit search uses a stacked label and a full-width field. */
+.room-unit-dialog .room-unit-search {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) .25rem var(--space-2);
+  min-inline-size: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.room-unit-search-field { position: relative; display: block; min-inline-size: 0; }
+.room-unit-search-field > svg {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+.room-unit-dialog .room-unit-search input {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--control-size);
+  padding: var(--space-2) var(--space-3);
+  padding-inline-start: calc(var(--space-3) + var(--icon-size) + var(--space-2));
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: var(--weight-normal);
+}
+.room-unit-dialog .room-unit-search input::placeholder { color: var(--ink-muted); opacity: 1; }
+.room-unit-dialog .room-unit-search input:focus-visible {
+  border-color: var(--brand);
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+.room-unit-dialog .room-unit-search input:disabled {
+  background: var(--line);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}

@@ -975,3 +975,10 @@
     align-self: center;
   }
 }
+
+/* UX2.3: gain room for the board on narrow phones without shrinking answer hit areas. */
+@media (max-width: 350px) {
+  .room-frame > .child-room-content:has(> .teaching-classroom) { width: calc(100% - 16px); }
+  .room-frame .teaching-board { padding-inline: .4rem; }
+  .room-frame .classroom-dialogue { min-inline-size: 0; overflow-wrap: anywhere; }
+}

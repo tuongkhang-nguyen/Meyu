@@ -1,4 +1,5 @@
 import { UnitCollection } from './unit-collection.jsx'
+import { LoadingState } from './loading-state.jsx'
 import React, { useEffect, useState } from 'react'
 import { assetUrl, availableRows, codeOf, curriculumApi, groupNames, labelOf, lessonRows, rowsOf, selectedRows,
   selectLesson, selectContent, selectionForRoom, teachingContent } from './curriculum-data.js'
@@ -136,7 +137,7 @@ export default function CurriculumSource({ onChange, mode, disabled, fixedBook, 
         {catalog.map(item => <option key={item.code} value={item.code}>{item.title}</option>)}
       </select>
     </label>}
-    {fixedBook && !book && !error && <p role="status">Đang tải danh sách Unit…</p>}
+    {fixedBook && !book && !error && <LoadingState>Đang tải danh sách Unit…</LoadingState>}
     {book && !initialUnit && <UnitCollection key={bookCode} book={book} disabled={disabled} selected={selection?.unit}
       select={row => {
         const unit = codeOf('Units', row)

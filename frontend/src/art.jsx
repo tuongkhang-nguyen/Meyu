@@ -77,8 +77,10 @@ const iconPaths = {
   speaker: <><path d="M11 4 5 9H2v6h3l6 5z" /><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" /></>,
 }
 
-export function Icon({ name, size = 20 }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
+export function Icon({ name, size }) {
+  const standard = size == null || size === 16 || size === 20 || size === 24
+  return <svg className={standard ? 'ui-icon' : undefined} data-size={size === 16 ? 'small' : size === 24 ? 'large' : undefined}
+    width={size ?? 20} height={size ?? 20} viewBox="0 0 24 24" aria-hidden="true"
     fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
     {iconPaths[name]}
   </svg>

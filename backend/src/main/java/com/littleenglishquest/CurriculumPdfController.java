@@ -24,12 +24,14 @@ class CurriculumPdfController {
     CurriculumPdfImports.Preview preview(HttpServletRequest request, @PathVariable String code,
             @RequestParam(required = false) String unit, @RequestParam(required = false) Integer first,
             @RequestParam(required = false) Integer last, @RequestParam(defaultValue = "false") boolean replace,
-            @RequestParam(defaultValue = "true") boolean removeBackground, @RequestParam(required = false) UUID requestId) throws IOException {
+            @RequestParam(defaultValue = "true") boolean removeBackground, @RequestParam(required = false) UUID requestId,
+            @RequestParam(required = false) java.util.List<String> vocabulary,
+            @RequestParam(required = false) Long recoveryRevision) throws IOException {
         String owner = mutation(request);
         DataMaintenance.requireGeneration(request);
         if (request.getContentLengthLong() > CurriculumPdf.MAX_UPLOAD)
             throw new RoomError(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "PDF_SIZE");
-        return imports.analyze(owner, code, new CurriculumPdfImports.Scope(unit, first, last, replace, removeBackground),
+        return imports.analyze(owner, code, new CurriculumPdfImports.Scope(unit, first, last, replace, removeBackground, vocabulary, recoveryRevision),
             request.getInputStream(), requestId);
     }
 

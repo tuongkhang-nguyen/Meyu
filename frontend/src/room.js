@@ -153,7 +153,16 @@ const messages = {
   WAITING_FOR_CHOICES: 'Cô có thể chờ thêm hoặc mở đáp án ngay.',
   INVALID_STATE: 'Phòng vừa chuyển bước. Hãy thử lại ở màn hình hiện tại.',
   INVALID_REQUEST: 'Tải lại trang rồi thử thao tác một lần nữa nhé.',
-  NETWORK: 'Chưa nhận được xác nhận. Kiểm tra mạng và chờ phòng nối lại rồi thử tiếp nhé.',
+  NETWORK: 'Kết nối mạng bị gián đoạn. Cô kiểm tra Internet rồi thử lại nhé.',
+  OFFLINE: 'Thiết bị đang mất kết nối Internet. Cô kết nối lại rồi thử nhé.',
+  REQUEST_TIMEOUT: 'MeYu phản hồi chậm. Cô chờ một chút rồi kiểm tra lại nhé.',
+  SERVICE_UNAVAILABLE: 'MeYu đang tạm thời chưa sẵn sàng. Cô chờ một chút rồi thử lại nhé.',
+  GATEWAY_ERROR: 'Kết nối tới MeYu tạm thời bị gián đoạn. Cô chờ một chút rồi kiểm tra lại nhé.',
+  BAD_RESPONSE: 'MeYu chưa đọc được phản hồi. Cô kiểm tra lại trạng thái nhé.',
+  REQUEST_AUTH: 'Cô mở lại phiên giáo viên rồi thử lại nhé.',
+  REQUEST_FORBIDDEN: 'Phiên hiện tại chưa có quyền thực hiện thao tác này.',
+  REQUEST_RATE_LIMIT: 'Có nhiều yêu cầu cùng lúc. Cô đợi một chút rồi thử lại nhé.',
+  REQUEST_FAILED: 'MeYu chưa xử lý được yêu cầu. Cô kiểm tra lại trạng thái nhé.',
   SPEECH_UNAVAILABLE: 'Thiết bị chưa phát được giọng tiếng Anh.',
   NO_HARD_WORDS: 'Bài này chưa có từ cần tạo bài ôn.',
   REPORT_NOT_FOUND: 'Không tìm thấy tổng kết của trò này.',
@@ -181,16 +190,29 @@ export function choiceAudioText(round, mode, choice) {
 }
 
 export function messageFor(code) {
-  return messages[code] || 'Tải lại trang rồi thử lại nhé. Nếu vẫn lỗi, báo người hỗ trợ kiểm tra.'
+  if (code === 'REQUEST_CANCELLED') return ''
+  return Object.hasOwn(messages, code) ? messages[code] : messages.REQUEST_FAILED
 }
 
 export class RequestError extends Error {
-  constructor(code, issues) {
+  constructor(code, issues, { status, kind = 'domain', outcome = 'rejected' } = {}) {
     super(messageFor(code))
+    this.name = 'RequestError'
     this.code = code
     this.issues = issues
+    this.status = status
+    this.kind = kind
+    this.outcome = outcome
   }
 }
+
+export const isCancelledRequest = error => error?.kind === 'cancelled'
+export const isUnconfirmedMutation = error => error?.outcome === 'unconfirmed'
+export const isRejectedOperation = error => error?.outcome === 'rejected'
+export const isRecoverableReadError = error => ['offline', 'timeout', 'network', 'unavailable', 'gateway', 'response', 'server', 'rate-limit'].includes(error?.kind)
+export const actionErrorMessage = error => isCancelledRequest(error) ? '' : isUnconfirmedMutation(error)
+  ? 'Chưa xác nhận được kết quả. Cô kiểm tra trạng thái trước khi thực hiện lại nhé.'
+  : messageFor(error?.code)
 
 export const storageGenerationHeader = 'X-Storage-Generation'
 const generations = new WeakMap()
@@ -200,14 +222,76 @@ export function rememberGeneration(value, generation) {
   return value
 }
 
-export async function fetchJson(path, body, signal, generation) {
-  const isUpload = body instanceof FormData
+const transportStatus = {
+  401: ['REQUEST_AUTH', 'authentication'], 403: ['REQUEST_FORBIDDEN', 'permission'],
+  408: ['REQUEST_TIMEOUT', 'timeout'], 429: ['REQUEST_RATE_LIMIT', 'rate-limit'],
+  502: ['GATEWAY_ERROR', 'gateway'], 503: ['SERVICE_UNAVAILABLE', 'unavailable'], 504: ['GATEWAY_ERROR', 'gateway'],
+}
+const knownServerRejections = new Set(['BACKUP_BUSY', 'BACKUP_RECOVERY_REQUIRED', 'BACKUP_ROLLED_BACK', 'DEPLOYMENT_WRITE_LOCKED', 'DEPLOYMENT_NOT_READY'])
+export const isJsonObject = value => Boolean(value && typeof value === 'object' && !Array.isArray(value))
+const jsonValue = data => Array.isArray(data) || typeof data === 'boolean' || isJsonObject(data) && Object.keys(data).length > 0
+export const isRoomSnapshot = data => typeof data?.role === 'string' && typeof data.room?.code === 'string'
+  && Number.isSafeInteger(data.room.revision) && typeof data.room.state === 'string'
+  && (data.role !== 'teacher' || Array.isArray(data.players))
+export const isSavedLesson = data => typeof data?.id === 'string' && Boolean(data.id) && Number.isSafeInteger(data.revision)
+export const isCurriculumBook = data => typeof data?.info?.fields?.curriculum_code === 'string' && Boolean(data.tables) && Number.isSafeInteger(data.revision)
+export const isWebsiteSettings = data => typeof data?.branding?.name === 'string' && typeof data.branding.welcome === 'string'
+  && typeof data.branding.palette === 'string' && typeof data.theme === 'string'
+
+export async function requestJson(path, options = {}, { timeout, expected = jsonValue, readOnly = false, codes = {} } = {}) {
+  const signal = options.signal
+  const mutation = !readOnly && !['GET', 'HEAD'].includes(options.method?.toUpperCase() ?? 'GET')
   const controller = new AbortController()
-  const cancel = () => controller.abort()
-  const timeout = setTimeout(cancel, isUpload ? 60_000 : 8000)
-  if (signal?.aborted) cancel()
+  let abortKind
+  let sent = false
+  const abort = kind => {
+    if (abortKind) return
+    abortKind = kind
+    controller.abort()
+  }
+  const cancel = () => abort('cancelled')
+  const timer = timeout == null ? null : setTimeout(() => abort('timeout'), timeout)
   signal?.addEventListener('abort', cancel, { once: true })
-  const options = { signal: controller.signal }
+  if (signal?.aborted) cancel()
+  const transportError = (code, kind, status) => new RequestError(code, undefined, {
+    kind, status, outcome: mutation && sent ? 'unconfirmed' : 'not-sent',
+  })
+  try {
+    if (abortKind) throw transportError('REQUEST_CANCELLED', 'cancelled')
+    if (globalThis.navigator?.onLine === false) throw transportError('OFFLINE', 'offline')
+    sent = true
+    const response = await fetch(path, { ...options, signal: controller.signal })
+    const data = await response.json().catch(() => null)
+    if (abortKind) throw transportError(abortKind === 'timeout' ? 'REQUEST_TIMEOUT' : 'REQUEST_CANCELLED', abortKind, response.status)
+    if (!response.ok) {
+      const status = response.status
+      const domain = typeof data?.code === 'string' && /^[A-Z][A-Z0-9_]{1,70}$/.test(data.code) ? data.code : null
+      const [code, kind] = transportStatus[status] ?? ['REQUEST_FAILED',
+        status >= 500 ? 'server' : status === 400 || status === 422 ? 'validation' : domain ? 'domain' : 'unknown']
+      const outcome = mutation && (status >= 500 || status === 408) && !knownServerRejections.has(domain) ? 'unconfirmed' : 'rejected'
+      throw new RequestError(domain ?? codes[status] ?? code, Array.isArray(data?.issues) ? data.issues : undefined,
+        { status, kind, outcome })
+    }
+    let valid
+    try { valid = expected(data) } catch { valid = false }
+    if (!valid || typeof data?.code === 'string' && Object.keys(data).every(key => key === 'code' || key === 'issues'))
+      throw transportError('BAD_RESPONSE', 'response', response.status)
+    return rememberGeneration(data, response.headers.get(storageGenerationHeader))
+  } catch (error) {
+    if (error instanceof RequestError) throw error
+    if (abortKind === 'cancelled') throw transportError('REQUEST_CANCELLED', 'cancelled')
+    if (abortKind === 'timeout') throw transportError('REQUEST_TIMEOUT', 'timeout')
+    if (globalThis.navigator?.onLine === false) throw transportError('OFFLINE', 'offline')
+    throw transportError('NETWORK', 'network')
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+
+export function fetchJson(path, body, signal, generation, settings) {
+  const isUpload = body instanceof FormData
+  const options = { signal }
   if (body !== undefined) {
     Object.assign(options, {
       method: 'POST',
@@ -217,18 +301,7 @@ export async function fetchJson(path, body, signal, generation) {
     })
   }
   if (generation) options.headers = { ...options.headers, [storageGenerationHeader]: generation }
-  try {
-    const response = await fetch(path, options)
-    const data = await response.json()
-    if (!response.ok) throw new RequestError(data.code || 'NETWORK', data.issues)
-    return rememberGeneration(data, response.headers.get(storageGenerationHeader))
-  } catch (error) {
-    if (error instanceof RequestError) throw error
-    throw new RequestError('NETWORK')
-  } finally {
-    clearTimeout(timeout)
-    signal?.removeEventListener('abort', cancel)
-  }
+  return requestJson(path, options, { timeout: isUpload ? 60_000 : 8000, ...settings })
 }
 
 export function acceptSnapshot(current, incoming) {

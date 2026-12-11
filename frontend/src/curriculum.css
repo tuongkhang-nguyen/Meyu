@@ -5,11 +5,6 @@
 .curriculum-heading h1 { margin-block: .35rem; overflow-wrap: anywhere; }
 .curriculum-heading .create-actions { align-items: center; }
 .curriculum-heading .curriculum-menu .lesson-menu-actions { inline-size: min(17rem, calc(100vw - 2.5rem)); }
-.curriculum-heading .curriculum-menu .lesson-menu-actions .button {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: start;
-}
 @media (max-width: 600px) {
   .curriculum-heading { flex-direction: column; align-items: stretch; }
   .curriculum-heading > .create-actions { inline-size: 100%; }
@@ -230,12 +225,6 @@
   z-index: 4;
   inset-inline-end: 1rem;
   inset-block-end: 1rem;
-  padding: .55rem .85rem;
-  border: 1px solid var(--control-border);
-  border-radius: .6rem;
-  background: var(--surface-raised);
-  color: var(--brand-strong);
-  font-weight: 750;
   pointer-events: none;
 }
 
@@ -299,7 +288,6 @@
 }
 .curriculum-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
 .curriculum-editor-heading h2 { margin: 0; }
-.curriculum-editor-heading .button { min-width: 44px; min-height: 44px; padding: 0; }
 .curriculum-dialog > a { margin-block: .5rem; }
 .curriculum-form,
 .curriculum-fields,
@@ -465,3 +453,27 @@
 .pdf-confirm-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .55rem; margin-block: .8rem; }
 .pdf-confirm-summary div { padding: .4rem .65rem; border: 1px solid var(--line); border-radius: .5rem; }
 .pdf-confirm-summary dd { margin: .2rem 0 0; font-weight: 750; }
+
+/* UX2.3: the curriculum can be used in narrow and short windows. */
+.curriculum-library, .curriculum-toolbar, .curriculum-form, .curriculum-dialog,
+.pdf-import-review, .pdf-import-detail, .pdf-import-footer, .study-picker { min-inline-size: 0; }
+.curriculum-dialog :is(.curriculum-editor-heading, .pdf-import-tools, .pdf-import-footer) > * { min-inline-size: 0; max-inline-size: 100%; }
+.curriculum-dialog :is(input[type='file'], select, textarea) { max-inline-size: 100%; }
+.curriculum-row-meaning, .curriculum-row-content, .study-materials strong { overflow-wrap: anywhere; }
+.curriculum-dialog .pdf-import-footer .button { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 460px) {
+  .curriculum-toolbar label, .unit-toolbar label { flex: 1 1 100%; }
+  .curriculum-editor-heading { flex-wrap: wrap; }
+  .curriculum-content-row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: .25rem .35rem; padding-inline: .35rem; }
+  [data-unit-view='list'] .unit-cover { width: 3.2rem; }
+  .pdf-import-footer > .button { flex: 1 1 9rem; }
+  .study-scope-toggle { flex: 1 1 auto; min-inline-size: 0; }
+}
+/* On short screens the native dialog scrolls as a single surface, including its footer. */
+@media (max-height: 520px) {
+  .curriculum-wide-dialog[open]:has(.pdf-review-workspace) { display: block; height: auto; overflow: auto; }
+  .pdf-review-workspace { display: block; }
+  .pdf-review-scroll { overflow: visible; }
+  .pdf-import-detail { position: static; }
+  .pdf-import-footer { margin-block-start: .65rem; }
+}

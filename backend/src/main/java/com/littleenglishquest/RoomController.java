@@ -305,7 +305,7 @@ class RoomController {
                 : previous.deck().mode() == GameDeck.Mode.WORD_RACE ? WordRace.PICTURE_ONLY : WordRace.DEFAULT;
             var current = previous.curriculum();
             if (unitOnly && (body.curriculum() == null || current == null ||
-                !current.curriculum().equals(curriculum.curriculum()) || current.unit().equals(curriculum.unit()))) {
+                (current.curriculum().equals(curriculum.curriculum()) && java.util.Objects.equals(current.unit(), curriculum.unit())))) {
                 throw new RoomError(BAD_REQUEST, "CURRICULUM_SELECTION");
             }
             if (curriculum != null) {

@@ -510,6 +510,49 @@ class CurriculumPdfTest {
         });
     }
 
+    @Test
+    void recoveryUsesOnlyExplicitTargetsAndPreservesOldImages() throws Exception {
+        var images = new LessonImages(root.toString());
+        try (var service = setup(images)) {
+            var before = store(images).get("demo");
+            var old = before.rows("Vocabulary").stream().filter(row -> row.get("vocabulary_code").equals("old")).findFirst().orElseThrow();
+            var oldPath = images.get(UUID.fromString(old.get("image_key")));
+            byte[] oldBytes = Files.readAllBytes(oldPath);
+            var scope = new CurriculumPdfImports.Scope("unit1", 3, 3, true, false, List.of("old"), before.revision());
+            var preview = service.analyze("teacher", "demo", scope, new ByteArrayInputStream(pdf()), null);
+            assertEquals(List.of("old"), preview.matches().stream().map(match -> match.term().code()).toList());
+            var candidate = service.crop("teacher", "demo", preview.id(), new CurriculumPdfImports.CropPick("old", new CurriculumPdf.Crop(3, .15, .16, .32, .32)));
+            var pick = new CurriculumPdfImports.Pick("old", candidate.id());
+            assertEquals("PDF_SCOPE", assertThrows(RoomError.class, () -> service.commit("teacher", "demo", preview.id(),
+                new CurriculumPdfImports.Confirm(preview.revision(), true, List.of(pick), true))).code);
+            assertEquals("PDF_CANDIDATE", assertThrows(RoomError.class, () -> service.commit("teacher", "demo", preview.id(),
+                new CurriculumPdfImports.Confirm(preview.revision(), true, List.of(new CurriculumPdfImports.Pick("car", candidate.id()))))).code);
+            var saved = service.commit("teacher", "demo", preview.id(), new CurriculumPdfImports.Confirm(preview.revision(), true, List.of(pick)));
+            assertEquals(1, saved.updated());
+            assertArrayEquals(oldBytes, Files.readAllBytes(oldPath));
+            for (var row : before.rows("Vocabulary")) {
+                if (row.get("vocabulary_code").equals("old")) continue;
+                assertTrue(saved.book().rows("Vocabulary").contains(row));
+            }
+            assertEquals(before.info(), saved.book().info());
+            assertEquals("CURRICULUM_CHANGED", assertThrows(RoomError.class, () -> service.reanalyze("teacher", "demo", preview.id(), scope)).code);
+        }
+    }
+
+    @Test
+    void recoveryRejectsInvalidOrOutOfScopeTargets() throws Exception {
+        var images = new LessonImages(root.toString());
+        try (var service = setup(images)) {
+            long revision = store(images).get("demo").revision();
+            for (var targets : List.of(List.<String>of(), List.of("toy-two"), List.of("old", "old"),
+                java.util.stream.IntStream.range(0, 21).mapToObj(i -> "row-" + i).toList())) {
+                var scope = new CurriculumPdfImports.Scope("unit1", 3, 3, true, false, targets, revision);
+                assertEquals("PDF_SCOPE", assertThrows(RoomError.class, () -> service.analyze("teacher", "demo", scope,
+                    new ByteArrayInputStream(pdf()), null)).code);
+            }
+        }
+    }
+
     private CurriculumPdfImports setup(LessonImages images) {
         return setup(images, new DataMaintenance(root.toString()));
     }

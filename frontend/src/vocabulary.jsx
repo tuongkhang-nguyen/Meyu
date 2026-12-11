@@ -1,19 +1,30 @@
-import React, { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
+import { useDraftMicroFeedback } from './draft-micro-feedback.js'
+import React, { Suspense, useEffect, useId, useReducer, useRef, useState } from 'react'
+import './teaching-workflow.css'
+import './draft-undo.css'
+import { createDraftHistory, draftHistoryReducer } from './draft-undo.js'
+import { LoadingState, PendingLabel } from './loading-state.jsx'
+import { ErrorBoundary, lazyFeature } from './error-boundary.jsx'
 import { animalArt, animalNames, Icon } from './art.jsx'
 import { CatalogSearch, CatalogStatus, LessonCover } from './catalog-ui.jsx'
 import { ExcelImport } from './excel-import.jsx'
 import { Picture, RoundGame, vocabularyModes } from './play.jsx'
 import { LetterOptions, MissingLettersPreview } from './missing-letters.jsx'
-import { fetchJson, generationOf, maxDisplayName, messageFor } from './room.js'
+import { actionErrorMessage, fetchJson, generationOf, isCancelledRequest, isRecoverableReadError, isRoomSnapshot,
+  isSavedLesson, isUnconfirmedMutation, maxDisplayName, messageFor } from './room.js'
 import { lessonGames, roomOpeningOptions } from './website.jsx'
 import { RevealOptions } from './reveal-options.jsx'
 import { teachingDefaults } from './website-preferences.js'
 import { WebsiteSettingsPage } from './website-settings.jsx'
 import { ValidationDialog } from './validation-dialog.jsx'
 import { TeacherActionMenu } from './teacher-controls.jsx'
-import { go, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
+import { confirmNavigation, go, lessonLibraryPath, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
+import { queryPath, workspaceRoute } from './navigation-routes.js'
+import { WorkspaceCrumbs, useWorkspaceTitle } from './workspace-navigation.jsx'
 import { curriculumApi, gamesPath, studyPath } from './curriculum-data.js'
 import { ImagePicker } from './image-picker.jsx'
+import { CardImage } from './card-image.jsx'
+import { ImageQualityHint, useImageQualityPreview } from './image-quality.jsx'
 import { MysteryOptions, MysteryPreview, mysteryOptionsInvalid, mysterySettings } from './mystery-picture.jsx'
 import { LuckyWheelOptions, LuckyWheelRound, wheelBlocked, wheelSettings } from './lucky-wheel.jsx'
 import { SentenceModeField, SentencePreview, sentenceCount, useSentenceModes } from './sentence-round.jsx'
@@ -22,9 +33,9 @@ import { RaceQuestion } from './word-race/race-question.jsx'
 import { draftChecklist, gameReadiness, lessonGameGroups, lessonGamePreference,
   maxLessonCards, minimumCards, quickWords, rememberLessonGame } from './lesson.js'
 
-const CurriculumLibrary = lazy(() => import('./curriculum.jsx'))
-const TeachingWorkflow = lazy(() => import('./teaching.jsx'))
-const GameLibrary = lazy(() => import('./teaching.jsx').then(module => ({ default: module.GameLibrary })))
+const CurriculumLibrary = lazyFeature(() => import('./curriculum.jsx'))
+const TeachingWorkflow = lazyFeature(() => import('./teaching.jsx'))
+const GameLibrary = lazyFeature(() => import('./teaching.jsx').then(module => ({ default: module.GameLibrary })))
 
 const endpoint = '/api/lessons'
 const imageRoot = endpoint + '/images/'
@@ -46,19 +57,24 @@ function TeacherNameField({ value, setValue, disabled }) {
   </label>
 }
 
-export function RoomOptionFields({ options, setOption, disabled, mode, maxLetters, preparation = false, cards, raceAvailability, children }) {
+export function RoomOptionFields({ options, setOption, disabled, mode, maxLetters, preparation = false, compactOptions = false, cards, raceAvailability, children }) {
   const teachingFormat = useId()
+  const reveal = mode !== 'FIND_OBJECTS' && <RevealOptions autoReveal={options.autoReveal} disabled={disabled}
+      manualOnly={mode === 'SAY_IT' || mode === 'LUCKY_WHEEL' || mode === 'GUESS_PICTURE' && mysterySettings(options.mystery).answerMode === 'SPOKEN'}
+      setAutoReveal={value => setOption('autoReveal', value)} />
+  const intro = mode !== 'GUESS_PICTURE' && mode !== 'FIND_OBJECTS' && mode !== 'LUCKY_WHEEL' && <fieldset className="room-play-options" disabled={disabled}>
+    <legend>Trước khi chơi</legend>
+    <label><input type="checkbox" checked={options.introduceWords} onChange={event => setOption('introduceWords', event.target.checked)} /> Giới thiệu từ trước khi chơi</label>
+  </fieldset>
   return <>
-    {mode === 'WORD_RACE' && <RaceOptionFields options={options} setOption={setOption} disabled={disabled} availability={raceAvailability} />}
+    {mode === 'WORD_RACE'  && <RaceOptionFields options={options} setOption={setOption} disabled={disabled} availability={raceAvailability} />}
     {mode === 'MISSING_LETTERS' && maxLetters != null && <LetterOptions value={options.letters}
       onChange={value => setOption('letters', value)} disabled={disabled} max={maxLetters} />}
     {mode === 'GUESS_PICTURE' && <MysteryOptions value={options.mystery} disabled={disabled} cards={cards}
       onChange={value => setOption('mystery', value)} />}
     {mode === 'LUCKY_WHEEL' && <LuckyWheelOptions value={options.wheel} disabled={disabled} cards={cards}
       onChange={value => setOption('wheel', value)} />}
-    {mode !== 'FIND_OBJECTS' && <RevealOptions autoReveal={options.autoReveal} disabled={disabled}
-      manualOnly={mode === 'SAY_IT' || mode === 'LUCKY_WHEEL' || mode === 'GUESS_PICTURE' && mysterySettings(options.mystery).answerMode === 'SPOKEN'}
-      setAutoReveal={value => setOption('autoReveal', value)} />}
+    {!compactOptions && reveal}
     {children}
     {mode === 'WORD_RACE' && <p>Word Race dành cho một cô và một bé.</p>}
     {mode !== 'WORD_RACE' && options.oneToOne != null && <fieldset className="room-play-options teaching-format-cards" disabled={disabled}>
@@ -75,13 +91,10 @@ export function RoomOptionFields({ options, setOption, disabled, mode, maxLetter
         </span>
       </label>)}
     </fieldset>}
-    {mode !== 'GUESS_PICTURE' && mode !== 'FIND_OBJECTS' && mode !== 'LUCKY_WHEEL' && <fieldset className="room-play-options" disabled={disabled}>
-    <legend>Trước khi chơi</legend>
-    <label>
-      <input type="checkbox" checked={options.introduceWords} onChange={event => setOption('introduceWords', event.target.checked)} />
-      Giới thiệu từ trước khi chơi
-    </label>
-    </fieldset>}
+    {compactOptions ? (reveal || intro) && <details className="study-advanced-options">
+      <summary>Tuỳ chọn nâng cao <span>{mode !== 'FIND_OBJECTS' && (options.autoReveal && !['SAY_IT', 'LUCKY_WHEEL'].includes(mode) && !(mode === 'GUESS_PICTURE' && mysterySettings(options.mystery).answerMode === 'SPOKEN') ? 'Tự công bố' : 'Cô công bố')}{intro && ` · ${options.introduceWords ? 'Có giới thiệu từ' : 'Không giới thiệu từ'}`}</span></summary>
+      <div className="study-advanced-fields">{reveal}{intro}</div>
+    </details> : intro}
   </>
 }
 
@@ -189,13 +202,13 @@ export function TeacherLibrary({ lessonId, websitePage = false }) {
               : view === 'games' ? <GameLibrary /> : <LibraryList menuRoute={url} />}
       </Suspense>
     </>
-      : !settings && !error ? <p role="status">{websitePage ? 'Đang mở cài đặt…' : 'Đang mở thư viện…'}</p> : <>
-      <div className="page-heading"><h1>{websitePage ? 'Cài đặt website' : 'Thư viện bài học'}</h1><a className="button quiet" href="/">Về trang chủ</a></div>
-      {error && !(websitePage && showUnlock) && <p className="error" role="alert">{error}</p>}
-      {!settings && error && <button type="button" className="button secondary" onClick={() => {
+      : !settings && !error ? <LoadingState variant="page">{websitePage ? 'Đang mở cài đặt…' : 'Đang mở thư viện…'}</LoadingState> : <>
+      <div className="page-heading"><h1>{workspaceRoute(url)?.label ?? 'Thư viện bài học'}</h1><a className="button secondary" href="/"><Icon name="home" /> Về trang chủ</a></div>
+      {settings && error && !(websitePage && showUnlock) && <p className="error" role="alert">{error}</p>}
+      {!settings && error && <CatalogStatus page error={error} onRetry={() => {
         setError('')
         setOpeningAttempt(attempt => attempt + 1)
-      }}>Thử lại</button>}
+      }} />}
       {settings && !settings.supportsLibrary && <p className="error" role="alert">{messageFor('VOCABULARY_UNAVAILABLE')}</p>}
       {settings?.child && <p className="error" role="alert">
         Trình duyệt này đang dùng phiên học sinh. Cô mở trang chủ bằng cửa sổ ẩn danh hoặc hồ sơ trình duyệt khác để bắt đầu buổi học.
@@ -219,54 +232,66 @@ function LibraryList({ menuRoute }) {
   const generation = useRef()
   const [working, setWorking] = useState(false)
   const [error, setError] = useState('')
+  const [readError, setReadError] = useState(null)
+  const [readAttempt, setReadAttempt] = useState(0)
+  const [readPending, setReadPending] = useState(true)
+  const [uncertain, setUncertain] = useState('')
+  useNavigationGuard(working || Boolean(uncertain))
   const [roomFor, setRoomFor] = useState(null)
   const [importedDraft, setImportedDraft] = useState(null)
-  const [query, setQuery] = useState('')
-
+  useWorkspaceTitle(importedDraft ? null : 'Thư viện bài học')
+  const query = new URLSearchParams(menuRoute.split('?')[1]).get('q') ?? ''
+  const setQuery = q => go(queryPath(menuRoute, { q }), { replace: true })
+  useEffect(() => { setRoomFor(null); setImportedDraft(null) }, [menuRoute])
   useEffect(() => {
     const controller = new AbortController()
-    fetchJson(endpoint, undefined, controller.signal).then(items => {
+    fetchJson(endpoint, undefined, controller.signal, undefined, { expected: Array.isArray }).then(items => {
+      if (controller.signal.aborted) return
       generation.current = generationOf(items)
       setLessons(items)
     }).catch(failure => {
-      if (!controller.signal.aborted) setError(failure.message)
+      if (!controller.signal.aborted) setReadError(failure)
+    }).finally(() => {
+      if (!controller.signal.aborted) setReadPending(false)
     })
     return () => controller.abort()
-  }, [])
-  useEffect(() => { if (lessons) restoreScroll() }, [Boolean(lessons)])
+  }, [readAttempt])
+  useEffect(() => { if (lessons) restoreScroll(menuRoute) }, [Boolean(lessons), menuRoute])
 
   async function change(operation, lesson) {
-    if (working) return
+    if (working || uncertain) return
     if (operation === 'delete' && !window.confirm('Xóa bài “' + (lesson.name || 'Bài chưa đặt tên') + '”?')) return
     setWorking(true)
     setError('')
     try {
       if (operation === 'delete') {
-        await fetchJson(endpoint + '/' + lesson.id + '/delete', { revision: lesson.revision }, undefined, generation.current)
+        await fetchJson(endpoint + '/' + lesson.id + '/delete', { revision: lesson.revision }, undefined, generation.current,
+          { expected: result => result?.deleted === true })
         setLessons(current => current.filter(item => item.id !== lesson.id))
         setRoomFor(current => current === lesson.id ? null : current)
       } else {
         const created = operation === 'create'
-          ? await fetchJson(endpoint, emptyDraft, undefined, generation.current)
-          : await fetchJson(endpoint + '/' + lesson.id + '/duplicate', {}, undefined, generation.current)
+          ? await fetchJson(endpoint, emptyDraft, undefined, generation.current, { expected: isSavedLesson })
+          : await fetchJson(endpoint + '/' + lesson.id + '/duplicate', {}, undefined, generation.current, { expected: isSavedLesson })
         if (operation === 'duplicate') rememberLessonGame(created.id, lessonGamePreference(lesson.id))
-        go('/lessons/' + created.id)
+        go('/lessons/' + created.id, { saved: true })
       }
     } catch (failure) {
+      if (isUnconfirmedMutation(failure)) setUncertain(operation)
       setError(operation === 'delete' && failure.code === 'LESSON_CHANGED'
-        ? 'Bài học này đã được cập nhật. Cô vui lòng tải lại danh sách trước khi xóa.' : failure.message)
+        ? 'Bài học này đã được cập nhật. Cô vui lòng tải lại danh sách trước khi xóa.' : actionErrorMessage(failure))
     } finally {
       setWorking(false)
     }
   }
 
   async function createRoom(lesson, settings) {
-    if (working) return
+    if (working || uncertain) return
     setWorking(true)
     setError('')
     try {
-      const view = await fetchJson(endpoint + '/' + lesson.id + '/rooms', settings)
-      go('/teacher/' + view.room.code)
+      const view = await fetchJson(endpoint + '/' + lesson.id + '/rooms', settings, undefined, generation.current, { expected: isRoomSnapshot })
+      go('/teacher/' + view.room.code, { saved: true })
     } catch (failure) {
       if (failure.issues?.length) {
         const query = new URLSearchParams({ mode: settings.mode, choices: String(settings.choiceCount), check: '1',
@@ -276,28 +301,30 @@ function LibraryList({ menuRoute }) {
           query.set('rounds', settings.letters.questionCount ?? '')
           query.set('showPicture', settings.letters.showPicture === false ? '0' : '1')
         }
-        go('/lessons/' + lesson.id + '?' + query)
+        go('/lessons/' + lesson.id + '?' + query, { saved: true })
         return
       }
-      setError(failure.message)
+      if (isUnconfirmedMutation(failure)) setUncertain('room')
+      setError(actionErrorMessage(failure))
     } finally {
       setWorking(false)
     }
   }
 
-  if (importedDraft) return <LessonEditor lesson={importedDraft} generation={generation.current} />
+  if (importedDraft) return <ErrorBoundary editable><LessonEditor lesson={importedDraft} generation={generation.current}
+    onReturn={() => { if (confirmNavigation()) setImportedDraft(null) }} /></ErrorBoundary>
 
   const matching = lessons?.filter(lesson => [lesson.name, lesson.note].filter(Boolean).join(' ')
     .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
   return <section className="curriculum-library catalog-page">
     <header className="page-heading curriculum-heading">
-      <div><nav className="workspace-crumbs" aria-label="Đường dẫn"><a href="/">Trang chủ</a></nav><h1>Thư viện bài học</h1></div>
+      <div><WorkspaceCrumbs current="Thư viện bài học" /><h1>Thư viện bài học</h1></div>
       <div className="create-actions">
         <ExcelImport cards={emptyDraft.cards} disabled={working} onImport={(cards, name) => {
           setImportedDraft({ draft: { ...emptyDraft, name, cards } })
           window.scrollTo(0, 0)
         }} />
-        <button type="button" className={'button ' + (roomFor ? 'secondary' : 'primary')} disabled={working || !lessons}
+        <button type="button" className={'button ' + (roomFor ? 'secondary' : 'primary')} disabled={working || Boolean(uncertain) || !lessons}
           onClick={() => change('create')}>
           <Icon name="plus" /> Bài học mới
         </button>
@@ -306,11 +333,21 @@ function LibraryList({ menuRoute }) {
     {Boolean(lessons?.length) && <div className="catalog-toolbar">
       <CatalogSearch label="Tìm bài học của tôi" value={query} onChange={setQuery} />
     </div>}
-    {error && <p className="error" role="alert">{error} <button type="button" className="button quiet"
-      onClick={() => location.reload()}>Tải lại danh sách</button></p>}
-    {!lessons && !error && <CatalogStatus loading>Đang tải bài học…</CatalogStatus>}
+    {error && <p className="error" role="alert">{error} {uncertain === 'room'
+      ? ' Cô kiểm tra phòng hiện tại trước khi mở phòng khác.' : <button type="button" className="button quiet" onClick={() => {
+        setError('')
+        setReadError(null)
+        setReadPending(true)
+        setReadAttempt(attempt => attempt + 1)
+      }}>Tải lại danh sách</button>}</p>}
+    {uncertain && uncertain !== 'room' && !error && !readError && !readPending && <p className="ui-feedback" data-tone="warning">
+      Cô đối chiếu danh sách với thao tác vừa thực hiện.
+      <button type="button" className="button quiet" onClick={() => setUncertain('')}>Đã kiểm tra danh sách</button>
+    </p>}
+    {readError && <CatalogStatus page={!lessons} error={readError} onRetry={() => { setReadError(null); setReadPending(true); setReadAttempt(value => value + 1) }} />}
+    {readPending && <CatalogStatus loading variant={lessons ? "inline" : "catalog"}>Đang tải bài học…</CatalogStatus>}
     {matching?.length === 0 && <CatalogStatus>{lessons.length ? 'Không tìm thấy bài học phù hợp.' : 'Bắt đầu bằng một bài học mới.'}</CatalogStatus>}
-    {Boolean(matching?.length) && <ul className="catalog-grid">{matching.map(lesson => <LibraryLesson key={lesson.id} lesson={lesson} busy={working} menuRoute={menuRoute}
+    {Boolean(matching?.length) && <ul className="catalog-grid">{matching.map(lesson => <LibraryLesson key={lesson.id} lesson={lesson} busy={working || Boolean(uncertain)} menuRoute={menuRoute}
       open={roomFor === lesson.id} onToggle={() => setRoomFor(roomFor === lesson.id ? null : lesson.id)}
       onChange={operation => change(operation, lesson)} openRoom={settings => createRoom(lesson, settings)} />)}</ul>}
   </section>
@@ -358,7 +395,7 @@ function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom, menuR
     <div className="lesson-list-actions">
       <button type="button" className="button secondary lesson-room-launch" disabled={busy} aria-expanded={open}
         onClick={() => { if (!open) setSettings(opening()); onToggle() }}>Tạo phòng <Icon name="arrow" size={17} /></button>
-      <TeacherActionMenu key={menuRoute} label={'Thao tác bài ' + name} buttonClass="button quiet lesson-menu-trigger"
+      <TeacherActionMenu key={menuRoute} label={'Thao tác bài ' + name} buttonClass="button quiet icon-only lesson-menu-trigger"
         popupClass="lesson-action-popup" triggerContent={<Icon name="more" />}>
         <a className="button quiet" href={href}>Mở bài</a>
         {lesson.cardCount >= 2 && <a className="button quiet"
@@ -443,31 +480,38 @@ function QuickRoom({ busy, openRoom, cardCount, settings, updateSettings, allowe
         : 'Đang kiểm tra ảnh…')}
     </p>}
     {mode === 'RELAY' && <p>{vocabularyModes.RELAY.help}</p>}
-    <RoomOptionFields options={playOptions} disabled={busy} mode={mode} maxLetters={cardCount} preparation={preparation} raceAvailability={raceAvailability}
+    <RoomOptionFields options={playOptions} disabled={busy} mode={mode} maxLetters={cardCount} preparation={preparation} compactOptions={Boolean(preparation)} raceAvailability={raceAvailability}
       cards={cards ?? pictureStatus?.cards}
       setOption={(name, value) => setOptions(current => ({ ...current, [name]: value }))}>
       {isWheel && teacherField}
     </RoomOptionFields>
-    {isWheel ? <div className="create-actions">{actions}</div> : actions}
+    <div className="create-actions study-room-actions">{actions}</div>
+    {existingRoom && <p className="study-room-hint">Dùng phòng hiện tại để giữ các bé trong cùng một phòng học.</p>}
   </form>
 }
 
 function OpenLesson({ id }) {
   const [lesson, setLesson] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
+  const [attempt, retry] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchJson(endpoint + '/' + id, undefined, controller.signal).then(setLesson).catch(failure => {
-      if (!controller.signal.aborted) setError(failure.message)
+    fetchJson(endpoint + '/' + id, undefined, controller.signal, undefined,
+      { expected: result => isSavedLesson(result) && result.id === id && Array.isArray(result.draft?.cards) }).then(result => {
+      if (!controller.signal.aborted) setLesson(result)
+    }).catch(failure => {
+      if (!controller.signal.aborted) setError(failure)
     })
     return () => controller.abort()
-  }, [id])
+  }, [id, attempt])
 
-  if (lesson) return <LessonEditor lesson={lesson} />
+  useEffect(() => { if (lesson) restoreScroll() }, [lesson])
+  if (lesson) return <ErrorBoundary editable><LessonEditor lesson={lesson} /></ErrorBoundary>
   return <div className="lesson-loading">
-    <a className="button quiet" href="/lessons">Về thư viện</a>
-    {error ? <p className="error" role="alert">{error}</p> : <p role="status">Đang tải bài học…</p>}
+    <a className="button quiet" href={lessonLibraryPath()} data-restore-scroll>Về thư viện</a>
+    {error ? <CatalogStatus page error={error} onRetry={() => { setError(null); retry(value => value + 1) }} />
+      : <LoadingState variant="form">Đang tải bài học…</LoadingState>}
   </div>
 }
 
@@ -480,7 +524,7 @@ function cardLabel(card, index) {
   return word ? `Thẻ “${word}”` : `Thẻ ${index + 1}`
 }
 
-function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
+function PictureEditor({ picture, change, transfer, issue, fieldId, label, disabled }) {
   const fileInput = useRef(null)
   const libraryButton = useRef(null)
   const [uploading, setUploading] = useState(false)
@@ -488,17 +532,21 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
   const [picker, setPicker] = useState(false)
   const [library, setLibrary] = useState(false)
   const [catalog, setCatalog] = useState({})
+  const [libraryAttempt, retryLibrary] = useState(0)
+  const [unconfirmedFile, setUnconfirmedFile] = useState(null)
+  const uploadSrc = picture?.kind === 'UPLOAD' ? imageRoot + picture.value : undefined
+  const previewQuality = useImageQualityPreview(uploadSrc)
 
   useEffect(() => {
     if (!library) return
     const controller = new AbortController()
-    fetchJson(curriculumApi + '/images', undefined, controller.signal).then(assets => {
+    fetchJson(curriculumApi + '/images', undefined, controller.signal, undefined, { expected: Array.isArray }).then(assets => {
       if (!controller.signal.aborted) setCatalog({ assets })
     }).catch(failure => {
       if (!controller.signal.aborted) setCatalog({ error: failure.message })
     })
     return () => controller.abort()
-  }, [library])
+  }, [library, libraryAttempt])
 
   function closeLibrary() {
     setLibrary(false)
@@ -506,6 +554,7 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
   }
 
   function pick(next) {
+    setUnconfirmedFile(null)
     setError('')
     setPicker(false)
     setLibrary(false)
@@ -515,16 +564,17 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
   async function upload(event) {
     const file = event.target.files[0]
     event.target.value = ''
-    if (!file) return
+    if (!file || unconfirmedFile || uploading || disabled) return
     setUploading(true)
     setError('')
     transfer(1)
     try {
       const body = new FormData()
       body.append('image', file)
-      pick(await fetchJson(endpoint + '/images', body))
+      pick(await fetchJson(endpoint + '/images', body, undefined, undefined, { expected: result => result?.kind === 'UPLOAD' && typeof result.value === 'string' }))
     } catch (failure) {
-      setError(label + '. ' + failure.message)
+      if (isUnconfirmedMutation(failure)) setUnconfirmedFile(file)
+      setError(label + '. ' + actionErrorMessage(failure))
     } finally {
       transfer(-1)
       setUploading(false)
@@ -536,37 +586,42 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label }) {
     <span className="field-label">Hình minh họa</span>
     <div className="picture-editor">
       <div className="picture-thumbnail">
-        <Picture picture={picture} imageRoot={imageRoot} label="Hình minh họa của thẻ" />
+        {uploadSrc ? <CardImage className="choice-image" src={uploadSrc} alt="Hình minh họa của thẻ" renderPolicy="balanced" onSourceStatus={previewQuality.onSourceStatus} />
+          : <Picture picture={picture} imageRoot={imageRoot} label="Hình minh họa của thẻ" />}
       </div>
       <div className="picture-actions">
-        <button type="button" className="button secondary" aria-expanded={picker} disabled={uploading}
+        <button type="button" className="button secondary" aria-expanded={picker} disabled={disabled || uploading}
           onClick={() => { setLibrary(false); setPicker(!picker) }}>{picture ? 'Đổi hình có sẵn' : 'Chọn hình có sẵn'}</button>
-        <button ref={libraryButton} type="button" className="button secondary" aria-expanded={library} disabled={uploading}
+        <button ref={libraryButton} type="button" className="button secondary" aria-expanded={library} disabled={disabled || uploading}
           onClick={() => { setCatalog({}); setPicker(false); setLibrary(!library) }}>
           <Icon name="image" /> Chọn từ kho ảnh
         </button>
         <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp"
-          aria-label="Chọn tệp ảnh" onChange={upload} />
-        <button type="button" className="button secondary" disabled={uploading} onClick={() => fileInput.current.click()}>
-          {uploading ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
+          aria-label="Chọn tệp ảnh" disabled={disabled || uploading} onChange={upload} />
+        <button type="button" className="button secondary" disabled={disabled || uploading || Boolean(unconfirmedFile)} onClick={() => fileInput.current.click()}>
+          <PendingLabel pending={uploading} label="Đang tải ảnh…">Tải ảnh lên</PendingLabel>
         </button>
-        {picture && <button type="button" className="button quiet" disabled={uploading} onClick={() => pick(null)}>Gỡ hình</button>}
+        {picture && <button type="button" className="button quiet" disabled={disabled || uploading} onClick={() => pick(null)}>Gỡ hình</button>}
       </div>
     </div>
-    {library && <ImagePicker {...catalog} busy={uploading}
+    <ImageQualityHint result={uploadSrc ? previewQuality.result : null} missing={!picture?.kind || picture.kind === 'PLACEHOLDER'} />
+    {library && <ImagePicker {...catalog} busy={disabled || uploading}
+      onRetry={() => { setCatalog({}); retryLibrary(value => value + 1) }}
       value={picture?.kind === 'UPLOAD' ? catalog.assets?.find(asset => asset.id === picture.value)?.key : undefined}
       onUse={asset => { closeLibrary(); pick({ kind: 'UPLOAD', value: asset.id }) }} onCancel={closeLibrary} />}
     {picker && <div className="picture-palette" role="group" aria-label="Hình có sẵn">
       {pictures.map(({ label, picture: option }) => <button key={option.value} type="button" className="button secondary"
-        aria-label={'Chọn hình ' + label} aria-pressed={picture?.value === option.value && picture?.kind === option.kind}
+        disabled={disabled || uploading} aria-label={'Chọn hình ' + label} aria-pressed={picture?.value === option.value && picture?.kind === option.kind}
         onClick={() => pick(option)}><Picture picture={option} imageRoot={imageRoot} /></button>)}
     </div>}
-    {error && <p className="field-error" role="alert">{error}</p>}
+    {error && <p className="field-error" role="alert">{error}
+      {unconfirmedFile && <> Cô có thể kiểm tra “{unconfirmedFile.name}” trong kho ảnh và chọn ảnh đã có.</>}
+    </p>}
     <FieldError error={issue} id={fieldId + '-error'} />
   </div>
 }
 
-function CardEditor({ card, index, total, mode, orderingSentence, change, move, remove, transfer, issue }) {
+function CardEditor({ card, index, total, mode, orderingSentence, change, move, remove, transfer, issue, disabled }) {
   const detail = useRef(null)
   const meaningIssue = issue(index, 'meaning')
   const promptIssue = issue(index, 'readPrompt')
@@ -594,30 +649,30 @@ function CardEditor({ card, index, total, mode, orderingSentence, change, move, 
     return <div className={'card-text-field ' + field} key={field}>
       <label htmlFor={inputId}>{label}{optional && <span className="optional"> (tùy chọn)</span>}</label>
       <input id={inputId} lang={field === 'meaning' ? 'vi' : 'en'} maxLength={maxLength}
-        placeholder={placeholder} value={card[field]} aria-invalid={Boolean(problem)}
+        placeholder={placeholder} value={card[field]} disabled={disabled} aria-invalid={Boolean(problem)}
         aria-describedby={problem ? inputId + '-error' : undefined}
         onChange={event => change(field, event.target.value)} />
       <FieldError error={problem} id={inputId + '-error'} />
     </div>
   }
 
-  return <li className="lesson-card">
+  return <li className="lesson-card" data-draft-card={card.key}>
     <div className="lesson-card-heading">
       <h3>Thẻ {index + 1}</h3>
       <div className="card-order">
         <button type="button" className="button secondary" aria-label={'Đưa thẻ ' + (index + 1) + ' lên'}
-          disabled={index === 0} onClick={() => move(index, -1)}><Icon name="up" /></button>
+          disabled={disabled || index === 0} onClick={() => move(card.key, -1)}><Icon name="up" /></button>
         <button type="button" className="button secondary" aria-label={'Đưa thẻ ' + (index + 1) + ' xuống'}
-          disabled={index === total - 1} onClick={() => move(index, 1)}><Icon name="down" /></button>
+          disabled={disabled || index === total - 1} onClick={() => move(card.key, 1)}><Icon name="down" /></button>
         <button type="button" className="button quiet" aria-label={'Xóa thẻ ' + (index + 1)}
-          onClick={remove}><Icon name="close" /></button>
+          disabled={disabled} onClick={remove}><Icon name="close" /></button>
       </div>
     </div>
     <div className="card-summary">
       <div>{textField(fields[0])}
         {missing.length > 0 && <p className="card-missing"><Icon name="wait" size={16} />{missing.join(' · ')}</p>}
       </div>
-      <PictureEditor picture={card.picture} change={picture => change('picture', picture)} transfer={transfer}
+      <PictureEditor picture={card.picture} change={picture => change('picture', picture)} transfer={transfer} disabled={disabled}
         label={cardLabel(card, index)}
         issue={issue(index, 'picture')} fieldId={'card-' + card.key + '-picture'} />
     </div>
@@ -695,7 +750,7 @@ function ReadinessChecklist({ checks, minimum, lessonName, ready, sentenceFrame,
   ]
   if (sentenceFrame) fields.push(['readPrompt', checks.blanks, 'Câu chưa có đúng một chỗ trống'])
   const missingFields = fields.filter(([, cards]) => cards.length > 0)
-  const label = <span className="saved-status" role="status">
+  const label = <span className="saved-status" role="status" data-micro-success={ready && !saving && !dirty || undefined}>
     {saving ? 'Đang lưu…' : dirty ? 'Chưa lưu' : 'Đã lưu'} · {ready ? 'Sẵn sàng tạo phòng' : 'Chưa sẵn sàng'}
   </span>
   const icon = <Icon name={ready && !dirty ? 'check' : 'wait'} size={18} />
@@ -717,11 +772,14 @@ function ReadinessChecklist({ checks, minimum, lessonName, ready, sentenceFrame,
   </details>
 }
 
-function LessonEditor({ lesson, generation = generationOf(lesson) }) {
+function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
   const hostDialog = useRef(null)
   const [name, setName] = useState(lesson.draft.name)
   const [note, setNote] = useState(lesson.draft.note)
-  const [cards, setCards] = useState(() => lesson.draft.cards.map((card, index) => ({ ...emptyCard, ...card, key: index })))
+  const [history, dispatchHistory] = useReducer(draftHistoryReducer, lesson.draft.cards,
+    initial => createDraftHistory(initial.map((card, index) => ({ ...emptyCard, ...card, key: index }))))
+  const { cards, past, future, notice } = history
+  useEffect(() => { dispatchHistory({ type: 'reset' }) }, [generation])
   const [initialSettings] = useState(() => {
     const query = new URLSearchParams(location.search)
     const mode = query.get('mode')
@@ -767,8 +825,10 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
   const [lessonId, setLessonId] = useState(lesson.id)
   const [revision, setRevision] = useState(lesson.revision)
   const [conflict, setConflict] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const dirty = savedKey !== draftKey
-  useNavigationGuard(dirty && (lessonId != null || Boolean(name || note || cards.length)))
+  useNavigationGuard(Boolean(operation) || uploads > 0 || unconfirmed || dirty && (lessonId != null || Boolean(name || note || cards.length)))
+  useWorkspaceTitle(lesson.draft.name ? 'Soạn bài: ' + lesson.draft.name : 'Soạn bài')
   const checks = draftChecklist(cards)
   const letterChecks = draftChecklist(letters.questionCount == null ? cards : cards.slice(0, letters.questionCount))
   const [pickedSentenceKind, setPickedSentenceKind] = useState(null)
@@ -781,8 +841,10 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
   const sentenceBlocked = mode === 'SENTENCE_FRAME' && !(sentenceCount(sentenceModes, sentenceKind) > 0)
   const missing = ordering ? (sentenceBlocked ? ['Chưa có câu phù hợp để xếp từ.'] : []) : readiness.missing
   const pendingValidation = useRef(null)
+  const submitting = useRef(false)
   const nextKey = useRef(cards.length)
   const editorRef = useRef(null)
+  useDraftMicroFeedback(editorRef, cards, notice)
   const url = lessonId ? endpoint + '/' + lessonId : endpoint
 
   useEffect(() => {
@@ -793,11 +855,11 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
       draft: lesson.draft, mode: initialSettings.mode, choiceCount: initialSettings.choiceCount,
       letters: initialSettings.mode === 'MISSING_LETTERS' ? initialSettings.letters : undefined,
       wheel: initialSettings.mode === 'LUCKY_WHEEL' ? wheelSettings({ acceptFewer: true }) : undefined,
-    }, controller.signal).catch(failure => {
+    }, controller.signal, undefined, { readOnly: true }).catch(failure => {
       if (!controller.signal.aborted) {
         setIssues(failure.issues ?? [])
-        if (failure.code !== 'NETWORK') setValidationError(failure)
-        else setError(failure.message)
+        if (failure.issues?.length) setValidationError(failure)
+        else setError(actionErrorMessage(failure))
       }
     })
     return () => controller.abort()
@@ -817,32 +879,45 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
   }
 
   function addCard() {
-    if (cards.length < maxLessonCards) appendCards([emptyCard])
+    if (cards.length >= maxLessonCards) return
+    const key = nextKey.current
+    appendCards([emptyCard])
+    requestAnimationFrame(() => document.getElementById('card-' + key + '-word')?.focus())
+  }
+
+  function recordCardAction(action, label) {
+    dispatchHistory({ type: 'record', action, label })
+    edited()
   }
 
   function appendCards(imported) {
+    if (submitting.current || uploads > 0 || !imported.length) return
     const added = imported.map(card => ({ ...emptyCard, ...card, key: nextKey.current++ }))
-    setCards(current => [...current, ...added])
-    edited()
+    recordCardAction({ type: 'append', cards: added }, added.length === 1 ? 'thêm thẻ' : `thêm ${added.length} thẻ`)
   }
 
   function changeCard(key, field, value) {
-    setCards(current => current.map(card => card.key === key ? { ...card, [field]: value } : card))
-    edited()
+    if (submitting.current) return
+    if (field === 'picture') recordCardAction({ type: 'picture', key, value }, value ? 'đổi hình' : 'gỡ hình')
+    else {
+      dispatchHistory({ type: 'text', key, field, value })
+      edited()
+    }
   }
 
-  function moveCard(index, offset) {
-    setCards(current => {
-      const result = [...current]
-      const [card] = result.splice(index, 1)
-      result.splice(index + offset, 0, card)
-      return result
-    })
-    edited()
+  function moveCard(key, offset) {
+    if (submitting.current || uploads > 0) return
+    recordCardAction({ type: 'shift', key, offset }, 'di chuyển thẻ')
   }
 
   function removeCard(key) {
-    setCards(current => current.filter(card => card.key !== key))
+    if (submitting.current || uploads > 0) return
+    recordCardAction({ type: 'remove', keys: [key] }, 'xóa thẻ')
+  }
+
+  function travelHistory(type) {
+    if (submitting.current || uploads > 0 || conflict || unconfirmed) return
+    dispatchHistory({ type })
     edited()
   }
 
@@ -851,6 +926,8 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
   }
 
   async function submit(operation, teacherName) {
+    if (submitting.current || (!['preview', 'check'].includes(operation) && (unconfirmed || conflict))) return
+    submitting.current = true
     setOperation(operation)
     edited()
     const validation = operation === 'preview' || operation === 'check' ? new AbortController() : null
@@ -862,7 +939,7 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
     const play = { draft, ...settings, ...(mode === 'WORD_RACE' && { raceSettings: roomOptions.raceSettings, raceQuestions: roomOptions.raceQuestions }) }
     try {
       if (operation === 'save') {
-        const saved = await fetchJson(url, lessonId ? { draft, revision } : draft, undefined, generation)
+        const saved = await fetchJson(url, lessonId ? { draft, revision } : draft, undefined, generation, { expected: isSavedLesson })
         setRevision(saved.revision)
         setConflict(false)
         if (!lessonId) {
@@ -871,8 +948,10 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
           go('/lessons/' + saved.id, { replace: true, saved: true })
         }
         setSavedKey(draftKey)
+        dispatchHistory({ type: 'reset' })
       } else if (validation) {
-        const checked = await fetchJson(endpoint + '/preview', play, validation.signal)
+        const checked = await fetchJson(endpoint + '/preview', play, validation.signal, undefined,
+          { readOnly: true, expected: result => typeof result?.mode === 'string' && Number.isInteger(result.totalRounds) && Boolean(result.round) })
         if (validation.signal.aborted) return
         if (operation === 'check') hostDialog.current.showModal()
         else {
@@ -882,32 +961,41 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
       } else {
         let roomEndpoint = url + '/rooms'
         if (!lessonId) {
-          const saved = await fetchJson(endpoint, draft, undefined, generation)
+          const saved = await fetchJson(endpoint, draft, undefined, generation, { expected: isSavedLesson })
           rememberLessonGame(saved.id, { mode, choiceCount })
           setLessonId(saved.id)
           setRevision(saved.revision)
           setSavedKey(draftKey)
+          dispatchHistory({ type: 'reset' })
           roomEndpoint = endpoint + '/' + saved.id + '/rooms'
         }
         const view = await fetchJson(roomEndpoint, {
           ...(lessonId && dirty ? { ...play, revision } : settings), teacherName, ...roomOptions,
-        }, undefined, generation)
+        }, undefined, generation, { expected: isRoomSnapshot })
         go('/teacher/' + view.room.code, { saved: true })
       }
     } catch (failure) {
       if (validation?.signal.aborted) return
       if (['LESSON_CHANGED', 'STORAGE_GENERATION_CONFLICT'].includes(failure.code)) {
         setConflict(failure.code)
+        dispatchHistory({ type: 'reset' })
         return
       }
       if (failure.issues?.length) {
         setPreview(null)
         setIssues(failure.issues)
       }
-      if (failure.code !== 'NETWORK') setValidationError(failure)
-      else setError(failure.message)
+      if (isUnconfirmedMutation(failure)) {
+        hostDialog.current?.close()
+        setUnconfirmed(true)
+      } else if (failure.issues?.length || failure.kind === 'domain' && !isRecoverableReadError(failure)) {
+        setValidationError(failure)
+      } else if (!isCancelledRequest(failure)) {
+        setError(actionErrorMessage(failure))
+      }
     } finally {
       if (pendingValidation.current === validation) pendingValidation.current = null
+      submitting.current = false
       setOperation(null)
     }
   }
@@ -919,8 +1007,9 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
     if (validationError?.issues?.length) hostDialog.current?.close()
     setValidationError(null)
   }} cards={cards} />
-  const conflictNotice = conflict && <div className="panel">
-    <p className="error" role="alert">{messageFor(conflict)}</p>
+  const conflictNotice = (conflict || unconfirmed) && <div className="panel">
+    <p className="ui-feedback" data-tone="warning" role="alert">{conflict ? messageFor(conflict)
+      : 'Chưa xác nhận được kết quả. Bản soạn vẫn ở đây. Cô kiểm tra bài học hoặc phòng vừa mở trước khi tiếp tục nhé.'}</p>
     <a className="button secondary" href={lessonId ? '/lessons/' + lessonId : '/lessons'} target="_blank" rel="noopener">
       Tải phiên bản mới trong tab khác
     </a>
@@ -929,34 +1018,58 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
     {nameDialog}
     {validationPopup}
     {conflictNotice}
-    <LessonPreview preview={preview} title={name} busy={Boolean(operation)} dirty={dirty} error={error}
+    <LessonPreview preview={preview} title={name} busy={Boolean(operation)} roomBlocked={unconfirmed || Boolean(conflict)} dirty={dirty} error={error}
       back={() => { setPreview(null); edited() }} openRoom={openRoom} />
   </>
 
   const blocked = Boolean(operation) || uploads > 0
+  const historyBlocked = blocked || unconfirmed || Boolean(conflict)
   const saving = operation === 'save' || (operation === 'room' && dirty)
   return <div ref={editorRef}>
     {nameDialog}
     {validationPopup}
     {conflictNotice}
     <div className="page-heading lesson-editor-heading">
-      <h1>Soạn bài</h1>
-      <a className="button quiet" href="/lessons">Về thư viện</a>
+      <div><WorkspaceCrumbs current="Soạn bài" parents={onReturn ? [] : [{ href: lessonLibraryPath(), label: 'Thư viện bài học' }]} /><h1>Soạn bài</h1></div>
+      <a className="button quiet" href={lessonLibraryPath()} data-restore-scroll onClick={onReturn ? event => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        event.preventDefault(); onReturn()
+      } : undefined}>Về thư viện</a>
     </div>
     <div className="vocabulary-form">
       <div className="editor-toolbar">
-        <ReadinessChecklist checks={checks} minimum={minimum} lessonName={name}
-          ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME' && !ordering} dirty={dirty} saving={saving} />
+        <div className="draft-history-start">
+          <ReadinessChecklist checks={checks} minimum={minimum} lessonName={name}
+            ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME' && !ordering} dirty={dirty} saving={saving} />
+          <div className="draft-history-toolbar" role="group" aria-label="Lịch sử thay đổi chưa lưu">
+            <button type="button" className="button quiet draft-history-button" aria-label="Hoàn tác"
+              title="Hoàn tác (lùi một thao tác)" disabled={historyBlocked || !past.length}
+              onClick={() => travelHistory('undo')}>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2" />
+              </svg>
+            </button>
+            <button type="button" className="button quiet draft-history-button" aria-label="Làm lại"
+              title="Làm lại (tiến một thao tác)" disabled={historyBlocked || !future.length}
+              onClick={() => travelHistory('redo')}>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2" />
+              </svg>
+            </button>
+          </div>
+        </div>
         <div className="create-actions">
-          <button type="button" className="button quiet" disabled={blocked} onClick={() => submit('save')}>Lưu bài</button>
+          <button type="button" className="button quiet" disabled={blocked || unconfirmed || Boolean(conflict)} onClick={() => submit('save')} aria-busy={operation === 'save' || undefined}><PendingLabel pending={operation === 'save'} label="Đang lưu…">Lưu bài</PendingLabel></button>
           <button type="button" className="button secondary" disabled={blocked || sentenceBlocked || mode === 'LUCKY_WHEEL' && wheelBlocked(cards, roomOptions.wheel)} onClick={() => submit('preview')}>
             <Icon name="eye" /> Xem trước
           </button>
-          <button type="button" className="button primary" disabled={blocked || sentenceBlocked || cards.length < minimum || mode === 'LUCKY_WHEEL' && wheelBlocked(cards, roomOptions.wheel)} onClick={openRoom}>
-            {operation === 'check' ? 'Đang kiểm tra bài…' : operation === 'room' ? 'Đang mở phòng…'
-              : dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" />
+          <button type="button" className="button primary" disabled={blocked || unconfirmed || Boolean(conflict) || sentenceBlocked || cards.length < minimum || mode === 'LUCKY_WHEEL' && wheelBlocked(cards, roomOptions.wheel)} onClick={openRoom}>
+            <PendingLabel pending={['check', 'room'].includes(operation)} label={operation === 'check' ? 'Đang kiểm tra bài…' : 'Đang mở phòng…'}>{dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" /></PendingLabel>
           </button>
         </div>
+        <span className={notice?.text.startsWith('Không thể') ? 'draft-history-error' : 'draft-history-status'} role="status">
+          {notice?.text ?? ''}
+        </span>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
       <section className="panel vocabulary-panel lesson-details">
@@ -998,16 +1111,16 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
           <h2>Thẻ từ vựng</h2><span>{cards.length} thẻ</span>
         </div>
         <div className="lesson-import-methods">
-          <section><h3>Gõ hoặc dán nhiều từ</h3><QuickVocabulary cards={cards} appendCards={appendCards} /></section>
+          <section><h3>Gõ hoặc dán nhiều từ</h3><QuickVocabulary cards={cards} appendCards={appendCards} disabled={blocked} /></section>
           <section><h3>Nhập từ tệp</h3><ExcelImport cards={cards} disabled={blocked} onImport={appendCards} /></section>
         </div>
         {issue(null, 'cards') && <p className="field-error" tabIndex={-1}>{messageFor(issue(null, 'cards').code)}</p>}
         <ol className="lesson-cards">{cards.map((card, index) =>
           <CardEditor key={card.key} card={card} index={index} total={cards.length} mode={mode} orderingSentence={ordering} issue={issue}
             change={(field, value) => changeCard(card.key, field, value)}
-            move={moveCard} remove={() => removeCard(card.key)} transfer={offset => setUploads(count => count + offset)} />
+            move={moveCard} remove={() => removeCard(card.key)} disabled={blocked} transfer={offset => setUploads(count => count + offset)} />
         )}</ol>
-        <button type="button" id="add-lesson-card" className="button secondary" disabled={cards.length >= maxLessonCards} onClick={addCard}>
+        <button type="button" id="add-lesson-card" className="button secondary" disabled={blocked || cards.length >= maxLessonCards} onClick={addCard}>
           <Icon name="plus" /> Thêm thẻ
         </button>
       </section>
@@ -1015,12 +1128,13 @@ function LessonEditor({ lesson, generation = generationOf(lesson) }) {
   </div>
 }
 
-function QuickVocabulary({ cards, appendCards }) {
+function QuickVocabulary({ cards, appendCards, disabled }) {
   const [text, setText] = useState('')
   const [result, setResult] = useState(null)
 
   function insert(event) {
     event.preventDefault()
+    if (disabled) return
     const parsed = quickWords(text, cards.map(card => card.word))
     setResult(parsed)
     if (parsed.words.length) {
@@ -1029,13 +1143,15 @@ function QuickVocabulary({ cards, appendCards }) {
     }
   }
 
+  const preview = quickWords(text, cards.map(card => card.word))
   return <details className="quick-vocabulary">
     <summary><Icon name="plus" /> Nhập nhanh từ vựng</summary>
     <form onSubmit={insert}>
       <label htmlFor="quick-vocabulary-input">Mỗi dòng một từ hoặc cụm từ tiếng Anh</label>
-      <textarea id="quick-vocabulary-input" lang="en" value={text} rows={4} placeholder={'red\nlight blue\nyellow'}
+      <textarea id="quick-vocabulary-input" lang="en" value={text} disabled={disabled} rows={4} placeholder={'red\nlight blue\nyellow'}
         onChange={event => { setText(event.target.value); setResult(null) }} />
-      <button className="button secondary" disabled={!text.trim() || cards.length >= maxLessonCards}>
+      {text.trim() && <p className="study-room-hint">Có thể thêm {preview.words.length} thẻ{preview.duplicates.length > 0 ? ` · ${preview.duplicates.length} từ trùng` : ''}{preview.tooLong + preview.overCapacity > 0 ? ` · ${preview.tooLong + preview.overCapacity} dòng vượt giới hạn` : ''}.</p>}
+      <button className="button secondary" disabled={disabled || !text.trim() || cards.length >= maxLessonCards}>
         <Icon name="plus" /> Thêm các thẻ
       </button>
       {result && <div className="quick-word-result" role="status">
@@ -1048,7 +1164,7 @@ function QuickVocabulary({ cards, appendCards }) {
   </details>
 }
 
-function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
+function LessonPreview({ preview, title, back, openRoom, busy, roomBlocked, dirty, error }) {
   return <>
     <div className="page-heading lesson-editor-heading"><h1>Xem trước</h1>
       <button type="button" className="button quiet" disabled={busy} onClick={back}>Quay lại soạn bài</button>
@@ -1056,7 +1172,7 @@ function LessonPreview({ preview, title, back, openRoom, busy, dirty, error }) {
     <LessonPreviewGame preview={preview} title={title} busy={busy} />
     {error && <p className="error" role="alert">{error}</p>}
     <div className="create-actions preview-actions">
-      <button className="button primary" disabled={busy} onClick={openRoom}>
+      <button className="button primary" disabled={busy || roomBlocked} onClick={openRoom}>
         {busy ? 'Đang mở phòng…' : dirty ? 'Lưu và tạo phòng' : 'Tạo phòng'} <Icon name="arrow" />
       </button>
     </div>

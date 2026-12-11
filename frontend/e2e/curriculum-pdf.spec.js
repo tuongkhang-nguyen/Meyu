@@ -343,3 +343,58 @@ test('global confirmation spans analyzed units despite search and pagination', a
   await expect(workspace.getByText(/cập nhật 1 từ/)).toBeVisible()
   expect((await current()).filter(row => row.fields.image_key).map(row => row.fields.vocabulary_code)).toEqual(['existing', 'last'])
 })
+
+test('image recovery scopes low resolution rows, previews before replacement and retains previous image', async ({ page, baseURL }) => {
+  const headers = { Origin: baseURL }
+  expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
+  await page.goto('/lessons?view=curricula')
+  const lowPng = Buffer.from(await page.evaluate(async () => {
+    const canvas = document.createElement('canvas'); canvas.width = 172; canvas.height = 109
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#da7b42'; ctx.fillRect(0, 0, 172, 109)
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  }))
+  const uploaded = await page.request.post('/api/curricula/images', { headers, multipart: {
+    name: 'toy car', image: { name: 'toy-small.png', mimeType: 'image/png', buffer: lowPng },
+  } })
+  expect(uploaded.ok()).toBeTruthy()
+  const old = await uploaded.json()
+  const generation = (await page.request.get('/api/curricula')).headers()['x-storage-generation']
+  const row = (fields, lessons = []) => ({ fields, lessons })
+  const created = await page.request.post('/api/curricula', { headers: { ...headers, ...(generation ? { 'X-Storage-Generation': generation } : {}) }, data: {
+    revision: 0, info: row({ curriculum_code: 'pdf-recovery-test', title: 'PDF Recovery' }), tables: {
+      Units: [row({ unit_code: 'animals', unit_number: '1', title: 'PDF Animals', unit_type: 'STANDARD', sort_order: '1' })],
+      Lessons: [row({ lesson_code: 'words', unit_code: 'animals', title: 'Words', lesson_type: 'WORDS', sort_order: '1' })],
+      Vocabulary: [row({ vocabulary_code: 'car', word: 'toy car', meaning: 'Xe đồ chơi', image_key: old.key, pdf_page: '1',
+        crop_x: '.29', crop_y: '.25', crop_width: '.36', crop_height: '.285' }, ['words']),
+        row({ vocabulary_code: 'bag', word: 'bag' }, ['words'])],
+    },
+  } })
+  expect(created.ok(), await created.text()).toBeTruthy()
+  await page.goto('/lessons?view=curricula&book=pdf-recovery-test&unit=animals')
+  const panel = page.locator('.image-quality-panel')
+  await panel.getByRole('button', { name: 'Kiểm tra ảnh', exact: true }).click()
+  await panel.locator('.image-recovery-options summary').click()
+  await panel.getByLabel('Thiếu hoặc lỗi ảnh').uncheck()
+  await panel.getByRole('button', { name: 'Nâng cấp 1 ảnh từ PDF' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nâng cấp ảnh từ PDF' })
+  await dialog.getByLabel('Tệp PDF').setInputFiles({ name: 'worksheet.pdf', mimeType: 'application/pdf', buffer: worksheet() })
+  await dialog.getByLabel('Tự động xóa nền trắng', { exact: false }).uncheck()
+  await dialog.getByRole('button', { name: 'Bắt đầu nâng cấp' }).click()
+  await expect(dialog.locator('.pdf-import-list li')).toHaveCount(1)
+  await expect(dialog.getByText('172 × 109px', { exact: true })).toBeVisible()
+  await expect(dialog.locator('.pdf-cover-preview')).toHaveCount(0)
+  const apply = dialog.getByRole('button', { name: 'Xác nhận và lưu hình ảnh' })
+  await expect(apply).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Đúng', exact: true }).click()
+  await expect(apply).toBeDisabled()
+  await dialog.getByLabel('Tôi xác nhận thay các ảnh hiện tại đã chọn').check()
+  await apply.click()
+  await dialog.getByRole('button', { name: 'Xong', exact: true }).click()
+  const book = await (await page.request.get('/api/curricula/pdf-recovery-test')).json()
+  const car = book.tables.Vocabulary.find(item => item.fields.vocabulary_code === 'car')
+  expect(car.fields.image_key).not.toBe(old.key)
+  expect(car.fields.meaning).toBe('Xe đồ chơi')
+  expect(book.tables.Vocabulary.find(item => item.fields.vocabulary_code === 'bag').fields.image_key ?? '').toBe('')
+  expect((await page.request.get('/api/lessons/images/' + old.id)).ok()).toBeTruthy()
+})

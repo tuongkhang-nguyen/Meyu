@@ -79,7 +79,8 @@ export function RaceGameplay({ view, connected, choose, pendingChoice, liveRevea
       : progress >= .8 ? 'near' : 'answering'
   const [expression, reaction] = messages[mood]
   const type = race.questionType
-  const dialogue = mood === 'answering' ? raceInstructions[type] ?? reaction : reaction
+  const dialogue = !connected ? 'Mình chờ kết nối lại nhé!' : room.teacherSpeaking ? 'Cô đang nói, con nghe nhé!'
+    : mood === 'answering' ? raceInstructions[type] ?? reaction : reaction
   const coachAnimation = { start: 'bounce', correct: 'bounce', incorrect: 'fade', nitro: 'bounce', complete: 'celebrate' }[mood]
   const heading = teacher ? 'teacher-stage-title' : titleId
 
@@ -89,7 +90,7 @@ export function RaceGameplay({ view, connected, choose, pendingChoice, liveRevea
       <div className="wr-hud" role="group" aria-label="Tiến độ và phần thưởng">
         <div className="wr-progress-block">
           <span><span>Đường đua</span><strong>{percent}%</strong></span>
-          <div className="wr-progress" role="progressbar" aria-label="Quãng đường đã đi" aria-valuenow={percent}>
+          <div className="wr-progress" role="progressbar" aria-label="Quãng đường đã đi" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
             <span style={{ inlineSize: `${percent}%` }} />
           </div>
         </div>

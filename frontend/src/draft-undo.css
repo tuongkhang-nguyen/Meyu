@@ -1,0 +1,51 @@
+/* UX2.19.F1: compact Word-like history controls, no duplicate undo action. */
+.draft-history-start {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+  min-inline-size: 0;
+}
+.draft-history-toolbar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1, 4px);
+}
+.draft-history-toolbar .button.draft-history-button {
+  inline-size: 44px;
+  block-size: 44px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius-md, 10px);
+  color: var(--brand-strong);
+  background: var(--surface-raised);
+}
+.draft-history-toolbar .draft-history-button:not(:disabled):hover {
+  background: var(--brand-soft);
+  border-color: var(--control-border);
+}
+.draft-history-toolbar .draft-history-button:disabled {
+  opacity: .42;
+  cursor: default;
+  background: transparent;
+}
+.draft-history-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.draft-history-error {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

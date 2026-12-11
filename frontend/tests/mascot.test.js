@@ -5,20 +5,20 @@ import { mascotArtworkFor, mascotExpressions, mascotExpressionByState, mascotMes
 
 test('the registry covers the original asset directory with the matching expressions and fallbacks', async () => {
   const poses = {
-    welcome: 'waving.png', reading: 'default.jpg', 'point-right': 'encouraging.png', 'point-left': 'encouraging.png',
+    welcome: 'waving.png', reading: 'happy.png', 'point-right': 'encouraging.png', 'point-left': 'encouraging.png',
     listening: 'happy.png', teaching: 'encouraging.png', clapping: 'celebrating.png', 'thumbs-up': 'proud.png',
     trophy: 'proud.png', magic: 'excited.png', cheering: 'celebrating.png', goodbye: 'waving.png',
-    default: 'default.jpg', excited: 'excited.png', celebrating: 'celebrating.png', encouraging: 'encouraging.png',
+    default: 'happy.png', excited: 'excited.png', celebrating: 'celebrating.png', encouraging: 'encouraging.png',
     wink: 'playful_wink_.png', concerned: 'sad.png', happy: 'happy.png', heart: 'loving.png',
   }
   for (const [expression, file] of Object.entries(poses)) {
     assert.equal(mascotArtworkFor(expression).src, '/mascots/' + file)
   }
-  const mappedFiles = Object.values(mascotExpressions).flatMap(({ file }) => file ? [file] : []).sort()
+  const mappedFiles = [...new Set(Object.keys(mascotExpressions).map(key => mascotArtworkFor(key).src.split('/').at(-1)))].sort()
   const files = await readdir(new URL('../public/mascots', import.meta.url))
-  assert.deepEqual(mappedFiles, files.filter(name => /\.(?:png|jpe?g|webp)$/i.test(name)).sort())
+  assert.deepEqual(mappedFiles, files.filter(name => name.endsWith('.png')).sort())
   for (const expression of ['thinking', 'unknown', 'constructor', undefined]) {
-    assert.equal(mascotArtworkFor(expression).src, '/mascots/default.jpg')
+    assert.equal(mascotArtworkFor(expression).src, '/mascots/happy.png')
   }
   assert.deepEqual(mascotArtworkFor('winking'), mascotArtworkFor('wink'))
   assert.equal(mascotArtworkFor('wink').compact, true)

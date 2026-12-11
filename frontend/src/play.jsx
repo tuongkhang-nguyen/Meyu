@@ -115,13 +115,14 @@ const lampColors = {
   '🟦': '#478fe6', '🟪': '#a575e1', '🟫': '#a57554', '⬛': '#292933', '⬜': '#fff',
 }
 
-export function Picture({ picture, imageRoot, label = '', lamp = false, limitUpscale = false }) {
+export function Picture({ picture, imageRoot, label = '', lamp = false, limitUpscale = false, preserveGeometry = false }) {
   if (!picture?.kind || picture.kind === 'PLACEHOLDER') {
     const image = <CardImage className="choice-image" alt={label} />
     return picture?.value ? <span className="default-card-art">{image}<span aria-hidden="true">{picture.value}</span></span> : image
   }
   if (picture.kind === 'ANIMAL') return <Animal animal={picture.value} className="vocabulary-animal" />
-  if (picture.kind === 'UPLOAD') return <CardImage className="choice-image" src={imageRoot + picture.value} alt={label} limitUpscale={limitUpscale} />
+  if (picture.kind === 'UPLOAD') return <CardImage className="choice-image" src={imageRoot + picture.value} alt={label} limitUpscale={limitUpscale}
+    renderPolicy={preserveGeometry ? 'geometry' : 'balanced'} />
   const color = lamp && lampColors[picture.value]
   if (color) return <span className="choice-lamp" style={{ '--lamp-color': color }} aria-hidden="true" />
   return <span className="choice-picture">{picture.value}</span>
@@ -339,6 +340,8 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
       data-pointer-board="board:options"
       data-preparing={(!revealed && !audioOnly && phase === 'entrance') || undefined}
       data-answer-count={!desk ? round.options.length : undefined}
+      data-text-answers={!desk && centeredChoiceModes.includes(room.mode) && round.labels &&
+        round.options.every(choice => !round.pictures?.[choice]) || undefined}
       className={'option-grid' + (!revealed && !desk ? ' choices-enter' : '') + (game ? ' vocabulary-options' : '') +
       (!desk ? ' shared-answer-grid' : '') +
       (round.options.length === 2 ? ' two-options' : '') +
@@ -351,9 +354,11 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
         const mark = tone === 'chosen' ? 'check' : tone && feedback[tone][0]
         const art = <ChoiceContent round={round} choice={choice} mode={room.mode} imageRoot={imageRoot} lamp />
         const confirmed = desk && !revealed && selected && tapped?.attemptId === attemptId && tapped.choice === choice
-        const content = <><span className={'tile-badge ' + (tone ?? '')} data-mark={mark || undefined} aria-hidden="true">
+        const textAnswer = !desk && !round.pictures?.[choice] && (room.mode === 'TRUE_FALSE' ||
+          Boolean(round.labels) && room.mode !== 'LISTEN_PICTURE')
+        const content = <>{(mark || !textAnswer) && <span className={'tile-badge ' + (tone ?? '')} data-mark={mark || undefined} aria-hidden="true">
           {mark && <Icon name={mark} />}
-        </span>{desk ? <ToyCard picture={round.pictures?.[choice]} word={isAnswer ? answerWord : null}>{art}</ToyCard> : art}</>
+        </span>}{desk ? <ToyCard picture={round.pictures?.[choice]} word={isAnswer ? answerWord : null}>{art}</ToyCard> : art}</>
         const optionLabel = choiceLabel(round, choice)
         const label = optionLabel + (selected ? ', con đã chọn' : '') + (isAnswer ? ', đáp án đúng' : '')
         const cardClass = [
@@ -368,6 +373,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
           <button className={cardClass + (revealed ? ' revealed-option' : '')} role={revealed ? 'img' : undefined}
             type="button" aria-label={label} aria-pressed={revealed ? undefined : selected}
               data-pointer-anchor=""
+              data-text-answer={textAnswer || undefined}
               data-confirmed={confirmed || undefined}
               disabled={revealed || readOnly || inputLocked || phase !== 'choosing' || Boolean(pendingChoice || selection)}
               onClick={() => {

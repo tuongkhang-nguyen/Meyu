@@ -8,7 +8,7 @@ import './curriculum.css'
 
 const views = { grid: 'Lưới', list: 'Danh sách', compact: 'Thu gọn' }
 
-export function UnitCollection({ book, assets, href, select, selected, disabled, actions, query, onQuery }) {
+export function UnitCollection({ book, assets, href, select, selected, disabled, actions, query, onQuery, sort: routeSort, onSort }) {
   const management = Boolean(actions)
   const preference = 'quest.unit-view.' + (management ? 'management' : 'selection')
   const [view, setView] = useState(() => {
@@ -19,7 +19,9 @@ export function UnitCollection({ book, assets, href, select, selected, disabled,
     return management ? 'grid' : 'compact'
   })
   const [localQuery, setQuery] = useState('')
-  const [sort, setSort] = useState('number-asc')
+  const [localSort, setSort] = useState('number-asc')
+  const sort = ['number-asc', 'number-desc', 'name-asc', 'name-desc'].includes(routeSort) ? routeSort : routeSort == null ? localSort : 'number-asc'
+  const changeSort = onSort ?? setSort
   const [loadedAssets, setAssets] = useState(new Map())
   const units = rowsOf(book, 'Units')
   const term = query ?? localQuery
@@ -50,7 +52,7 @@ export function UnitCollection({ book, assets, href, select, selected, disabled,
   return <section className="unit-collection" aria-label="Danh sách chủ đề">
     <div className="unit-toolbar">
       <label>Tìm chủ đề<input type="search" value={term} onChange={event => changeQuery(event.target.value)} /></label>
-      <label>Sắp xếp<select value={sort} onChange={event => setSort(event.target.value)}>
+      <label>Sắp xếp<select value={sort} onChange={event => changeSort(event.target.value)}>
         <option value="number-asc">Số Unit tăng dần</option><option value="number-desc">Số Unit giảm dần</option>
         <option value="name-asc">Tên A–Z</option><option value="name-desc">Tên Z–A</option>
       </select></label>

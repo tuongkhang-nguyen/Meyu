@@ -26,6 +26,13 @@ export async function inviteLink(teacher) {
 }
 
 export async function openTeacherMenu(teacher, name = 'Phòng') {
+  if (name === 'Thêm') {
+    const trigger = teacher.getByRole('button', { name: 'Thêm thao tác', exact: true })
+    if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click()
+    const menu = teacher.getByRole('group', { name: 'Thêm thao tác', exact: true })
+    await expect(menu).toBeVisible()
+    return menu
+  }
   const menu = teacher.locator('.teacher-menu').filter({ has: teacher.getByText(name + ' ⋯', { exact: true }) })
   if (!(await menu.evaluate(element => element.open))) await menu.locator('summary').click()
   return menu

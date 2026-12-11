@@ -252,6 +252,17 @@ class LessonController {
         return ok(lessons.pictureSuggestions(body.words()));
     }
 
+    @GetMapping("/images/metadata")
+    ResponseEntity<Map<UUID, ImageMetadata>> imageMetadata(HttpServletRequest request, @RequestParam List<UUID> ids) {
+        teachers.requireTeacher(request);
+        if (ids.isEmpty() || ids.size() > 40 || ids.stream().anyMatch(java.util.Objects::isNull)) {
+            throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
+        }
+        var result = new java.util.LinkedHashMap<UUID, ImageMetadata>();
+        ids.stream().distinct().forEach(id -> result.put(id, images.metadata(id)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+    }
+
     @GetMapping("/images/{id}")
     ResponseEntity<FileSystemResource> image(HttpServletRequest request, @PathVariable UUID id) {
         teachers.requireTeacher(request);

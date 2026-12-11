@@ -29,11 +29,13 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
 import org.apache.pdfbox.contentstream.operator.Operator;
 import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImage;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -511,34 +513,27 @@ final class CurriculumPdf {
 
     private static int cropPage(PDDocument document, int page, List<CropTarget> targets, long deadline, int encoded,
             Map<UUID, byte[]> images, Map<String, Candidate> cropped) {
-        try {
-            var image = renderPage(document, page);
+        for (var target : targets) {
+            checkTime(deadline);
+            if (images.size() >= MAX_CANDIDATES || encoded >= MAX_ENCODED)
+                break;
+            byte[] png;
             try {
-                for (var target : targets) {
-                    checkTime(deadline);
-                    if (images.size() >= MAX_CANDIDATES || encoded >= MAX_ENCODED)
-                        break;
-                    byte[] png;
-                    try {
-                        png = cropImage(image, target.region());
-                    } catch (RoomError invalid) {
-                        continue;
-                    } catch (IOException failure) {
-                        LOG.debug("Could not encode a crop on curriculum PDF page {}", page, failure);
-                        continue;
-                    }
-                    if (png == null || encoded + png.length > MAX_ENCODED)
-                        continue;
-                    UUID id = UUID.randomUUID();
-                    images.put(id, png);
-                    cropped.put(target.term(), new Candidate(id, page, target.region()));
-                    encoded += png.length;
-                }
-            } finally {
-                image.flush();
+                png = renderCrop(document, page, target.region(), deadline);
+            } catch (RoomError invalid) {
+                if (!"PDF_CROP".equals(invalid.code))
+                    throw invalid;
+                continue;
+            } catch (IOException | IllegalArgumentException failure) {
+                LOG.debug("Could not render a crop on curriculum PDF page {}", page, failure);
+                continue;
             }
-        } catch (IOException | IllegalArgumentException failure) {
-            LOG.debug("Could not crop one or more regions on curriculum PDF page {}", page, failure);
+            if (png == null || encoded + png.length > MAX_ENCODED)
+                continue;
+            UUID id = UUID.randomUUID();
+            images.put(id, png);
+            cropped.put(target.term(), new Candidate(id, page, target.region()));
+            encoded += png.length;
         }
         return encoded;
     }
@@ -551,11 +546,11 @@ final class CurriculumPdf {
             preflight.processPage(source);
             if (preflight.largeRaster)
                 throw bad("PDF_PAGE_RENDER");
+            if (crop != null)
+                return renderCrop(document, page, crop, deadline);
             var image = renderPage(document, page);
             try {
                 checkTime(deadline);
-                if (crop != null)
-                    return cropImage(image, crop);
                 try (var out = new ByteArrayOutputStream()) {
                     if (!ImageIO.write(image, "PNG", out))
                         throw bad("PDF_PAGE_RENDER");
@@ -608,6 +603,51 @@ final class CurriculumPdf {
         renderer.setAnnotationsFilter(annotation -> false);
         renderer.setSubsamplingAllowed(true);
         return renderer.renderImage(page - 1, Math.min(1.8f, maxSide / side));
+    }
+
+    // Render the selected region from the PDF itself, not from its low-resolution preview.
+    // A temporary crop box preserves page content (including vector art, clipping and overlays),
+    // while PDFRenderer allocates only the region-sized output image. The document is private
+    // to this analysis/render call; restore the exact original dictionary entry even on failure.
+    private static byte[] renderCrop(PDDocument document, int page, Crop crop, long deadline) throws IOException {
+        if (!crop.valid() || crop.page() != page)
+            throw bad("PDF_CROP");
+        var source = document.getPage(page - 1);
+        var box = source.getCropBox();
+        float width = box.getWidth(), height = box.getHeight();
+        if (!Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0 ||
+                Math.max(width, height) > 3000)
+            throw bad("PDF_PAGE_RENDER");
+        var plan = PdfCropResolution.plan(width, height, source.getRotation(), crop.x(), crop.y(),
+                crop.width(), crop.height());
+        if (plan == null)
+            throw bad("PDF_CROP");
+        var region = new PDRectangle((float) (box.getLowerLeftX() + plan.x()),
+                (float) (box.getLowerLeftY() + plan.y()), (float) plan.width(), (float) plan.height());
+        var dictionary = source.getCOSObject();
+        var original = dictionary.getItem(COSName.CROP_BOX);
+        checkTime(deadline);
+        try {
+            source.setCropBox(region);
+            var renderer = new PDFRenderer(document);
+            renderer.setAnnotationsFilter(annotation -> false);
+            // Keep embedded raster detail at the selected render resolution.
+            renderer.setSubsamplingAllowed(false);
+            var image = renderer.renderImage(page - 1, plan.scale());
+            try {
+                checkTime(deadline);
+                byte[] png = encode(image);
+                checkTime(deadline);
+                return png;
+            } finally {
+                image.flush();
+            }
+        } finally {
+            if (original == null)
+                dictionary.removeItem(COSName.CROP_BOX);
+            else
+                dictionary.setItem(COSName.CROP_BOX, original);
+        }
     }
 
     static byte[] cropImage(BufferedImage image, Crop crop) throws IOException {

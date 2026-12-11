@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { LoadingState } from './loading-state.jsx'
 import { CardImage } from './card-image.jsx'
 import { assetUrl } from './curriculum-data.js'
 import './image-picker.css'
@@ -12,11 +13,16 @@ export function ImagePicker({ assets, value, busy, error, onRetry, onUse, onCanc
   const selected = assets?.find(asset => asset.key === selectedKey)
 
   return <div className="shared-image-picker" role="group" aria-label="Kho ảnh">
-    <label>Tìm ảnh<input type="search" value={query} onChange={event => setQuery(event.target.value)}
+    <label>Tìm ảnh<input type="search" value={query} disabled={busy} onChange={event => setQuery(event.target.value)}
       onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} /></label>
+    <div className="study-image-summary">
+      {matching && <span>{matching.length} / {assets.length} ảnh</span>}
+      {query && <button type="button" className="button quiet" disabled={busy} onClick={() => setQuery('')}>Xóa tìm kiếm</button>}
+      {selected && <span className="study-image-selected">Đã chọn: {selected.name || 'Ảnh trong kho'}</span>}
+    </div>
     <div className="shared-image-results">
       {error ? <><p role="alert">{error}</p>{onRetry && <button type="button" className="button secondary"
-        onClick={onRetry}>Thử tải lại kho ảnh</button>}</> : !matching ? <p role="status">Đang tải kho ảnh…</p> : !matching.length
+        onClick={onRetry}>Thử tải lại kho ảnh</button>}</> : !matching ? <LoadingState variant="images">Đang tải kho ảnh…</LoadingState> : !matching.length
         ? <p role="status">{assets.length ? 'Không tìm thấy ảnh.' : 'Kho ảnh chưa có ảnh.'}</p>
         : <div className="shared-image-grid">
           {matching.map((asset, index) => {

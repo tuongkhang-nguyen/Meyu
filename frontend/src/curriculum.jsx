@@ -8,9 +8,11 @@ import { CurriculumPdfImport } from './curriculum-pdf.jsx'
 import { ValidationDialog } from './validation-dialog.jsx'
 import { assetUrl, choiceNames, codeOf, curriculumApi, groupNames, groups, keys,
   labelOf, lessonRows, rowsOf, studyPath } from './curriculum-data.js'
-import { fetchJson, generationOf } from './room.js'
+import { actionErrorMessage, fetchJson, generationOf, isCurriculumBook, isRecoverableReadError, isUnconfirmedMutation } from './room.js'
 import { go, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
+import { WorkspaceCrumbs, useWorkspaceTitle } from './workspace-navigation.jsx'
 import './curriculum.css'
+import { ImageQualityPanel } from './image-quality.jsx'
 
 function Cover({ assets, imageKey }) {
   const asset = assets.get(imageKey)
@@ -48,7 +50,7 @@ function CurriculumCards({ catalog, assets, path, actions }) {
     <h2 title={item.title}>{item.title}</h2>
     <p className="curriculum-card-meta">{[item.edition, item.level, item.unitCount + ' chủ đề'].filter(Boolean).join(' · ')}</p>
     <div className="curriculum-card-actions">
-      <a className="button secondary" href={path({ book: item.code, unit: null, lesson: null, tab: null })}
+      <a className="button secondary" href={path({ book: item.code, unit: null, lesson: null, tab: null, unitQuery: null, unitSort: null })}
         aria-label={'Mở giáo trình ' + item.title}>Mở giáo trình <Icon name="arrow" size={16} /></a>
       <RowMenu table="Curriculum" row={{ fields: { title: item.title, curriculum_code: item.code } }}
         {...actions} edit={() => actions.editBook(item.code)} />
@@ -137,6 +139,8 @@ export default function CurriculumLibrary() {
     photo: tab === 'Grammar' ? '' : params.get(photoParam) ?? '' }
   const [catalog, setCatalog] = useState(null)
   const [schema, setSchema] = useState(null)
+  const [catalogError, setCatalogError] = useState(null)
+  const [catalogAttempt, retryCatalog] = useState(0)
   const [images, setImages] = useState([])
   const [libraryLoaded, setLibraryLoaded] = useState(false)
   const [libraryError, setLibraryError] = useState(null)
@@ -146,15 +150,18 @@ export default function CurriculumLibrary() {
   const assets = new Map(images.map(asset => [asset.key, asset]))
   const [loaded, setBook] = useState(null)
   const [loadError, setLoadError] = useState(null)
+  const [bookAttempt, retryBook] = useState(0)
   const book = loaded?.info.fields.curriculum_code === bookCode ? loaded : null
   const unit = rowsOf(book, 'Units').find(row => codeOf('Units', row) === unitCode)
   const lessons = unit ? lessonRows(book, unitCode) : []
   const lesson = lessons.find(row => codeOf('Lessons', row) === lessonCode)
   const [editor, setEditor] = useState(null)
+  const [pendingImages, setPendingImages] = useState({})
   const [importing, setImporting] = useState(false)
   const [metadataBook, setMetadataBook] = useState(null)
   const [pdfImport, setPdfImport] = useState(null)
   const [error, setError] = useState(null)
+  const [unconfirmedDelete, setUnconfirmedDelete] = useState(null)
   const [status, setStatus] = useState('')
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -166,6 +173,10 @@ export default function CurriculumLibrary() {
 
   function path(changes) {
     const next = new URLSearchParams(params)
+    const scopeChanged = ['book', 'unit', 'lesson'].some(key => Object.hasOwn(changes, key) && (changes[key] || null) !== params.get(key))
+    if (scopeChanged) {
+      for (const key of ['page', 'words', 'photo', 'filterLesson', ...groups.flatMap(group => ['search' + group, 'photo' + group])]) next.delete(key)
+    }
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value)
       else next.delete(key)
@@ -175,11 +186,15 @@ export default function CurriculumLibrary() {
 
   useEffect(() => {
     const abort = new AbortController()
-    Promise.all(['/schema', ''].map(path => fetchJson(curriculumApi + path, undefined, abort.signal)))
-      .then(([data, books]) => { setSchema(data); setCatalog(books) })
-      .catch(failure => { if (!abort.signal.aborted) setError(failure) })
-    return () => { abort.abort(); libraryRequest.current?.abort() }
-  }, [])
+    Promise.all([
+      fetchJson(curriculumApi + '/schema', undefined, abort.signal, undefined, { expected: data => Array.isArray(data?.sheets) }),
+      fetchJson(curriculumApi, undefined, abort.signal, undefined, { expected: Array.isArray }),
+    ]).then(([data, books]) => {
+      if (!abort.signal.aborted) { setSchema(data); setCatalog(books) }
+    }).catch(failure => { if (!abort.signal.aborted) setCatalogError(failure) })
+    return () => abort.abort()
+  }, [catalogAttempt])
+  useEffect(() => () => libraryRequest.current?.abort(), [])
 
   function mergeAssets(items) {
     setImages(current => {
@@ -191,12 +206,12 @@ export default function CurriculumLibrary() {
     })
   }
 
-  function loadLibrary() {
-    if (libraryLoaded || libraryRequest.current) return
+  function loadLibrary(refresh = false) {
+    if ((!refresh && libraryLoaded) || libraryRequest.current) return
     const request = new AbortController()
     libraryRequest.current = request
     setLibraryError(null)
-    fetchJson(curriculumApi + '/images', undefined, request.signal).then(items => {
+    fetchJson(curriculumApi + '/images', undefined, request.signal, undefined, { expected: Array.isArray }).then(items => {
       if (request.signal.aborted) return
       mergeAssets(items)
       setLibraryLoaded(true)
@@ -233,14 +248,18 @@ export default function CurriculumLibrary() {
     if (!bookCode || book) return
     const abort = new AbortController()
     setLoadError(null)
-    fetchJson(curriculumApi + '/' + encodeURIComponent(bookCode), undefined, abort.signal)
-      .then(setBook).catch(failure => { if (!abort.signal.aborted) setLoadError({ code: bookCode, failure }) })
+    fetchJson(curriculumApi + '/' + encodeURIComponent(bookCode), undefined, abort.signal, undefined, { expected: isCurriculumBook })
+      .then(data => { if (!abort.signal.aborted) setBook(data) })
+      .catch(failure => { if (!abort.signal.aborted) setLoadError({ code: bookCode, failure }) })
     return () => abort.abort()
-  }, [bookCode, Boolean(book)])
+  }, [bookCode, Boolean(book), bookAttempt])
 
   useEffect(() => {
     setEditor(null)
     setStatus('')
+    if (bookCode) setImporting(false)
+    setMetadataBook(current => current?.info.fields.curriculum_code === bookCode ? current : null)
+    setPdfImport(current => current?.book.info.fields.curriculum_code === bookCode && (current.unit || null) === unitCode ? current : null)
   }, [bookCode, unitCode, lessonCode, tab])
 
   useEffect(() => {
@@ -254,12 +273,13 @@ export default function CurriculumLibrary() {
     }
   }, [Boolean(book), Boolean(schema), params.get('manage')])
 
-  const updateCatalog = () => fetchJson(curriculumApi).then(setCatalog).catch(setError)
+  const updateCatalog = () => fetchJson(curriculumApi, undefined, undefined, undefined, { expected: Array.isArray })
+    .then(setCatalog).catch(setCatalogError)
   async function editBook(code) {
     if (busy || editor) return
     setBusy(true)
     try {
-      const editing = await fetchJson(curriculumApi + '/' + encodeURIComponent(code))
+      const editing = await fetchJson(curriculumApi + '/' + encodeURIComponent(code), undefined, undefined, undefined, { expected: isCurriculumBook })
       if (location.pathname + location.search === url) setEditor({ table: 'Curriculum', row: editing.info, book: editing })
     } catch (failure) { setError(failure) } finally { setBusy(false) }
   }
@@ -269,7 +289,7 @@ export default function CurriculumLibrary() {
   }
 
   async function persist(candidate, source = book ?? catalog ?? schema) {
-    const saved = await fetchJson(curriculumApi, candidate, undefined, generationOf(source))
+    const saved = await fetchJson(curriculumApi, candidate, undefined, generationOf(source), { expected: isCurriculumBook })
     setBook(saved)
     setStatus('Đã lưu')
     void updateCatalog()
@@ -317,6 +337,7 @@ export default function CurriculumLibrary() {
   async function remove(table, row) {
     if (busy) return
     const id = codeOf(table, row)
+    if (unconfirmedDelete === table + '/' + id) return
     const blocked = table === 'Units' ? lessonRows(book, id).length
       : table === 'Lessons' ? groups.some(group => rowsOf(book, group).some(item => item.lessons.includes(id)))
         : table === 'Grammar' && rowsOf(book, 'Sentences').some(item => item.fields.grammar_code === id)
@@ -332,7 +353,8 @@ export default function CurriculumLibrary() {
     try {
       if (table === 'Curriculum') {
         const current = book ?? catalog.find(item => item.code === id)
-        await fetchJson(curriculumApi + '/' + id + '/delete', { revision: current.revision }, undefined, generationOf(book ?? catalog))
+        await fetchJson(curriculumApi + '/' + id + '/delete', { revision: current.revision }, undefined, generationOf(book ?? catalog),
+          { expected: data => data?.deleted === true })
         viewBook(null)
         await updateCatalog()
       } else {
@@ -340,14 +362,20 @@ export default function CurriculumLibrary() {
         if (table === 'Units' && unitCode === id) go(path({ unit: null, lesson: null, tab: null }))
         if (table === 'Lessons' && lessonCode === id) go(path({ lesson: null, tab: null }))
       }
-    } catch (failure) { setError(failure) } finally { setBusy(false) }
+    } catch (failure) {
+      if (isUnconfirmedMutation(failure)) setUnconfirmedDelete(table + '/' + id)
+      setError(failure)
+    } finally { setBusy(false) }
   }
 
   const actions = { busy: busy || Boolean(editor) || uploading || !schema, edit, editBook, remove,
     createLesson: row => edit('Lessons', null, false, codeOf('Units', row)) }
   const editorSheet = editor && schema?.sheets.find(sheet => sheet.name === editor.table)
   const editorRow = editor?.row && rowsOf(book, editor.table).find(row => codeOf(editor.table, row) === codeOf(editor.table, editor.row))
+  const editorImageKey = editor?.image && editorRow && [bookCode, editor.table, codeOf(editor.table, editorRow)].join('/')
   const addAsset = asset => setImages(items => [...items, asset])
+  const title = lesson ? labelOf(lesson) : unit ? labelOf(unit) : book ? labelOf(book.info) : 'Giáo trình'
+  useWorkspaceTitle(title)
   const tabLabel = tab === 'overview' ? 'Tổng quan' : groupNames[tab]
   const chooseTab = key => go(path({ tab: key === 'overview' ? null : key, page: null }), { replace: true })
   const contentCount = unit && rowsOf(book, 'Vocabulary').filter(row => row.lessons.some(code => lessons.some(item => code === item.fields.lesson_code)))
@@ -358,14 +386,13 @@ export default function CurriculumLibrary() {
   return <div className="curriculum-library catalog-page">
     <header className="page-heading curriculum-heading">
       <div className={book && !unit ? 'curriculum-detail-title' : undefined}>
-        <nav aria-label="Đường dẫn giáo trình" className="workspace-crumbs">
-          <a href="/">Trang chủ</a>
-          {bookCode && <a href={path({ book: null, unit: null, lesson: null, tab: null })}>Giáo trình</a>}
-          {unit && <a href={path({ unit: null, lesson: null, tab: null })}>{labelOf(book.info)}</a>}
-          {lesson && <a href={path({ lesson: null, tab: null, page: null })}>{labelOf(unit)}</a>}
-        </nav>
+        <WorkspaceCrumbs label="Đường dẫn giáo trình" current={title} parents={[
+          ...(bookCode ? [{ href: path({ book: null, unit: null, lesson: null, tab: null, unitQuery: null, unitSort: null, page: null, filterLesson: null }), label: 'Giáo trình' }] : []),
+          ...(unit ? [{ href: path({ unit: null, lesson: null, tab: null, page: null, filterLesson: null }), label: labelOf(book.info) }] : []),
+          ...(lesson ? [{ href: path({ lesson: null, tab: null, page: null, filterLesson: null }), label: labelOf(unit) }] : []),
+        ]} />
         {book && !unit && <Cover assets={assets} imageKey={book.info.fields.image_key} />}
-        <h1>{lesson ? labelOf(lesson) : unit ? labelOf(unit) : book ? labelOf(book.info) : 'Giáo trình'}</h1>
+        <h1>{title}</h1>
         {lesson?.fields.objectives ? <p>{lesson.fields.objectives}</p>
           : unit?.fields.topic ? <p>{unit.fields.topic}</p> : book && !unit && <p>{book.info.fields.description}</p>}
       </div>
@@ -392,10 +419,16 @@ export default function CurriculumLibrary() {
         </>}
       </div>
     </header>
-    <p className="curriculum-save-status" role="status">{status}</p>
-    <ValidationDialog error={error} onDismiss={() => setError(null)} />
+    <p className="curriculum-save-status ui-feedback" data-tone="success" role="status" data-micro-success={Boolean(status) || undefined}>{status}</p>
+    {error && (isRecoverableReadError(error) || isUnconfirmedMutation(error)
+      ? <p className="ui-feedback" data-tone="warning" role="alert">{actionErrorMessage(error)}
+          {isUnconfirmedMutation(error) && <> <a href={url} target="_blank" rel="noopener">Kiểm tra dữ liệu trong tab khác</a></>}
+        </p>
+      : <ValidationDialog error={error} onDismiss={() => setError(null)} />)}
+    {catalogError && <CatalogStatus page={!book && !catalog} error={catalogError} onRetry={() => { setCatalogError(null); retryCatalog(value => value + 1) }} />}
     {!book && bookCode && (loadError?.code === bookCode
-      ? <p role="alert" className="error">{loadError.failure.message}</p> : <CatalogStatus loading>Đang tải giáo trình…</CatalogStatus>)}
+      ? <CatalogStatus page error={loadError.failure} onRetry={() => { setLoadError(null); retryBook(value => value + 1) }} />
+      : <CatalogStatus loading variant="catalog">Đang tải giáo trình…</CatalogStatus>)}
     {!bookCode && <>
       <div className="catalog-toolbar">
         <CatalogSearch label="Tìm giáo trình, chủ đề" value={query} onChange={q => go(path({ q }), { replace: true })} />
@@ -406,12 +439,20 @@ export default function CurriculumLibrary() {
           <option value="name">Theo tên</option><option value="recent">Mới cập nhật</option>
         </select></label>}
       </div>
-      {!catalog && !error && <CatalogStatus loading>Đang tải giáo trình…</CatalogStatus>}
+      {!catalog && !catalogError && <CatalogStatus loading variant="catalog">Đang tải giáo trình…</CatalogStatus>}
       {catalog && !matching.length && <CatalogStatus>{catalog.length ? 'Không tìm thấy giáo trình phù hợp.' : 'Chưa có giáo trình. Cô có thể tạo hoặc nhập từ Excel.'}</CatalogStatus>}
       {Boolean(matching?.length) && <CurriculumCards catalog={matching} assets={assets} path={path} actions={actions} />}
     </>}
+    {book && (!unit || tab === 'overview' || tab === 'Vocabulary') && <ImageQualityPanel key={[bookCode, unitCode, lessonCode].join('/')} book={book} unit={unitCode} lesson={lessonCode}
+      disabled={actions.busy} onRecover={items => setPdfImport({ book, unit: unitCode || undefined, recovery: items })} onEdit={(row, asset) => {
+        if (asset) setImages(current => current.some(item => item.key === asset.key && item.id === asset.id)
+          ? current : [...current.filter(item => item.key !== asset.key), asset])
+        edit('Vocabulary', row, true)
+      }} />}
     {book && !unit && <UnitCollection key={bookCode} book={book} assets={assets}
-      href={row => path({ unit: codeOf('Units', row), lesson: null, tab: null, words: null, photo: null, page: null })}
+      query={params.get('unitQuery') ?? ''} onQuery={unitQuery => go(path({ unitQuery }), { replace: true })}
+      sort={params.get('unitSort') ?? 'number-asc'} onSort={unitSort => go(path({ unitSort: unitSort === 'number-asc' ? null : unitSort }), { replace: true })}
+      href={row => path({ unit: codeOf('Units', row), lesson: null, tab: null, words: null, photo: null, page: null, filterLesson: null })}
       actions={row => <RowMenu table="Units" row={row} {...actions} />} />}
     {unit && <>
       <div className="curriculum-tabs" aria-label="Nhóm nội dung">
@@ -446,6 +487,7 @@ export default function CurriculumLibrary() {
     {editor?.image && editorRow && <CurriculumDialog title={'Chỉnh ảnh · ' + labelOf(editorRow)} drawer
       onClose={() => { if (!uploading) setEditor(null) }}>
       <ImageField assets={images} imageLibrary={imageLibrary} value={editorRow.fields.image_key ?? ''} title={labelOf(editorRow)}
+        pendingUpload={pendingImages[editorImageKey]} onPendingUpload={next => setPendingImages(current => ({ ...current, [editorImageKey]: next }))}
         onUpload={addAsset} uploading={uploading} setUploading={setUploading} onChange={imageKey =>
           saveRow({ ...editorRow, fields: { ...editorRow.fields, image_key: imageKey } })} />
       <div className="create-actions"><button className="button primary" type="button" disabled={uploading}
@@ -461,7 +503,7 @@ export default function CurriculumLibrary() {
       setStatus('Đã cập nhật thông tin nguồn ảnh')
       void updateCatalog()
     }} />}
-    {pdfImport && <CurriculumPdfImport book={pdfImport.book} initialUnit={pdfImport.unit} assets={assets}
+    {pdfImport && <CurriculumPdfImport book={pdfImport.book} initialUnit={pdfImport.unit} assets={assets} recovery={pdfImport.recovery}
       onClose={() => setPdfImport(null)} onSaved={saved => {
         setBook(saved)
         setLibraryLoaded(false)

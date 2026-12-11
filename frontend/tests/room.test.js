@@ -5,8 +5,8 @@ import { acceptSnapshot, attemptKey, isPlayerName, messageFor, roomReportText, r
 test('room errors tell the teacher what to try next', () => {
   assert.match(messageFor('ORIGIN_DENIED'), /mở lại link trên địa chỉ web của lớp/)
   assert.match(messageFor('STORAGE_ERROR'), /thử mở hoặc lưu bài lại/)
-  assert.match(messageFor('NETWORK'), /Kiểm tra mạng/)
-  assert.match(messageFor('UNRECOGNIZED'), /Tải lại trang/)
+  assert.match(messageFor('NETWORK'), /kiểm tra Internet/)
+  assert.match(messageFor('UNRECOGNIZED'), /kiểm tra lại trạng thái/)
 })
 
 test('a player name contains a visible name that fits on one line', () => {

@@ -1,0 +1,164 @@
+/* Feature styles keep precedence for layout and gameplay-specific treatments. */
+@layer meyu-ui {
+  button, input, textarea, select { font: inherit; }
+
+  .button {
+    min-height: var(--control-size);
+    min-width: var(--control-size);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--space-2) + 1px);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    padding: calc(var(--space-2) + 2px) calc(var(--space-4) + 1px);
+    font-weight: var(--weight-bold);
+    line-height: var(--leading-control);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--transition-fast) ease, transform var(--transition-fast) ease;
+  }
+  .button.compact { min-height: var(--control-size-compact); min-width: var(--control-size-compact); padding: var(--space-2) var(--space-3); }
+  .button.icon-only { padding: 0; }
+  .button svg { flex: none; }
+  .ui-icon { inline-size: var(--ui-icon-size, var(--icon-size)); block-size: var(--ui-icon-size, var(--icon-size)); }
+  .ui-icon[data-size='small'] { --ui-icon-size: var(--icon-size-sm); }
+  .ui-icon[data-size='large'] { --ui-icon-size: var(--icon-size-lg); }
+  .button:not(:disabled, [aria-disabled='true']):active { transform: translateY(2px); }
+  .button:is(:disabled, [aria-disabled='true']) { opacity: .54; cursor: default; }
+  .button.primary {
+    background: var(--brand); color: var(--button-primary-ink, var(--white));
+    border-color: var(--brand-strong); box-shadow: 0 var(--button-primary-depth, 3px) 0 var(--brand-strong);
+  }
+  .button.primary:not(:disabled, [aria-disabled='true']):hover { background: var(--brand-strong); }
+  .button.secondary { background: var(--brand-soft); color: var(--brand); border-color: var(--control-border); }
+  .button.secondary:not(:disabled, [aria-disabled='true']):hover { background: color-mix(in srgb, var(--brand) 18%, var(--surface-raised)); }
+  .button.quiet { background: transparent; color: var(--ink-muted); border-color: var(--line); }
+  .button.quiet:not(:disabled, [aria-disabled='true']):hover { background: color-mix(in srgb, var(--ink-muted) 8%, var(--surface-raised)); }
+  .button:is(.quiet, .secondary)[aria-pressed='true'] { background: var(--brand-soft); color: var(--brand-strong); border-color: var(--brand); }
+  .button.danger { background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised)); color: var(--danger); border-color: var(--danger); }
+  .button:is(.danger, .danger-action):not(:disabled, [aria-disabled='true']):hover {
+    background: color-mix(in srgb, var(--danger) 16%, var(--surface-raised));
+  }
+  .button.danger-action { color: var(--danger); }
+
+  :is(input:not([type='radio'], [type='checkbox']), textarea, select) {
+    color: var(--ink);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-md);
+    min-height: var(--field-size, var(--control-size));
+    padding: var(--field-padding, calc(var(--space-2) + 2px) var(--space-3));
+    background: var(--surface-raised);
+  }
+  textarea { resize: vertical; }
+  input[type='search'] { min-inline-size: 0; }
+  :where(.workspace-shell, .teacher-page, .close-room-dialog) :is([type='radio'], [type='checkbox']) { accent-color: var(--brand); }
+  :is(input, textarea, select):not([type='radio'], [type='checkbox'], :disabled):focus { border-color: var(--brand); }
+  :is(input, textarea, select):is([aria-invalid='true'], :user-invalid) { border-color: var(--danger); }
+  :where(.workspace-shell, .teacher-page, .close-room-dialog)
+    :is(input:not([type='radio'], [type='checkbox']), textarea, select):is(:disabled, [readonly]) {
+    color: var(--ink-muted);
+    background: color-mix(in srgb, var(--line) 40%, var(--surface-raised));
+  }
+  :is(.field-label, .ui-field) { font-weight: var(--weight-bold); }
+  :is(.ui-help, .optional) { font-size: var(--text-sm); color: var(--ink-muted); font-weight: var(--weight-normal); }
+
+  :is(.panel, .ui-panel) { border: 1px solid var(--line); background: var(--surface-raised); }
+  .panel {
+    border-radius: var(--radius-xl);
+    box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 30%, var(--surface-raised));
+    overflow: hidden;
+  }
+  .ui-panel { border-radius: var(--radius-lg); box-shadow: var(--shadow-panel) color-mix(in srgb, var(--ink) 7%, transparent); }
+  :is(.panel, .ui-panel) h2 { letter-spacing: -.032em; font-size: var(--text-lg); }
+  .panel p:not(.reading-label, .error, .connection, .ui-feedback) { color: var(--ink-muted); line-height: 1.55; }
+
+  :is(.ui-badge, .ui-feedback) { --ui-tone: var(--ink-muted); }
+  :is(.ui-badge, .ui-feedback)[data-tone='success'] { --ui-tone: var(--success); }
+  :is(.ui-badge, .ui-feedback)[data-tone='warning'] { --ui-tone: var(--warning); }
+  :is(.ui-badge, .ui-feedback)[data-tone='danger'] { --ui-tone: var(--danger); }
+  :is(.ui-badge, .ui-feedback)[data-tone='info'] { --ui-tone: var(--info); }
+  :is(.error, .connection) { --ui-tone: var(--danger); }
+  .teacher-connection { --ui-tone: var(--warning); }
+  :is(.ui-badge, .ui-feedback, .error, .connection, .teacher-connection) {
+    color: var(--ui-tone);
+    background: color-mix(in srgb, var(--ui-tone) 9%, var(--surface-raised));
+    border: 1px solid color-mix(in srgb, var(--ui-tone) 22%, var(--surface-raised));
+    overflow-wrap: anywhere;
+  }
+  :is(.ui-feedback, .error, .connection) {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    font-weight: var(--weight-semibold);
+  }
+  .ui-badge {
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    padding: 2px var(--space-2); border-radius: var(--radius-pill);
+    font-size: var(--text-xs); font-weight: var(--weight-bold);
+  }
+  .connection { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
+  .room-content > .connection {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin: 0 auto var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    text-align: center;
+  }
+  .roster-sync {
+    display: flex; align-items: center; gap: var(--space-2);
+    margin: var(--space-2); padding: var(--space-2);
+    font-size: var(--text-xs);
+  }
+  .roster-sync svg { flex: none; }
+  .workspace-error {
+    inline-size: min(100%, 32rem);
+    display: grid; justify-items: center; gap: var(--space-3);
+    margin: clamp(var(--space-4), 5vh, var(--space-8)) auto;
+    padding: clamp(var(--space-4), 4vw, var(--space-8));
+    border-radius: var(--radius-lg);
+    text-align: center;
+  }
+  .workspace-error h2 { margin: 0; color: var(--ink); font-size: var(--text-xl); }
+  .workspace-error p { margin: var(--space-2) 0 0; color: var(--ink-muted); }
+  .workspace-error-icon { display: grid; place-items: center; inline-size: 3rem; block-size: 3rem; }
+  .workspace-error-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-2); }
+  .workspace-error-actions .button { min-inline-size: min(9rem, 100%); }
+  :is(.connection, .teacher-connection, .ui-badge) svg { flex: none; }
+  .loading { margin-top: var(--space-12); text-align: center; color: var(--ink-muted); }
+
+  .close-room-dialog {
+    width: min(420px, calc(100% - var(--space-8)));
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-lg);
+    padding: clamp(var(--space-4), 4vw, var(--space-6));
+    color: var(--ink);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-dialog) color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  .close-room-dialog::backdrop { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+  .close-room-dialog :is(h2, h3) { line-height: var(--leading-control); overflow-wrap: anywhere; }
+  .close-room-dialog h2 { font-size: var(--text-lg); }
+  .close-room-dialog p { margin-block: var(--space-3) var(--space-4); line-height: var(--leading-body); }
+  .close-room-dialog .create-actions { gap: var(--space-2); justify-content: flex-end; }
+
+  :is(.teacher-actions-popup, .teacher-menu-items, .lesson-menu-actions) {
+    padding: var(--space-2);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    color: var(--ink);
+    box-shadow: var(--shadow-menu) color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  :is(.teacher-actions-popup, .teacher-menu-items, .lesson-menu-actions) .button {
+    inline-size: 100%; min-block-size: var(--control-size-compact);
+    padding: var(--space-2) var(--space-3);
+    justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere;
+  }
+  :is(.teacher-actions-popup, .teacher-menu-items, .lesson-menu-actions) .button:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .button { transition: none; }
+  }
+}

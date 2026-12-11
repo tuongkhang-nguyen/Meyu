@@ -1,0 +1,127 @@
+/* UX2.16: live pupil rooms only; teacher boards and preview geometry are not changed. */
+[data-student-accessibility] {
+  --student-target: var(--control-size-student, 56px);
+  --student-gap: var(--space-2, 8px);
+}
+[data-student-accessibility] .child-room-content :is(button, summary) {
+  touch-action: manipulation;
+}
+/* Avoid increasing positioned scene objects: their hit bounds must match their artwork. */
+[data-student-accessibility] .child-room-content :is(.speaker-button, .lobby-actions .button,
+  .lobby-results-link, .avatar-categories .button, .child-rejoin summary,
+  .child-rejoin .button, .lobby-edit .button, .sentence-actions .button,
+  .mystery-word-options .button, .wheel-sound,
+  .student-completion-return, .student-completion-review summary, .adventure-steering .button,
+  .wr-audio-clue .button, .wr-race-reveal .button) {
+  min-block-size: var(--student-target);
+  min-inline-size: min(100%, var(--student-target));
+}
+[data-student-accessibility] .child-room-content :is(.join-name input, .child-rejoin input) {
+  min-block-size: var(--student-target);
+  font-size: max(1rem, var(--text-base));
+}
+[data-student-accessibility] .child-room-content :is(.letter-bank, .letter-word, .sentence-options, .wr-answers, .lobby-actions) {
+  gap: var(--student-gap);
+}
+[data-student-accessibility] .child-room-content :is(.lobby-actions .button, .avatar-categories .button, .find-sound) {
+  font-size: max(1rem, var(--text-base));
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-student-accessibility] .child-room-content .wr-answers button {
+  min-block-size: max(var(--student-target), clamp(2.48rem, 6.5vh, 3.65rem));
+  min-inline-size: 0;
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  line-height: 1.25;
+}
+[data-student-accessibility] .child-room-content .adventure-question .wr-answers button {
+  min-block-size: max(var(--student-target), clamp(3rem, 8dvh, 4.65rem));
+  font-size: clamp(1rem, 2.1cqw, 1.38rem);
+}
+[data-student-accessibility] .child-room-content .adventure-question [data-kind='TRUE_FALSE'] .wr-answers button {
+  min-block-size: clamp(3.6rem, 9.5dvh, 5.6rem);
+}
+[data-student-accessibility] .child-room-content .adventure-steering .button:not(:disabled) {
+  background: linear-gradient(#285641, #183e2d);
+  border-color: #183e2d;
+  color: #fffbea;
+}
+[data-student-accessibility] .child-room-content .adventure-steering .button:not(:disabled):hover {
+  background: #183e2d;
+}
+[data-student-accessibility] .child-room-content .wr-race-panel-content[data-kind='MISSING_LETTERS'] .wr-answers button {
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+}
+[data-student-accessibility] .child-room-content :is(.lobby-wait-status, .join-name-hint, .speech-status, .connection, .sentence-status) {
+  color: var(--ink);
+  line-height: 1.4;
+}
+[data-student-accessibility] .child-room-content .connection {
+  font-weight: 800;
+  text-align: center;
+  border-color: var(--control-border);
+}
+/* An inset outline remains visible inside tightly clipped play boards. */
+[data-student-accessibility] .child-room-content :is(button, summary, input):focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 2px;
+}
+[data-student-accessibility] .child-room-content :is(.animal-button, .letter-cell, .wr-answers button, .sentence-tile,
+  .sentence-slot, .magic-object, .classroom-object, .relay-target):focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px var(--surface-raised);
+}
+/* Marks are visual only; descriptions are attached to the original controls. */
+.letter-bank .letter-tile[data-hint], .wr-answers button:has(.student-answer-mark) { position: relative; }
+.letter-bank .letter-tile[data-hint] { border-style: dashed; }
+.student-letter-hint, .wr-answers button > .student-answer-mark {
+  position: absolute;
+  inset: 3px 3px auto auto;
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  background: var(--brand-strong);
+  color: var(--white);
+  pointer-events: none;
+  z-index: 1;
+}
+.wr-answers button > .student-answer-mark[data-cue='wrong'] { background: var(--danger); }
+.wr-answers button > .student-answer-mark[data-cue='right'] { background: var(--success); }
+.wr-race-panel-content .wr-answers button > .student-answer-mark svg { width: 16px; height: 16px; }
+/* Text options reuse their existing A/B/C/D badge; picture options use a corner mark. */
+.wr-answers button > [data-student-answer-cue] { background: var(--brand-strong); color: var(--white); }
+.wr-answers button > [data-student-answer-cue='right'] { background: var(--success); }
+.wr-answers button > [data-student-answer-cue='wrong'] { background: var(--danger); }
+.wr-answers button > [data-student-answer-cue] svg { width: 75%; height: 75%; }
+[data-student-accessibility] .classroom-sidekick :is(.classroom-character-art, .classroom-star-slot),
+[data-student-accessibility] :is(.reward-particles, .student-completion-confetti, .letter-sparks, .find-celebration) {
+  pointer-events: none;
+}
+/* Narrow/short screens retain their existing responsive layouts and dense targets.
+   Only the newly enlarged supplementary controls may use the 44px compact floor. */
+@media (max-height: 450px) and (orientation: landscape) {
+  [data-student-accessibility] .child-room-content :is(.wr-audio-clue .button,
+    .wr-race-reveal .button, .avatar-categories .button, .sentence-actions .button) {
+    min-block-size: var(--control-size-compact, 44px);
+  }
+  [data-student-accessibility] .child-room-content .wr-live:not(.adventure-race) .wr-answers button { min-block-size: max(var(--control-size-compact, 44px), clamp(2.48rem, 6.5vh, 3.65rem)); }
+  [data-student-accessibility] .child-room-content :is(.letter-bank, .letter-word, .sentence-options, .wr-answers) { gap: 6px; }
+}
+/* Room preference plus system preference. Do not disable gameplay timers, visibility
+   phases, scene geometry or animations that own an onAnimationEnd cleanup. */
+[data-student-accessibility][data-reduce-motion] :is(.letter-fly, .letter-board [data-grade], .letter-mascot,
+  .sentence-slot[data-filled], .student-completion-main, .relay-carry, .wr-race-panel-content) { animation: none !important; }
+[data-student-accessibility][data-reduce-motion] .letter-board[data-reveal-motion] [data-grade]::after,
+[data-student-accessibility][data-reduce-motion] :is(.letter-sparks, .student-completion-confetti, .reward-particles) { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  [data-student-accessibility] :is(.sentence-slot[data-filled], .relay-carry, .wr-race-panel-content) { animation: none !important; }
+  [data-student-accessibility] :is(.letter-sparks, .student-completion-confetti, .reward-particles) { display: none; }
+}
+
+/* Graded sentence slots retain the word and add a shape, not only a color. */
+.sentence-slot[data-tone] { position: relative; padding-inline-end: 1.1em; }
+.sentence-slot .student-slot-mark { position: absolute; inset: .15em .22em auto auto; font-size: .65em; pointer-events: none; }

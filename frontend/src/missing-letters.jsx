@@ -82,7 +82,8 @@ export function LetterResult({ letters, child = false }) {
 const LetterTiles = memo(function LetterTiles({ options, hints, blocked }) {
   const highlighted = hints.split(',')
   return options.map(letter => <button key={letter} className="animal-button letter-tile" type="button" data-letter={letter}
-    data-pointer-target={'letter-option:' + letter} aria-disabled={blocked} data-hint={highlighted.includes(letter) || undefined}>{letter}</button>)
+    data-pointer-target={'letter-option:' + letter} aria-disabled={blocked} aria-description={highlighted.includes(letter) ? 'Một chữ được cô gợi ý' : undefined}
+    data-hint={highlighted.includes(letter) || undefined}>{letter}{highlighted.includes(letter) && <span className="student-letter-hint" aria-hidden="true"><Icon name="lightbulb" size={14} /></span>}</button>)
 })
 
 export function MissingLettersBoard({ view, connected = true, pending, choose, readOnly, liveTiming, liveReveal }) {
@@ -101,8 +102,8 @@ export function MissingLettersBoard({ view, connected = true, pending, choose, r
   const active = selected ?? letters.blanks.find(position => !letters.filled[position]) ?? letters.blanks[0]
   const blocked = readOnly || !connected || pending || room.teacherSpeaking || phase !== 'choosing'
   const help = letters.hints?.[active]
-  const message = revealed ? 'Cùng đọc từ với cô nhé!' : phase !== 'choosing' ? 'Nghe cô đọc từ nhé!'
-    : letters.complete ? 'Con có thể đổi chữ khi chờ cô.' : help ? 'Thử một chữ có viền xanh nhé!' : 'Chạm chữ để điền!'
+  const message = revealed ? 'Cùng đọc từ với cô nhé!' : !connected ? 'Mình chờ kết nối lại nhé!' : room.teacherSpeaking ? 'Cô đang nói, con nghe nhé!' : phase !== 'choosing' ? 'Nghe cô đọc từ nhé!'
+    : letters.complete ? 'Con có thể đổi chữ khi chờ cô.' : help ? 'Thử chữ có hình bóng đèn nhé!' : 'Chạm chữ để điền!'
 
   async function place(event) {
     const letter = event.target.closest('[data-letter]')?.dataset.letter
@@ -130,7 +131,7 @@ export function MissingLettersBoard({ view, connected = true, pending, choose, r
       <LetterPicture kind={round.cluePicture?.kind} value={round.cluePicture?.value} imageRoot={imageRoot} />}
     <LetterWord letters={letters} move={move} active={active} blocked={blocked} select={revealed ? undefined : setSelected} />
     {!revealed && <div className="letter-bank" data-preparing={phase !== 'choosing' || undefined}
-      aria-label="Chữ cái lựa chọn" lang="en" onClick={place}>
+      role="group" aria-label="Chữ cái lựa chọn" lang="en" onClick={place}>
       <LetterTiles options={options} hints={help?.join(',') ?? ''} blocked={blocked} />
     </div>}
     {revealed && <LetterResult letters={letters} child />}

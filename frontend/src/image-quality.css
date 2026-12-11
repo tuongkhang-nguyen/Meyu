@@ -1,0 +1,27 @@
+/* Teacher workspace only. No selectors affect classroom or game imagery. */
+.image-quality-panel { display: grid; gap: .75rem; padding: 1rem; margin-block: .75rem; min-inline-size: 0; }
+.image-quality-heading, .image-quality-toolbar, .image-quality-list li, .image-quality-row-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; min-inline-size: 0; }
+.image-quality-heading h2, .image-quality-heading p, .image-quality-note { margin: 0; }
+.image-quality-heading h2 { font-size: 1.05rem; }
+.image-quality-heading p, .image-quality-note { font-size: .85rem; }
+.image-quality-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.image-quality-stats > div { display: grid; gap: .2rem; padding: .6rem; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 18%, transparent); border-radius: .65rem; overflow-wrap: anywhere; }
+.image-quality-stats strong { font-size: 1.3rem; }
+.image-quality-toolbar label { flex: 1 1 12rem; max-inline-size: 22rem; min-inline-size: 0; }
+.image-quality-toolbar select { inline-size: 100%; }
+.image-quality-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.image-quality-list li { border-block-start: 1px solid color-mix(in srgb, currentColor 15%, transparent); padding-block: .55rem; }
+.image-quality-list li > div:first-child { flex: 1 1 10rem; overflow-wrap: anywhere; }
+.image-quality-hint { display: block; font-size: .78rem; line-height: 1.35; }
+.image-quality-hint[data-quality="low"], .image-quality-hint[data-quality="missing"], .image-quality-hint[data-quality="broken"] { font-weight: 700; }
+.image-quality-row-actions { justify-content: flex-start; gap: .4rem; }
+@media (max-width: 480px) { .image-quality-panel { padding: .75rem; } .image-quality-stats > div { padding: .4rem; } }
+.image-quality-hint[data-quality="low"] { color: var(--warning, #805515); }
+.image-quality-hint[data-quality="missing"], .image-quality-hint[data-quality="broken"] { color: var(--danger, #963f29); }
+
+.image-recovery-options { display: grid; gap: .55rem; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: .65rem; padding: .75rem; min-inline-size: 0; }
+.image-recovery-options summary { cursor: pointer; font-weight: 700; }
+.image-recovery-options[open] > * + * { margin-block-start: .55rem; }
+.image-recovery-options > label { display: block; }
+.image-recovery-options > label:has(select) { display: grid; gap: .25rem; }
+.image-recovery-options > small { display: block; }

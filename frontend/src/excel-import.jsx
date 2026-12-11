@@ -1,8 +1,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from './art.jsx'
+import { useNavigationGuard, useRouteUrl } from './navigation.js'
 import { maxLessonCards, wordKey } from './lesson.js'
 import { Picture } from './play.jsx'
-import { fetchJson, messageFor } from './room.js'
+import { fetchJson, isJsonObject, messageFor } from './room.js'
 
 const endpoint = '/api/lessons'
 const template = '/Mau_nhap_tu_vung_Meyu.xlsx'
@@ -48,6 +49,9 @@ export function ExcelImport({ cards, disabled, onImport }) {
   const [skipped, setSkipped] = useState({})
   const [suggestions, setSuggestions] = useState({})
   const [confirmed, setConfirmed] = useState({})
+  const routeUrl = useRouteUrl()
+  useNavigationGuard(Boolean(filename || pending || rows.length))
+  useEffect(() => { if (dialog.current?.open) dialog.current.close() }, [routeUrl])
   const preview = validateRows(rows, cards, skipped)
   const valid = preview.filter(row => !row.skipped && row.errors.length === 0)
   const suggestionWords = JSON.stringify(valid.map(row => row.key))
@@ -58,7 +62,8 @@ export function ExcelImport({ cards, disabled, onImport }) {
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
-        const pictures = await fetchJson(endpoint + '/picture-suggestions', { words: JSON.parse(suggestionWords) }, controller.signal)
+        const pictures = await fetchJson(endpoint + '/picture-suggestions', { words: JSON.parse(suggestionWords) }, controller.signal,
+          undefined, { readOnly: true, expected: isJsonObject })
         if (!controller.signal.aborted) setSuggestions(pictures)
       } catch {
         if (!controller.signal.aborted) setSuggestions({})
@@ -95,7 +100,7 @@ export function ExcelImport({ cards, disabled, onImport }) {
     try {
       const body = new FormData()
       body.append('workbook', file)
-      const data = await fetchJson(endpoint + '/excel', body, controller.signal)
+      const data = await fetchJson(endpoint + '/excel', body, controller.signal, undefined, { readOnly: true, expected: Array.isArray })
       if (!controller.signal.aborted) setRows(data)
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure.message)

@@ -1,0 +1,63 @@
+:root, [data-website-palette='GARDEN'] {
+  --brand: #285641;
+  --brand-strong: #183e2d;
+  --brand-soft: #e4f1e6;
+  --accent: #f4cc6a;
+  --surface: #fffaf0;
+  --surface-raised: #fffefb;
+  --ink: #26392f;
+  --ink-muted: #506057;
+  --line: #dbe3d7;
+  --control-border: #76887b;
+  --success: #237047;
+  --warning: #805515;
+  --danger: #963f29;
+  --info: #295d84;
+  --teacher-accent: #685183;
+}
+
+:root {
+  --white: #ffffff;
+
+  --font-ui: "Nunito Variable", system-ui, sans-serif;
+  --text-xs: .75rem;
+  --text-sm: .875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.55rem;
+  --text-2xl: clamp(1.9rem, 4.7vw, 3rem);
+  --weight-normal: 400;
+  --weight-semibold: 700;
+  --weight-bold: 800;
+  --weight-heavy: 900;
+  --leading-control: 1.25;
+  --leading-body: 1.5;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --shadow-panel: 0 2px 6px;
+  --shadow-menu: 0 4px 18px;
+  --shadow-dialog: 0 12px 40px;
+  --control-size: 48px;
+  --control-size-compact: 44px;
+  --control-size-student: 56px;
+  --icon-size-sm: 16px;
+  --icon-size: 20px;
+  --icon-size-lg: 24px;
+  --focus-width: 3px;
+  --focus-offset: 4px;
+  --transition-fast: 150ms;
+  --transition-standard: 180ms;
+}

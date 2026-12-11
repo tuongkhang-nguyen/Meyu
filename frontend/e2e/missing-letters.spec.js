@@ -96,6 +96,8 @@ test('touch edits are immediate and the teacher grades, explains and replays in 
     await expect(teacher.getByRole('button', { name: 'Đã gửi gợi ý', exact: true }).locator('svg path')).toBeVisible()
     await expect(tiles.locator('[data-hint]')).toHaveCount(2)
     await expect(tile(secondLetter)).toHaveAttribute('data-hint', 'true')
+    await expect(tile(secondLetter).locator('.student-letter-hint')).toBeVisible()
+    await expect(tile(secondLetter)).toHaveAttribute('aria-description', 'Một chữ được cô gợi ý')
     await expect.poll(() => frames.some(frame => frame.round?.letters?.hints?.[secondPosition]?.length === 2)).toBe(true)
 
     await tile(secondLetter).tap()

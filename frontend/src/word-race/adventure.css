@@ -819,3 +819,10 @@
 .adventure-race[data-adventure-frozen] *,
 .adventure-race[data-adventure-frozen] *::before,
 .adventure-race[data-adventure-frozen] *::after { animation-play-state: paused !important; }
+
+/* UX2.3: if the HUD and connection notice consume a short viewport, keep a usable road.
+   The document may scroll vertically rather than collapsing the driving stage. */
+@media (max-height: 460px) {
+  .adventure-race[data-fit-driving] { grid-template-rows: auto minmax(8rem, 1fr) auto; }
+}
+.adventure-steering > .button { min-inline-size: 0; overflow-wrap: anywhere; }

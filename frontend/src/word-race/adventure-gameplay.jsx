@@ -9,6 +9,7 @@ import { adventureArt, adventureMilestones, preloadAdventureArt, projectRoad } f
 import { useRaceMusic } from './race-audio.js'
 import { RaceQuestion, raceInstructions } from './race-question.jsx'
 import { raceTypes } from './race-options.jsx'
+import { useReducedMotion } from '../use-reduced-motion.js'
 
 function Meter({ icon, label, value, warning }) {
   return <div className="adventure-meter" data-meter={icon} data-warning={warning || undefined}>
@@ -167,7 +168,7 @@ export function AdventureControls({ view, command, blocked }) {
     </> : <>
       {phase === 'DRIVING' && <span>Làn {lane + 1}/3</span>}
       {pauseable && <button className="button secondary" type="button" disabled={blocked}
-        onClick={() => command(paused ? 'RACE_RESUME' : 'RACE_PAUSE')}>{paused ? 'Tiếp tục' : 'Tạm dừng'}</button>}
+        data-quick-active={paused || undefined} onClick={() => command(paused ? 'RACE_RESUME' : 'RACE_PAUSE')}>{paused ? 'Tiếp tục' : 'Tạm dừng'}</button>}
       {phase === 'DRIVING' && completedStations < stations && <button className="button primary" type="button"
         disabled={blocked || paused || waiting || room.race.adventure.telemetry.roadEvent?.crossing?.stationPending}
         onClick={() => command('RACE_STATION', { roundId: String(completedStations) })}>Ghé trạm ngay</button>}
@@ -237,7 +238,7 @@ export function AdventureGameplay({ view, connected, choose, steer, pendingChoic
   const fitDrivingViewport = studentViewport && !station && !summary
   const canDrive = Boolean(steer && connected && !waiting && !paused && phase === 'DRIVING' && telemetry.roadEvent?.crossing?.steering !== false)
   const liveLink = connected && (!choose || Boolean(steer))
-  const minimalMotion = room.appearance?.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const minimalMotion = useReducedMotion(room.appearance?.reduceMotion)
   const percent = Math.floor(room.race.progress * 100)
   const musicPhase = summary ? 'summary' : phase === 'COUNTDOWN' ? 'countdown' : phase === 'FINISHING' ? 'finish'
     : station || paused || waiting ? 'answering' : telemetry.nitro ? 'nitro' : 'driving'

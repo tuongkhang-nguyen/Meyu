@@ -156,7 +156,7 @@ export function GamePreview({ mode }) {
 
   return <section className="game-preview-page">
     <header className="panel game-preview-header">
-      <a href={gamesPath}>← Quay lại danh sách trò chơi</a>
+      <a href={gamesPath} data-restore-scroll>← Quay lại danh sách trò chơi</a>
       <div className="game-preview-heading">
         <div className="game-preview-title">
           <span className={'step-icon ' + game.color}><Icon name={game.icon} size={25} /></span>

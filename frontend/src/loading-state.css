@@ -1,0 +1,39 @@
+.meyu-loading { min-width: 0; color: var(--ink-muted); }
+.meyu-loading-content { display: grid; gap: var(--space-3); }
+.meyu-loading[data-visible='false'] .meyu-loading-content { visibility: hidden; }
+.meyu-loading-message { display: flex; align-items: center; gap: var(--space-2); min-height: 1.5rem; }
+.meyu-loading-message small { display: block; font-size: var(--text-sm); margin-top: var(--space-1); }
+.meyu-loading[data-variant='page'] { min-height: 11rem; display: grid; place-items: center; padding: var(--space-6); }
+.meyu-loading[data-variant='page'] .meyu-loading-content { justify-items: center; text-align: center; }
+.meyu-loading-animal { width: 80px; height: 80px; }
+.meyu-loading-spinner { display: inline-block; flex: none; width: 1em; height: 1em; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: meyu-loading-spin .85s linear infinite; }
+@keyframes meyu-loading-spin { to { transform: rotate(360deg); } }
+.meyu-skeleton-card { display: grid; gap: var(--space-2); pointer-events: none; }
+.meyu-skeleton { display: block; background: color-mix(in srgb, var(--brand) 12%, var(--surface-raised)); border-radius: var(--radius-sm); }
+.meyu-skeleton-cover { aspect-ratio: 16 / 8.5; }
+.meyu-loading[data-variant='images'] .meyu-skeleton-cover { aspect-ratio: 4 / 3; }
+.meyu-skeleton-line { height: .9rem; width: 85%; }
+.meyu-skeleton-line.short { width: 55%; }
+.meyu-loading-fields { display: grid; gap: var(--space-4); max-width: 48rem; }
+.meyu-loading-fields .meyu-skeleton-card { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.meyu-loading-fields .short { height: var(--control-size); width: 100%; }
+.meyu-pending-label { display: inline-grid; place-items: center; }
+.meyu-pending-label > span { grid-area: 1 / 1; }
+.meyu-pending-label[data-pending='true'] .meyu-pending-reserve { visibility: hidden; }
+.meyu-pending-label[data-pending='false'] .meyu-pending-active { visibility: hidden; }
+.meyu-pending-label[data-pending='false'] .meyu-loading-spinner { animation: none; }
+.meyu-pending-active { display: inline-flex; align-items: center; gap: var(--space-2); }
+img[data-meyu-image-pending] { background: color-mix(in srgb, var(--brand) 10%, var(--surface-raised)); }
+img[data-meyu-image-exhausted] { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .meyu-loading-spinner { animation: none; } }
+[data-reduce-motion='true'] .meyu-loading-spinner { animation: none; }
+
+/* UX2.3: pending labels reserve space without forcing narrow buttons wider. */
+.meyu-loading-content, .meyu-loading-message > span, .meyu-skeleton-card { min-inline-size: 0; overflow-wrap: anywhere; }
+.meyu-loading-message { max-inline-size: 100%; }
+.meyu-pending-label, .meyu-pending-label > span { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+.meyu-pending-active { justify-content: center; }
+@media (max-width: 460px) {
+  .meyu-loading[data-variant='page'] { padding: var(--space-4); }
+  .meyu-loading-fields .meyu-skeleton-card { padding: var(--space-3); }
+}

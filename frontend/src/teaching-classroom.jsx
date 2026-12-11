@@ -14,7 +14,12 @@ const dialogues = {
   'spoken-correct': ['thumbs-up', 'Giỏi quá! Con nói đúng rồi!'],
   'spoken-effort': ['encouraging', 'Con làm tốt rồi, mình luyện thêm cùng cô nhé!'],
   'spoken-peer': ['listening', 'Con nghe bạn nói nhé!'],
-  'letters-writing': ['thinking', 'Con tìm chữ còn thiếu nhé!'],
+  'letters-writing': ['thinking', 'Con tìm chữ còn thiếu nhé!', 'Chạm vào ô rồi chọn chữ.'],
+  'letters-hint': ['thinking', 'Con thử chữ có hình bóng đèn nhé!', 'Đó là chữ được cô gợi ý.'],
+  'letters-ready': ['happy', 'Con điền đủ chữ rồi!', 'Con vẫn có thể đổi chữ khi chờ cô.'],
+  'picture-word': ['thinking', 'Con nhìn hình rồi chọn từ nhé!'],
+  'meaning-word': ['reading', 'Con đọc nghĩa rồi chọn từ tiếng Anh nhé!'],
+  'true-false': ['thinking', 'Từ có đúng với hình không?', 'Chạm Đúng hoặc Sai.'],
   'wheel-assign': ['happy', 'Mình chờ cô chọn bạn quay nhé!'],
   'wheel-await': ['happy', 'Đến lượt con rồi!', 'Chờ cô cho phép quay nhé!'],
   'wheel-ready': ['excited', 'Đến lượt con rồi! Chạm để quay nào!'],
@@ -27,7 +32,9 @@ const dialogues = {
   'wheel-wrong': ['encouraging', 'Không sao đâu, cùng cô ôn lại nhé!'],
   'wheel-finished': ['celebrating', 'Tuyệt vời! Con đã hoàn thành vòng quay!'],
   teaching: ['teaching', 'Cùng học từ mới nhé!', 'Con nghe và đọc theo cô nào!'],
-  listening: ['listening', 'Con nghe thật kỹ nhé!'],
+  listening: ['listening', 'Con nghe thật kỹ nhé!', 'Chạm vào hình con chọn khi sẵn sàng.'],
+  disconnected: ['listening', 'Mình chờ một chút nhé!', 'MeYu đang kết nối lại với cô giáo.'],
+  'listen-speak': ['listening', 'Con nghe rồi nói theo cô nhé!'],
   look: ['thinking', 'Con nhìn kỹ hình và đoán nhé!'],
   skipped: ['listening', 'Mình cùng sang lượt khác nhé!'],
   thinking: ['happy', 'Con thử chọn một đáp án nhé!'],
@@ -80,14 +87,19 @@ export function classroomReaction(view, retry = false, pendingChoice = null, whe
       (round?.mystery?.correct === true && round.mystery.clock?.self ? true : null) : null
   if (grade != null) return grade ? 'correct' : 'effort'
   if (room.state === 'ROUND_REVEALED') return 'review'
-  if (find?.awaiting || view.selection != null || view.spokenReady || round?.letters?.complete ||
+  if (round?.letters?.complete) return 'letters-ready'
+  if (find?.awaiting || view.selection != null || view.spokenReady ||
       round?.mystery?.clock?.self && round.mystery.clock.phase === 'BUZZED') return 'waiting'
   if (pendingChoice != null) return 'sending'
   if (retry || mystery?.retry) return 'retry'
   if (mystery) return mystery.clock?.phase === 'READY' ? 'welcome' : 'look'
   if (findRound) return findRound.phase === 'READY' ? 'welcome' : findRound.mode === 'READING' ? 'find-read' : 'find-listen'
-  if (round?.letters) return 'letters-writing'
-  return ['FARM', 'LISTEN_PICTURE', 'SAY_IT', 'FIND_OBJECTS'].includes(room.mode) ? 'listening' : 'thinking'
+  if (round?.letters) return Object.values(round.letters.hints ?? {}).some(hint => hint?.length) ? 'letters-hint' : 'letters-writing'
+  if (room.mode === 'PICTURE_WORD') return 'picture-word'
+  if (room.mode === 'MEANING_WORD') return 'meaning-word'
+  if (room.mode === 'TRUE_FALSE') return 'true-false'
+  if (room.mode === 'SAY_IT') return 'listen-speak'
+  return ['FARM', 'LISTEN_PICTURE', 'FIND_OBJECTS'].includes(room.mode) ? 'listening' : 'thinking'
 }
 
 export function TeachingClassroom({ header, children, preview = false }) {
@@ -142,7 +154,7 @@ function ClassroomDialogue({ message, tip }) {
 
 export const ClassroomSidekick = memo(function ClassroomSidekick({ reaction, event, rewardAnchor, animate = false, warm = false, step, dialogue }) {
   const visible = useVisibleClassroom()
-  const active = reaction === 'paused' ? null : event
+  const active = ['paused', 'disconnected'].includes(reaction) ? null : event
   const specificFeedback = reaction === 'wheel-finished' || (
     active?.kind === 'correct' && ['wheel-correct', 'spoken-correct'].includes(reaction) ||
     active?.kind === 'effort' && ['wheel-wrong', 'spoken-effort'].includes(reaction)

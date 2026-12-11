@@ -6,6 +6,7 @@ import { ClassroomSidekick } from './teaching-classroom.jsx'
 import { counterPoint, RewardMedal } from './reward-art.jsx'
 import { rewardMotionTiming, rewardTiming } from './reward-timing.js'
 import './rewards.css'
+import { useReducedMotion } from './use-reduced-motion.js'
 
 const loadCelebration = () => import('./reward-celebration.jsx').catch(() => ({ default: () => null }))
 const RewardParticles = lazy(loadCelebration)
@@ -27,6 +28,7 @@ function GameplayProgress({ progress }) {
 
 export function RewardStrip({ rewards, event, waiting = false, finished = false, mode: gameMode,
   quiet = false, reduceMotion = false, reaction, warm = false, step, dialogue, progress }) {
+  const reduced = useReducedMotion(reduceMotion)
   const gameCounter = useRef(null)
   const sessionCounter = useRef(null)
   const rewardAnchor = useRef(null)
@@ -44,7 +46,6 @@ export function RewardStrip({ rewards, event, waiting = false, finished = false,
   useLayoutEffect(() => {
     if (!event || !reaction || seen.current === event.id) return
     const motion = rewardMotion()
-    const reduced = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const count = !reduced && motion !== 'off'
     const full = !reduced && motion === 'full'
     const timers = []
@@ -114,14 +115,13 @@ export function RewardStrip({ rewards, event, waiting = false, finished = false,
       window.removeEventListener('resize', onMove)
       window.removeEventListener('scroll', onMove, true)
     }
-  }, [event, waiting, quiet, reduceMotion, gameMode, Boolean(reaction)])
+  }, [event, waiting, quiet, reduced, gameMode, Boolean(reaction)])
 
   if (!rewards && !progress) return reaction ? <ClassroomSidekick reaction={reaction} warm={warm} step={step} dialogue={dialogue} /> : null
   const shown = field => {
     if (!event || !reaction || rewards[field] !== event.to[field]) return rewards[field]
     if (roll?.id === event.id) return roll[field]
-    return seen.current !== event.id && rewardMotion() !== 'off' && !reduceMotion &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? event.before[field] : rewards[field]
+    return seen.current !== event.id && rewardMotion() !== 'off' && !reduced ? event.before[field] : rewards[field]
   }
   const active = visual?.id === event?.id && visual ? event : null
   const displayCombo = combo >= 2 ? combo : lastCombo

@@ -201,7 +201,7 @@ export function MysteryRound({ round, total, imageRoot, motion, connected = true
     <div className="mystery-board" style={titleRef ? frameStyle : undefined} data-small-tiles={!showNumbers || undefined}>
       <div className="mystery-frame" data-pointer-target="mystery-board" style={frameStyle}>
       <div className="mystery-image" aria-hidden={!revealed} data-trimmed={Boolean(crop) || undefined} style={crop ?? undefined}>
-        <Picture picture={round.cluePicture} imageRoot={imageRoot} label={revealed ? word : ''} />
+        <Picture picture={round.cluePicture} imageRoot={imageRoot} label={revealed ? word : ''} preserveGeometry />
       </div>
       <div className="mystery-grid" style={{ '--mystery-rows': rows, '--mystery-columns': columns }}>
         {tiles.map(tile => {
@@ -250,6 +250,7 @@ export function MysteryRound({ round, total, imageRoot, motion, connected = true
         return <button key={option.id} type="button" className="button secondary" lang="en"
           disabled={blocked || !connected || !buzzing || !choose || response.pending}
           data-result={selected ? (response.selectionCorrect ? 'correct' : 'wrong') : undefined}
+          aria-pressed={selected} aria-description={selected && response.selectionCorrect != null ? (response.selectionCorrect ? 'Đúng rồi' : 'Chưa đúng') : undefined}
           onClick={() => choose(option.id, clock.version)}>
           <span>{option.word}</span><span className="mystery-option-result" aria-hidden="true">
             {selected && <Icon name={response.selectionCorrect ? 'check' : 'close'} size={16} />}
@@ -287,7 +288,7 @@ export function MysteryRound({ round, total, imageRoot, motion, connected = true
             {phase === 'RUNNING' && <button type="button" className="button secondary" disabled={blocked}
               onClick={() => send('MYSTERY_PAUSE')}><Icon name="wait" size={18} /> Tạm dừng mở hình</button>}
             {phase === 'TEACHER_PAUSED' && <button type="button" className="button secondary" disabled={blocked}
-              onClick={() => send('MYSTERY_RESUME')}><Icon name="arrow" size={18} /> Tiếp tục mở hình</button>}
+              data-quick-active="true" onClick={() => send('MYSTERY_RESUME')}><Icon name="arrow" size={18} /> Tiếp tục mở hình</button>}
             {allowOpen && <button type="button" className="button secondary" disabled={blocked || !closed.length} onClick={randomTile}>
               {auto ? 'Mở thêm ô' : 'Mở ô ngẫu nhiên'}
             </button>}

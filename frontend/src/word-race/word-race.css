@@ -365,3 +365,11 @@
   .wr-hud { flex: 1; justify-content: flex-end; }
   .wr-progress-block { flex: 1; }
 }
+
+/* UX2.3: fit the preview HUD in a narrow viewport, including long custom branding. */
+@media (max-width: 650px) {
+  .wr-header > *, .wr-brand > *, .wr-hud { min-inline-size: 0; max-inline-size: 100%; }
+  .wr-brand h1 { white-space: normal; overflow-wrap: anywhere; }
+  .wr-hud { flex-wrap: wrap; }
+  .wr-progress-block { flex-shrink: 1; }
+}

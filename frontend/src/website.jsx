@@ -17,11 +17,17 @@ export function WebsiteBrandingProvider({ children }) {
   const pathname = useRouteUrl().split('?')[0]
   useEffect(() => {
     const controller = new AbortController()
-    fetchJson(endpoint, undefined, controller.signal).then(appearance => {
-      if (controller.signal.aborted) return
-      setBranding(appearance)
-    }).catch(() => { /* Keep the built-in identity while the server is unavailable. */ })
-    return () => controller.abort()
+    async function readBrand() {
+      window.removeEventListener('online', readBrand)
+      try {
+        const appearance = await fetchJson(endpoint, undefined, controller.signal)
+        if (!controller.signal.aborted) setBranding(appearance)
+      } catch {
+        if (!controller.signal.aborted) window.addEventListener('online', readBrand)
+      }
+    }
+    void readBrand()
+    return () => { controller.abort(); window.removeEventListener('online', readBrand) }
   }, [])
   useEffect(() => {
     const inRoom = roomRoute(pathname)

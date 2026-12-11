@@ -17,7 +17,7 @@ export function useSentenceModes(path, body) {
     if (!key) return
     const [url, request] = JSON.parse(key)
     const controller = new AbortController()
-    fetchJson(url, request, controller.signal)
+    fetchJson(url, request, controller.signal, undefined, { readOnly: true })
       .then(data => { if (!controller.signal.aborted) setResult({ key, data }) })
       .catch(error => { if (!controller.signal.aborted) setResult({ key, error }) })
     return () => controller.abort()
@@ -124,9 +124,11 @@ export function SentenceRound({ view, choose, readOnly = false, pending, connect
           const tone = revealed && word && expected ? word.toLowerCase() === expected.toLowerCase() ? 'right' : 'wrong' : undefined
           return <button type="button" className="sentence-slot" key={index} data-filled={Boolean(word)} data-pointer-target={'sentence-slot:' + index}
             data-tone={tone} disabled={locked || !word}
-            aria-label={word ? 'Trả lại từ ' + word : 'Ô ' + (index + 1)}
+            aria-label={word && !locked ? 'Trả lại từ ' + word : 'Ô ' + (index + 1) + (word ? ': ' + word : '')}
+            aria-description={tone === 'right' ? 'Đúng vị trí' : tone === 'wrong' ? 'Chưa đúng vị trí' : undefined}
             onClick={() => setDraft(tokens.filter((_, position) => position !== index))}>
             {word ? <span data-pointer-target={'sentence-word:' + tokens[index]}>{word}</span> : index + 1}
+            {tone && <span className="student-slot-mark" aria-hidden="true">{tone === 'right' ? '✓' : '×'}</span>}
           </button>
         })}
       </div>
@@ -146,8 +148,10 @@ export function SentenceRound({ view, choose, readOnly = false, pending, connect
           return <span key={id} data-pointer-target={'option:' + id} data-color={index % 4}>
             <button type="button" className="button secondary sentence-tile" aria-pressed={selected}
               data-tone={correct ? 'right' : wrong ? 'wrong' : undefined}
+              aria-description={correct ? 'Đáp án đúng' : wrong ? 'Con chọn chưa đúng' : undefined}
               disabled={locked || ordered && selected} onClick={() => ordered ? setDraft([...tokens, id]) : choose(id)}>
-              <span>{round.labels[id]}</span>{!ordered && <span aria-hidden="true">{correct ? '✓' : wrong ? '×' : ''}</span>}
+              <span>{round.labels[id]}</span>
+              {(correct || wrong) && <span className="sentence-tile-mark" aria-hidden="true">{correct ? '✓' : '×'}</span>}
             </button>
           </span>
         })}

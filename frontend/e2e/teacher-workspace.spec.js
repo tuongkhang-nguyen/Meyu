@@ -264,6 +264,7 @@ test('both teaching sources and an explicit game use the same room setup and ret
     await page.getByLabel('Tìm bài học của tôi').fill('Mai')
     await page.getByRole('link', { name: /^Bài của Mai/ }).click()
     await expect(page.getByRole('combobox', { name: 'Kiểu chơi' })).toHaveValue('MISSING_LETTERS')
+    await page.locator('.study-advanced-options > summary').click()
     await page.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
     await page.getByRole('button', { name: /^Dùng phòng hiện tại/ }).click()
     await expect.poll(async () => (await (await page.request.get(roomApi)).json()).room.gameId).not.toBe(previous.room.gameId)

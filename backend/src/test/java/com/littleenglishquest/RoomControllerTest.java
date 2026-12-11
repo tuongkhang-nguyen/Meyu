@@ -81,6 +81,20 @@ class RoomControllerTest {
     }
 
     @Test
+    void imageMetadataRequiresTeacherAndLimitsBatchSize() throws Exception {
+        String endpoint = "/api/lessons/images/metadata";
+        String missing = UUID.randomUUID().toString();
+        mvc.perform(get(endpoint).param("ids", missing)).andExpect(status().isForbidden());
+        var teacher = new MockHttpSession();
+        mvc.perform(roomPost("/api/teacher-session", teacher, "{\"accessCode\":\"test-access-code\"}")
+            .with(request -> { request.setRemoteAddr("192.0.2.138"); return request; })).andExpect(status().isOk());
+        mvc.perform(get(endpoint).session(teacher).param("ids", missing))
+            .andExpect(status().isOk()).andExpect(jsonPath("$['" + missing + "'].status").value("MISSING"));
+        String[] tooMany = java.util.stream.IntStream.range(0, 41).mapToObj(i -> UUID.randomUUID().toString()).toArray(String[]::new);
+        mvc.perform(get(endpoint).session(teacher).param("ids", tooMany)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void missingRoomDoesNotCreateBrowserSession() throws Exception {
         var result = mvc.perform(get("/api/rooms/11111111")).andExpect(status().isNotFound()).andReturn();
         assertThat(result.getRequest().getSession(false)).isNull();

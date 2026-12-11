@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Icon } from './art.jsx'
+import { imageRenderLimits } from './image-rendering.js'
 
 export function boundsStyle({ x, y, width, height }) {
   return { left: x * 100 + '%', top: y * 100 + '%', width: width * 100 + '%', height: height * 100 + '%' }
@@ -31,12 +32,15 @@ export function SceneObjects({ scene, className, objectClass, exhibitClass, styl
         data-motion={feedbackMotion && selected ? feedback : feedbackMotion === 'wrong' && feedback === 'correct' ? 'correction' : undefined}>
         {!missing && <img key={asset ?? object.imageId ?? object.src}
           src={object.src ?? (imageRoot + (asset ? 'objects/' + encodeURIComponent(asset) : encodeURIComponent(object.imageId)))}
-          alt="" draggable="false" decoding="async" data-small-image={object.lowResolution || undefined}
+          alt="" draggable="false" decoding="async" data-learning-image="geometry" data-small-image={object.lowResolution || undefined}
           style={object.imageBounds && cutout ? within(object.imageBounds, object.visualBounds) : undefined}
           onLoad={asset ? event => {
             const image = event.currentTarget
-            image.style.setProperty('--cutout-width', image.naturalWidth * 1.5 + 'px')
-            image.style.setProperty('--cutout-height', image.naturalHeight * 1.5 + 'px')
+            const limits = imageRenderLimits(image.naturalWidth, image.naturalHeight, 'strict')
+            if (limits) {
+              image.style.setProperty('--cutout-width', limits.width + 'px')
+              image.style.setProperty('--cutout-height', limits.height + 'px')
+            }
           } : undefined}
           onError={() => {
             if (asset) {
@@ -57,6 +61,7 @@ export function SceneObjects({ scene, className, objectClass, exhibitClass, styl
         'data-selected': selected || undefined, 'data-checking': checking || undefined, 'data-feedback': feedback,
         'data-render-mode': mode, 'data-anchor': object.alignment, 'aria-label': label, lang: neutralLabels ? 'vi' : 'en',
         'data-zone-id': object.zoneId, 'data-slot-id': object.slotId,
+        'aria-description': feedback === 'correct' ? 'Đáp án đúng' : feedback === 'wrong' ? 'Chưa đúng' : checking ? 'Đang kiểm tra' : undefined,
       }
       return readOnly
         ? <div key={object.id} {...attributes} role="img">{picture}</div>

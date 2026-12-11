@@ -72,6 +72,7 @@ export function ClassReport({ report, gameId, lessonName }) {
         <WordChip term={term} /><span>{mistakenPlayers > 0 ? mistakenPlayers + ' bé nhầm' : 'Cần thêm lượt luyện'}</span>
       </li>)}</ul> : <p>{early ? 'Chưa ghi nhận từ khó.' : 'Cả lớp đã vượt qua mọi từ.'}</p>}
     </div>
+    <div className="report-table-scroll" tabIndex={0} role="region" aria-label="Bảng kết quả của lớp">
     <table>
       <thead><tr><th scope="col">Tên bé</th><th scope="col">Đã tham gia</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th>{report.players.some(player => player.findSummary) && <th scope="col">Kết quả tìm đồ vật</th>}</tr></thead>
       <tbody>{report.players.map(player => <tr key={player.id}>
@@ -90,6 +91,7 @@ export function ClassReport({ report, gameId, lessonName }) {
           Chưa xong {player.findSummary.unfinished}</>}</td>}
       </tr>)}</tbody>
     </table>
+    </div>
     <div className="create-actions">
       <button type="button" className="button secondary" onClick={copy}><Icon name="link" /> Sao chép tóm tắt</button>
     </div>

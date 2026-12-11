@@ -1,39 +1,3 @@
-[data-website-palette='GARDEN'] {
-  --brand: #285641;
-  --brand-strong: #183e2d;
-  --brand-soft: #e4f1e6;
-  --accent: #f4cc6a;
-  --surface: #fffaf0;
-  --surface-raised: #fffefb;
-  --line: #dbe3d7;
-  --control-border: #76887b;
-  --teacher-accent: #685183;
-}
-
-[data-website-palette='SKY'] {
-  --brand: #205578;
-  --brand-strong: #173d57;
-  --brand-soft: #e2f1fa;
-  --accent: #f7cf79;
-  --surface: #f3f9fe;
-  --surface-raised: #fcfdff;
-  --line: #d8e5ef;
-  --control-border: #687f90;
-  --teacher-accent: #405a85;
-}
-
-[data-website-palette='BLOSSOM'] {
-  --brand: #68416d;
-  --brand-strong: #532a59;
-  --brand-soft: #f3e7f5;
-  --accent: #fac580;
-  --surface: #fdf6fc;
-  --surface-raised: #fffdfd;
-  --line: #e8dce9;
-  --control-border: #887387;
-  --teacher-accent: #755178;
-}
-
 .topbar .brand img, :is(.website-preview, .theme-preview) .brand img { flex: none; object-fit: contain; }
 .topbar .brand span, :is(.website-preview, .theme-preview) .brand span { min-width: 0; overflow-wrap: anywhere; }
 .teacher-emblem img { object-fit: contain; }
@@ -55,25 +19,20 @@
 .website-settings {
   display: grid; grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto; gap: .55rem 0; min-width: 0; min-height: 0;
-  border: 1px solid var(--line); border-radius: 1rem; background: var(--surface-raised);
 }
 .website-settings-content { min-width: 0; min-height: 0; }
 .website-fieldset { min-width: 0; margin: 0; }
 .website-fieldset { border: 0; }
 .website-section { padding: clamp(.7rem, 1.35vw, 1rem); }
 .website-section h2, .website-section h3 { margin: 0 0 8px; }
-.website-section > p { margin: 0 0 8px; color: var(--ink-muted); }
+.website-section > p { margin: 0 0 var(--space-2); }
+.website-section > p:not(.error, .ui-feedback) { color: var(--ink-muted); }
 .website-brand-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.website-section label:not(.website-check) { display: grid; gap: 4px; font-weight: 800; }
+.website-section label:not(.website-check) { display: grid; gap: var(--space-1); font-weight: var(--weight-bold); }
 .website-section :is(input:not([type='checkbox'], [type='radio']), select) {
   width: 100%;
-  min-height: 44px;
-  border: 1px solid var(--control-border);
-  border-radius: 10px;
-  background: var(--surface-raised);
-  color: var(--ink);
-  font: inherit;
-  padding: 8px 10px;
+  --field-size: var(--control-size-compact);
+  --field-padding: var(--space-2) var(--space-3);
 }
 .website-section.website-fields > label { max-width: 32rem; }
 .website-preview {
@@ -90,20 +49,20 @@
 .website-correct { color: var(--success); }
 .website-incorrect { color: var(--danger); }
 .website-check { min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 800; }
-.website-check input { width: 20px; height: 20px; flex: none; accent-color: var(--brand); }
+.website-check input { width: var(--icon-size); height: var(--icon-size); flex: none; }
 .website-settings-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 .website-tabs { display: flex; flex-direction: column; gap: .28rem; border-inline-end: 1px solid var(--line); padding: .65rem; }
-.website-tabs .button { justify-content: start; width: 100%; }
+.website-tabs .button { justify-content: center; width: 100%; }
 .settings-dirty-dot { width: .45rem; height: .45rem; border-radius: 50%; background: var(--brand); margin-inline-start: auto; }
 .website-settings-footer { grid-column: 1 / -1; padding: .6rem .75rem; border-top: 1px solid var(--line); }
 .website-settings-content .mascot-settings { margin: .25rem 1rem .8rem; }
 .theme-preview-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 .theme-preview-heading h3 { margin: 0; }
-.website-settings .button { min-height: 44px; }
+.website-settings .button { min-height: var(--control-size-compact); }
 .website-settings .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .website-settings-footer p { margin: 0 0 8px; }
 
-@media (min-width: 800px) {
+@media (min-width: 800px) and (min-height: 600px) {
   #root:has(> .settings-workspace > .website-settings) { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
   .settings-workspace:has(> .website-settings) { min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
   .website-settings-content { overflow-y: auto; scrollbar-gutter: stable; }
@@ -115,4 +74,18 @@
 }
 @media (max-width: 620px) {
   .website-brand-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* UX2.3: short screens scroll the document rather than trapping the form in a tiny pane. */
+.website-settings > *, .website-brand-grid > *, .website-settings-actions > * { min-inline-size: 0; max-inline-size: 100%; }
+.website-settings .button { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 800px) and (max-height: 599px) {
+  .website-settings { grid-template-rows: auto auto; align-items: start; }
+  .website-settings-content { overflow: visible; }
+}
+@media (max-width: 460px) {
+  .website-tabs { padding: .4rem; }
+  .website-settings-footer { padding: .6rem; }
+  .website-settings-actions > .button { flex: 1 1 8rem; }
+  .website-section .theme-preview-heading { gap: .35rem; }
 }

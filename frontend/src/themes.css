@@ -1,3 +1,11 @@
+[data-website-palette='SKY'] {
+  --brand: #205578; --brand-strong: #173d57; --brand-soft: #e2f1fa; --accent: #f7cf79;
+  --surface: #f3f9fe; --surface-raised: #fcfdff; --line: #d8e5ef; --control-border: #687f90; --teacher-accent: #405a85;
+}
+[data-website-palette='BLOSSOM'] {
+  --brand: #68416d; --brand-strong: #532a59; --brand-soft: #f3e7f5; --accent: #fac580;
+  --surface: #fdf6fc; --surface-raised: #fffdfd; --line: #e8dce9; --control-border: #887387; --teacher-accent: #755178;
+}
 [data-website-palette='MINT'] {
   --brand: #176052; --brand-strong: #104738; --brand-soft: #d9f2e9; --accent: #f6d787;
   --surface: #f1fbf6; --surface-raised: #fcfffd; --line: #d3e8de; --control-border: #5f8275; --teacher-accent: #356652;

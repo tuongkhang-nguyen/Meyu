@@ -1,0 +1,82 @@
+/* UX2.12: decorative only. Never change layout, hit targets or game readiness. */
+:root {
+  --micro-press: 100ms;
+  --micro-press-offset: 1px;
+  --micro-state: 160ms;
+  --micro-enter: 180ms;
+  --micro-feedback: 240ms;
+  --micro-enter-name: meyu-micro-enter;
+  --micro-backdrop-name: meyu-micro-backdrop;
+  --micro-success-name: meyu-micro-success;
+  --micro-ease: cubic-bezier(.2, .65, .3, 1);
+}
+[data-reduce-motion]:not([data-reduce-motion='false']) {
+  --micro-press: 0ms; --micro-press-offset: 0px;
+  --micro-state: 0ms;
+  --micro-enter: 0ms;
+  --micro-feedback: 0ms;
+  --micro-enter-name: none; --micro-backdrop-name: none; --micro-success-name: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --micro-press: 0ms; --micro-press-offset: 0px; --micro-state: 0ms; --micro-enter: 0ms; --micro-feedback: 0ms;
+    --micro-enter-name: none; --micro-backdrop-name: none; --micro-success-name: none; }
+}
+
+/* Teacher controls: transitions never delay a click or disable native focus. */
+:where(.workspace-shell, .workspace-home, .teacher-page, .workspace-header, .close-room-dialog) .button {
+  transition: background-color var(--micro-state) var(--micro-ease),
+    border-color var(--micro-state) var(--micro-ease), color var(--micro-state) var(--micro-ease),
+    box-shadow var(--micro-state) var(--micro-ease), transform var(--micro-press) var(--micro-ease);
+}
+:where(.workspace-shell, .workspace-home, .teacher-page, .close-room-dialog)
+  .button:not(:disabled, [aria-disabled='true'], [aria-busy='true']):active {
+  transform: translateY(var(--micro-press-offset));
+}
+:where(.workspace-shell, .workspace-home, .teacher-page, .close-room-dialog)
+  :is(input:not([type='checkbox'], [type='radio']), textarea, select) {
+  transition: border-color var(--micro-state) var(--micro-ease), background-color var(--micro-state) var(--micro-ease);
+}
+:where(.workspace-shell, .workspace-home, .workspace-header, .teacher-page, .close-room-dialog)
+  :is(.workspace-game-card, .catalog-card:is(a, button), .unit-open, .workspace-nav a,
+      .room-play-options label, .game-choice, .study-progress-number, .teacher-speaking-toggle, .teacher-pointer-toggle) {
+  transition: background-color var(--micro-state) var(--micro-ease), border-color var(--micro-state) var(--micro-ease),
+    color var(--micro-state) var(--micro-ease), box-shadow var(--micro-state) var(--micro-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.workspace-home, .workspace-shell) :is(a.workspace-game-card, button.workspace-game-card, a.catalog-card, button.catalog-card):not(:disabled, [aria-disabled='true']):hover {
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+}
+/* Native dialogs/popovers keep their original focus and dismissal lifecycle.
+   Opacity starts at .8, so content is readable even during entry. */
+.close-room-dialog[open],
+:where(.teacher-actions-popup, .lesson-action-popup):popover-open,
+:where(details.lesson-menu, details.teacher-menu)[open] > :is(.lesson-menu-actions, .teacher-menu-items),
+:where(.study-advanced-options, .card-extra, .quick-vocabulary)[open] > :not(summary) {
+  animation: var(--micro-enter-name) var(--micro-enter) var(--micro-ease);
+}
+.close-room-dialog[open]::backdrop { animation: var(--micro-backdrop-name) var(--micro-enter) ease-out; }
+:where(.workspace-shell) .page-heading { animation: var(--micro-enter-name) var(--micro-enter) var(--micro-ease); }
+@keyframes meyu-micro-enter { from { opacity: .8; } to { opacity: 1; } }
+@keyframes meyu-micro-backdrop { from { opacity: .65; } to { opacity: 1; } }
+
+/* Actual success states only; no new notification or duplicate undo button. */
+[data-micro-success='true'] { color: var(--success); animation: var(--micro-success-name) var(--micro-feedback) var(--micro-ease); }
+@keyframes meyu-micro-success { from { opacity: .78; } to { opacity: 1; } }
+
+/* Live student answers: feedback marks and text stay exactly where they were.
+   No transform on pointer targets, no transition on opacity/visibility/size. */
+:where([data-student-accessibility]) .child-room-content :is(.answer-option-card, .letter-bank .letter-tile, .sentence-tile, .wr-answers button, .mystery-word-options .button) {
+  transition: background-color var(--micro-state) var(--micro-ease),
+    border-color var(--micro-state) var(--micro-ease), color var(--micro-state) var(--micro-ease);
+}
+:where([data-student-accessibility]) .child-room-content
+  :is(.answer-option-card, .letter-bank .letter-tile, .sentence-tile, .wr-answers button, .mystery-word-options .button):not(:disabled, [aria-disabled='true']):active {
+  filter: brightness(.97);
+}
+/* Only marks that already exist; no early reveal or animation-owned cleanup. */
+:where([data-student-accessibility]) .child-room-content
+  :is(.tile-badge[data-mark], .sentence-tile-mark, .student-answer-mark) {
+  animation: var(--micro-enter-name) var(--micro-enter) var(--micro-ease);
+}
+

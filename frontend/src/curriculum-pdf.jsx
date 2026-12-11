@@ -1,8 +1,11 @@
+import { LoadingSpinner } from './loading-state.jsx'
+import { useNavigationGuard } from './navigation.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { CardImage } from './card-image.jsx'
+import { recoverySizeComparison } from './image-recovery.js'
 import { assetUrl, availableRows, curriculumApi, labelOf, ordered, pdfUploadLimit, rowsOf } from './curriculum-data.js'
 import { CurriculumDialog } from './curriculum-editor.jsx'
-import { fetchJson, generationOf, rememberGeneration, RequestError, storageGenerationHeader } from './room.js'
+import { actionErrorMessage, fetchJson, generationOf, isCurriculumBook, isUnconfirmedMutation, messageFor, rememberGeneration, requestJson, RequestError, storageGenerationHeader } from './room.js'
 
 const labels = {
   pending: 'Chờ kiểm tra',
@@ -29,14 +32,29 @@ const candidateKey = (code, candidate) => code + '/' + candidate
 
 const bounded = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value))
 
-export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSaved }) {
+function RecoveryPreview({ src, alt, previous, onStatus }) {
+  const [size, setSize] = useState(null)
+  const result = size?.src === src ? size : null
+  const comparison = recoverySizeComparison(previous, result)
+  return <><CardImage className="pdf-image-matte" src={src} loading="lazy" alt={alt} showStatus={!src} missingLabel="Chưa có ảnh gốc" onSourceStatus={info => {
+    setSize({ ...info, src }); onStatus?.(info.status)
+  }} />
+    {result?.status === 'UNREADABLE' ? <small role="status">Không tải được ảnh gốc</small> : result?.width && <small>{result.width} × {result.height}px</small>}
+    {previous && comparison === 'not-larger' && <small>Không tăng độ phân giải — cô kiểm tra trước khi chọn.</small>}
+    {src && result?.status === 'AVAILABLE' && <a href={src} target="_blank" rel="noopener noreferrer">Xem kích thước gốc</a>}
+  </>
+}
+
+export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClose, onSaved }) {
+  const recoveryMode = Boolean(recovery)
+  const recoveryByCode = new Map((recovery ?? []).map(item => [item.row.fields.vocabulary_code, item]))
   const [file, setFile] = useState(null)
   const [unit, setUnit] = useState(initialUnit ?? '')
   const [rangeMode, setRangeMode] = useState('auto')
   const [currentBook, setCurrentBook] = useState(book)
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
-  const [replace, setReplace] = useState(false)
+  const [replace, setReplace] = useState(recoveryMode)
   const [removeBackground, setRemoveBackground] = useState(true)
   const [confirmReplace, setConfirmReplace] = useState(false)
   const [preview, setPreview] = useState(null)
@@ -47,6 +65,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
   const [includeUnverified, setIncludeUnverified] = useState(false)
   const [saved, setSaved] = useState(null)
   const [choices, setChoices] = useState(() => new Map())
+  const [recoveryLoaded, setRecoveryLoaded] = useState(() => new Map())
   const [backgrounds, setBackgrounds] = useState(() => new Map())
   const [imageVersions, setImageVersions] = useState(() => new Map())
   const [strength, setStrength] = useState('AUTO')
@@ -69,12 +88,14 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
   const [busy, setBusy] = useState('')
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState('')
+  const [unconfirmedCommit, setUnconfirmedCommit] = useState(false)
+  useNavigationGuard(Boolean(busy || unconfirmedCommit || !saved && (file || preview)))
   const session = useRef(null)
   const drawing = useRef(null)
   const editor = useRef(null)
   const units = ordered(rowsOf(book, 'Units'))
   const scopeRows = unit ? availableRows(currentBook, { unit }, 'Vocabulary') : rowsOf(currentBook, 'Vocabulary')
-  const searchRows = scopeRows.filter(row => replace || !row.fields.image_key)
+  const searchRows = scopeRows.filter(row => (!recoveryMode || recoveryByCode.has(row.fields.vocabulary_code)) && (replace || !row.fields.image_key))
   const withMetadata = searchRows.filter(row => ['pdf_page', 'image_group', 'image_order', 'image_label'].some(key => row.fields[key]))
   const metadataPages = searchRows.map(row => /^[0-9]{1,6}$/.test(row.fields.pdf_page) ? Number(row.fields.pdf_page) : 0)
   const expectedPages = [...new Set(metadataPages.filter(page => page >= 1 && page <= 300))].sort((a, b) => a - b)
@@ -83,7 +104,10 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
   const matches = preview?.matches ?? []
   const candidateUrl = candidate => importUrl + '/images/' + candidate.id
   const backgroundUrl = version => importUrl + '/backgrounds/' + version
-  const oldImage = key => assets.has(key) ? assetUrl(assets.get(key)) : null
+  const oldImage = (key, code) => {
+    const asset = recoveryByCode.get(code)?.asset ?? assets.get(key)
+    return asset ? assetUrl(asset) : null
+  }
   const candidatesFor = match => [
     ...(manual.get(match.term.code) ?? []), ...match.candidates,
   ]
@@ -111,7 +135,8 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
   const batchUnit = units.find(item => item.fields.unit_code === (filterUnit || unit))
   const currentCandidate = detail && pickFor(detail)
   const currentBackground = currentCandidate && backgroundFor(detail, currentCandidate)
-  const chosen = matches.filter(match => reviewState(match) === 'accepted' && pickFor(match))
+  const recoveryReady = match => !recoveryMode || recoveryLoaded.get(imageFor(match)) === 'AVAILABLE'
+  const chosen = matches.filter(match => reviewState(match) === 'accepted' && pickFor(match) && recoveryReady(match))
   const replacing = chosen.some(match => match.term.imageKey)
   const filtered = matches.filter(match => (!status || (status === 'BACKGROUND_REVIEW'
     ? needsBackgroundReview(backgroundFor(match)) : reviewState(match) === status)) &&
@@ -125,7 +150,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
     !pickFor(match)?.manual && match.status === 'NEEDS_REVIEW'
   const canBulkConfirm = match => {
     const candidate = pickFor(match)
-    return candidate && !match.term.imageKey && (candidate.manual || match.source !== 'EXCEL_CONFLICT' &&
+    return !recoveryMode && candidate && !match.term.imageKey && (candidate.manual || match.source !== 'EXCEL_CONFLICT' &&
       !['SOURCE_MISMATCH', 'INVALID'].includes(match.cropStatus))
   }
   const pendingBulk = rows => rows.filter(match => canBulkConfirm(match) && reviewState(match) === 'pending')
@@ -154,6 +179,12 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
     const scope = { unit: unit || null, replace, removeBackground, first: rangeMode === 'manual' && first ? Number(first) : null,
       last: rangeMode === 'manual' && last ? Number(last) : null }
     const params = new URLSearchParams(Object.entries(scope).filter(([, value]) => value !== null))
+    if (recoveryMode) {
+      scope.vocabulary = [...recoveryByCode.keys()]
+      scope.recoveryRevision = book.revision
+      for (const code of scope.vocabulary) params.append('vocabulary', code)
+      params.set('recoveryRevision', String(scope.recoveryRevision))
+    }
     const requestId = crypto.randomUUID?.()
     if (requestId) params.set('requestId', requestId)
     const progressController = new AbortController()
@@ -169,30 +200,29 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
       if (!progressController.signal.aborted) progressTimer = setTimeout(pollProgress, 1000)
     }
     if (requestId) progressTimer = setTimeout(pollProgress, 700)
-    const signal = AbortSignal.timeout(240_000)
     try {
       const destination = session.current
         ? session.current + '/analyze' + (requestId ? '?requestId=' + requestId : '') : endpoint + '?' + params
-      const response = await fetch(destination, {
-        method: 'POST', signal,
+      const data = await requestJson(destination, {
+        method: 'POST',
         body: session.current ? JSON.stringify(scope) : file,
         headers: { 'Content-Type': session.current ? 'application/json' : 'application/pdf',
           [storageGenerationHeader]: generationOf(currentBook) },
-      })
-      const data = await response.json().catch(() => null)
-      if (!response.ok || !data?.id) throw new RequestError(data?.code ?? ({ 413: 'PDF_SIZE', 504: 'PDF_TIMEOUT' }[response.status] || 'PDF_RESOURCE'))
-      if (!preview || data.id !== preview.id || data.revision !== preview.revision) {
+      }, { timeout: 240_000, readOnly: true, codes: { 413: 'PDF_SIZE', 504: 'PDF_TIMEOUT' },
+        expected: data => typeof data?.id === 'string' && Number.isInteger(data.revision) && Array.isArray(data.matches) })
+      if (recoveryMode || !preview || data.id !== preview.id || data.revision !== preview.revision) {
         if (preview) resetReview()
-        setUseCover(data.coverAvailable && !data.hasCover)
+        setUseCover(!recoveryMode && data.coverAvailable && !data.hasCover)
       }
       session.current = endpoint + '/' + data.id
       setConfiguring(false)
+      if (recoveryMode) setDetail(null)
       setFilterUnit(unit)
       setBackgrounds(new Map((data.backgrounds ?? []).map(item => [candidateKey(item.ref.vocabulary, item.ref.candidate), item])))
-      setPreview(rememberGeneration(data, response.headers.get(storageGenerationHeader)))
+      setPreview(data)
     } catch (failure) {
       if (failure.code === 'PDF_SESSION') session.current = null
-      setError(failure instanceof RequestError ? failure.message : new RequestError(signal.aborted ? 'PDF_TIMEOUT' : 'NETWORK').message)
+      setError(failure.kind === 'timeout' ? messageFor('PDF_TIMEOUT') : actionErrorMessage(failure))
     } finally {
       clearTimeout(progressTimer)
       progressController.abort()
@@ -203,6 +233,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
 
   function resetReview() {
     setChoices(new Map())
+    setRecoveryLoaded(new Map())
     setBackgrounds(new Map())
     setImageVersions(new Map())
     setDecisions(new Map())
@@ -248,6 +279,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
   }
 
   function mark(match, decision) {
+    if (decision === "accepted" && !recoveryReady(match)) return
     const code = match.term.code
     if (match.term.imageKey) setConfirmReplace(false)
     setDecisions(previous => {
@@ -278,17 +310,16 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
     setError('')
     const candidates = targets.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id }))
     try {
-      const response = await fetch(importUrl + '/backgrounds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidates, strength: level }), signal: AbortSignal.timeout(60_000) })
-      const result = await response.json().catch(() => null)
-      if (!response.ok || !result) throw new RequestError(result?.code ?? 'PDF_RESOURCE')
+      const result = await requestJson(importUrl + '/backgrounds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ candidates, strength: level }) }, { timeout: 60_000, readOnly: true,
+        expected: data => Array.isArray(data) && data.every(item => item?.ref && typeof item.status === 'string') })
       setBackgrounds(previous => new Map([...previous, ...result.map(item => [candidateKey(item.ref.vocabulary, item.ref.candidate), item])]))
       if (individual) {
         const key = candidateKey(candidates[0].vocabulary, candidates[0].candidate)
         setImageVersions(previous => new Map(previous).set(key, previous.get(key) ?? goodBackground(result[0]?.status)))
         mark(targets[0], null)
       }
-    } catch (failure) { setError(failure instanceof RequestError ? failure.message : new RequestError('PDF_RESOURCE').message) }
+    } catch (failure) { setError(actionErrorMessage(failure)) }
     finally { setBusy('') }
   }
 
@@ -335,7 +366,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
     try {
       const result = await fetchJson(importUrl + '/crop', {
         vocabulary: detail.term.code, region: { ...region, page },
-      })
+      }, undefined, undefined, { readOnly: true, expected: data => typeof data?.id === 'string' })
       const { background, ...cropped } = result
       const candidate = { ...cropped, manual: true }
       if (background) setBackgrounds(previous => new Map(previous).set(candidateKey(detail.term.code, candidate.id), background))
@@ -351,7 +382,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
       setRegion(null)
       setShowPage(false)
       setPageLoaded(false)
-    } catch (failure) { setError(failure.message) }
+    } catch (failure) { setError(actionErrorMessage(failure)) }
     finally { setBusy('') }
   }
 
@@ -367,7 +398,8 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
     setError('')
     try {
       const valid = await fetchJson(importUrl + '/review-check', { revision: preview.revision, includeUnverified: allowUnverified,
-        picks: targets.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match) })) })
+        picks: targets.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match) })) },
+        undefined, undefined, { readOnly: true, expected: Array.isArray })
       setDecisions(previous => {
         const next = new Map(previous)
         for (const code of valid) if (!next.has(code)) next.set(code, 'accepted')
@@ -377,7 +409,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
       if (valid.length !== targets.length) setError('Đã bỏ qua ' + (targets.length - valid.length) + ' ảnh không còn hợp lệ.')
     } catch (failure) {
       setConfirmation('')
-      setError(failure.message)
+      setError(actionErrorMessage(failure))
     } finally { setBusy('') }
   }
 
@@ -387,22 +419,25 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
   }
 
   async function commit() {
-    if ((!chosen.length && !useCover) || busy || replacing && !confirmReplace) return
+    if ((!chosen.length && !useCover) || busy || unconfirmedCommit || replacing && !confirmReplace) return
     setBusy('Đang lưu ảnh đã chọn…')
     setError('')
     try {
       const result = await fetchJson(importUrl + '/commit', { revision: preview.revision, replace: confirmReplace && replacing, useCover,
         picks: chosen.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match) })) },
-        undefined, generationOf(preview))
+        undefined, generationOf(preview), { expected: data => isCurriculumBook(data?.book) })
       rememberGeneration(result.book, generationOf(result))
       setCurrentBook(result.book)
       setSaved(result)
       onSaved(result.book)
-    } catch (failure) { setError(failure.message) }
+    } catch (failure) {
+      if (isUnconfirmedMutation(failure)) setUnconfirmedCommit(true)
+      else setError(actionErrorMessage(failure))
+    }
     finally { setBusy('') }
   }
 
-  return <CurriculumDialog title="Import ảnh từ PDF" wide closeButton busy={Boolean(busy)} onClose={() => { if (!busy) onClose() }}>
+  return <CurriculumDialog title={recoveryMode ? "Nâng cấp ảnh từ PDF" : "Import ảnh từ PDF"} wide closeButton busy={Boolean(busy)} onClose={() => { if (!busy) onClose() }}>
     <p className="pdf-import-book">{labelOf(book.info)}</p>
     {configuring && !saved && <form className="curriculum-form pdf-import-form" onSubmit={analyze}>
       {session.current ? <p>Dùng lại tệp PDF {file?.name}</p> :
@@ -412,7 +447,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
             setFile(next ?? null)
             setError(next?.size > pdfUploadLimit ? new RequestError('PDF_SIZE').message : '')
           }} /></label>}
-      <label>Phạm vi giáo trình <select value={unit} disabled={Boolean(busy)} onChange={event => setUnit(event.target.value)}>
+      <label>Phạm vi giáo trình <select value={unit} disabled={recoveryMode || Boolean(busy)} onChange={event => setUnit(event.target.value)}>
         <option value="">Toàn bộ giáo trình</option>
         {units.map(item => <option key={item.fields.unit_code} value={item.fields.unit_code}>{labelOf(item)}</option>)}
       </select></label>
@@ -431,8 +466,9 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
           onChange={event => setLast(event.target.value)} /></label>
       </div>}
       <small>Tối đa 100 MB, 300 trang mỗi tệp và 100 trang mỗi đợt phân tích. Số trang tính từ đầu tệp PDF.</small>
-      <label className="pdf-import-check"><input type="checkbox" checked={replace} disabled={Boolean(busy)}
-        onChange={event => setReplace(event.target.checked)} /> Tìm cả ảnh thay thế cho từ đã có ảnh</label>
+      {recoveryMode && <p className="ui-feedback" data-tone="info">Chỉ xử lý {recovery.length} từ đã chọn từ kết quả kiểm tra ảnh. Cô cần đối chiếu đúng PDF gốc và duyệt từng ảnh; nhiều pixel hơn không đảm bảo ảnh sắc nét hơn.</p>}
+      {!recoveryMode && <label className="pdf-import-check"><input type="checkbox" checked={replace} disabled={Boolean(busy)}
+        onChange={event => setReplace(event.target.checked)} /> Tìm cả ảnh thay thế cho từ đã có ảnh</label>}
       <label className="pdf-import-check"><input type="checkbox" checked={removeBackground} disabled={Boolean(busy)}
         onChange={event => setRemoveBackground(event.target.checked)} />
         <span>Tự động xóa nền trắng<small>Giúp hình ảnh hiển thị đẹp hơn trong trò chơi. Ảnh gốc vẫn được giữ lại.</small></span>
@@ -441,7 +477,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
         {preview && <button type="button" className="button quiet" disabled={Boolean(busy) || !session.current}
           onClick={() => { setConfiguring(false); setError('') }}>Quay lại duyệt ảnh</button>}
         <button type="button" className="button quiet" onClick={onClose} disabled={Boolean(busy)}>Hủy</button>
-        <button className="button primary" disabled={(!session.current && (!file || file.size > pdfUploadLimit)) || Boolean(busy)}>Tự động tìm hình ảnh</button>
+        <button className="button primary" disabled={(!session.current && (!file || file.size > pdfUploadLimit)) || Boolean(busy)}>{recoveryMode ? "Bắt đầu nâng cấp" : "Tự động tìm hình ảnh"}</button>
       </div>
     </form>}
     {preview && !configuring && !saved && <div className="pdf-review-workspace">
@@ -449,15 +485,16 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
         <div className="pdf-import-summary" aria-label="Tổng quan">
           <strong>{matches.length} từ vựng</strong>
           <span>Đã phân tích {preview.analyzedPages.length}/{preview.pages} trang PDF.</span>
+          {recoveryMode && <span>{matches.filter(match => pickFor(match)).length} có đề xuất · {matches.filter(match => !pickFor(match)).length} cần tìm/cắt lại · {chosen.length} đã duyệt</span>}
         </div>
-        {preview.coverAvailable ? <div className="pdf-cover-preview">
+        {!recoveryMode && (preview.coverAvailable ? <div className="pdf-cover-preview">
           <CardImage src={importUrl + '/cover'} alt="Ảnh bìa từ trang đầu PDF" />
           <div>
             <label className="pdf-import-check"><input type="checkbox" checked={useCover} disabled={Boolean(busy)}
               onChange={event => setUseCover(event.target.checked)} /> Sử dụng trang đầu PDF làm ảnh bìa giáo trình</label>
             {preview.hasCover && <small>Chọn mục này để thay ảnh bìa hiện tại.</small>}
           </div>
-        </div> : <p role="status">Không tạo được ảnh bìa từ trang đầu. Cô vẫn có thể nhập ảnh từ vựng.</p>}
+        </div> : <p role="status">Không tạo được ảnh bìa từ trang đầu. Cô vẫn có thể nhập ảnh từ vựng.</p>)}
         {matches.some(match => match.cropStatus === "SOURCE_MISMATCH") && <p role="status">PDF đã tải khác phiên bản ghi trong Excel. Cô kiểm tra ảnh dự phòng hoặc cập nhật thông tin nguồn.</p>}
         {matches.some(match => match.source === "EXCEL_CONFLICT" && match.cropStatus === "NONE") && <p role="status">
           Một số thông tin Excel không khớp trang, ảnh hoặc phiên bản PDF. Cô kiểm tra các đề xuất tìm tự động.
@@ -475,12 +512,12 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
             <option value="">Tất cả</option>
             {units.map(item => <option key={item.fields.unit_code} value={item.fields.unit_code}>{labelOf(item)}</option>)}
           </select></label>
-          <button type="button" className="button secondary" disabled={!pending.length || Boolean(busy)}
+          {!recoveryMode && <><button type="button" className="button secondary" disabled={!pending.length || Boolean(busy)}
             onClick={() => pending.some(candidateIsUnverified) ? openConfirmation("filtered") : confirmImages(pending)}>
             Xác nhận ảnh đang hiển thị ({pending.length})
           </button>
           <button type="button" className="button secondary" disabled={!allPending.length || Boolean(busy)}
-            onClick={() => openConfirmation("all")}>Xác nhận tất cả ảnh ({allPending.length})</button>
+            onClick={() => openConfirmation("all")}>Xác nhận tất cả ảnh ({allPending.length})</button></>}
           <small>{batchUnit ? "Phạm vi xóa nền: " + labelOf(batchUnit) : "Phạm vi xóa nền: Toàn bộ giáo trình"}</small>
           <button type="button" className="button quiet" disabled={!unprocessed.length || Boolean(busy)}
             onClick={() => removePaper(unprocessed, "AUTO")}>Xóa nền hàng loạt ({unprocessed.length})</button>
@@ -501,9 +538,9 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
                   match.source === "EXCEL" ? "Tìm theo thông tin Excel" : "Tìm tự động"
                 return <li key={code} data-review={state}>
                   <div className="pdf-import-thumbs">
-                    {imageKey && <figure><CardImage src={oldImage(imageKey)} loading="lazy" alt={"Ảnh hiện tại của " + word} /><figcaption>Ảnh hiện tại</figcaption></figure>}
-                    {candidate && <figure><CardImage className="pdf-image-matte" src={imageFor(match, candidate)} loading="lazy" alt={"Ảnh đề xuất cho " + word} />
-                      {imageKey && <figcaption>Ảnh mới</figcaption>}</figure>}
+                    {imageKey && <figure>{recoveryMode ? <RecoveryPreview src={oldImage(imageKey, code)} alt={"Ảnh hiện tại của " + word} /> : <CardImage src={oldImage(imageKey, code)} loading="lazy" alt={"Ảnh hiện tại của " + word} />}<figcaption>Ảnh hiện tại</figcaption></figure>}
+                    {candidate && <figure>{recoveryMode ? <RecoveryPreview key={imageFor(match, candidate)} src={imageFor(match, candidate)} previous={recoveryByCode.get(code)} onStatus={value => setRecoveryLoaded(old => new Map(old).set(imageFor(match, candidate), value))} alt={"Ảnh đề xuất cho " + word} /> : <CardImage className="pdf-image-matte" src={imageFor(match, candidate)} loading="lazy" alt={"Ảnh đề xuất cho " + word} />}
+                      {(imageKey || recoveryMode) && <figcaption>Ảnh mới</figcaption>}</figure>}
                   </div>
                   <div className="pdf-review-title"><strong lang="en">{word}</strong><span className="pdf-review-state">{labels[state]}</span></div>
                   {meaning && <span>{meaning}</span>}
@@ -513,7 +550,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
                   {!candidate?.manual && cropNotes[match.cropStatus] && <small>{cropNotes[match.cropStatus]}</small>}
                   {match.status !== "ALREADY_HAS_IMAGE" && <div className="pdf-import-row-actions">
                     {candidate && <>
-                      <button type="button" className="button secondary" disabled={Boolean(busy)} aria-pressed={state === "accepted"} onClick={() => mark(match, "accepted")}>Đúng</button>
+                      <button type="button" className="button secondary" disabled={Boolean(busy) || !recoveryReady(match)} aria-pressed={state === "accepted"} onClick={() => mark(match, "accepted")}>Đúng</button>
                       <button type="button" className="button quiet" disabled={Boolean(busy)} aria-pressed={state === "rejected"} onClick={() => mark(match, "rejected")}>Sai</button>
                       <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => openDetail(match, false)}>Chỉnh sửa ảnh</button>
                     </>}
@@ -621,14 +658,14 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
         </div>
       </div>
       <footer className="pdf-import-footer">
-        <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={changeScope}>Đổi phạm vi</button>
+        <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={changeScope}>{recoveryMode ? "Đổi cách chọn trang" : "Đổi phạm vi"}</button>
         {replacing && <label className="pdf-import-check"><input type="checkbox" checked={confirmReplace}
           onChange={event => setConfirmReplace(event.target.checked)} /> Tôi xác nhận thay các ảnh hiện tại đã chọn</label>}
         <span>{chosen.length} ảnh đã xác nhận</span>
         {chosen.length > 0 && <button type="button" className="button quiet" disabled={Boolean(busy)}
           onClick={clearConfirmations}>Bỏ xác nhận toàn bộ</button>}
         <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={onClose}>Hủy</button>
-        <button type="button" className="button primary" disabled={(!chosen.length && !useCover) || Boolean(busy) || replacing && !confirmReplace}
+        <button type="button" className="button primary" disabled={(!chosen.length && !useCover) || Boolean(busy) || unconfirmedCommit || replacing && !confirmReplace}
           onClick={commit}>Xác nhận và lưu hình ảnh</button>
       </footer>
     </div>}
@@ -658,10 +695,14 @@ export function CurriculumPdfImport({ book, initialUnit, assets, onClose, onSave
     </CurriculumDialog>}
     {saved && <div>
       <p role="status">Đã lưu {saved.newImages} ảnh mới, dùng lại {saved.reusedImages} ảnh, cập nhật {saved.updated} từ và bỏ qua {saved.skipped} từ.{saved.coverSaved && ' Đã lưu ảnh bìa giáo trình.'}</p>
-      <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={changeScope}>Phân tích phạm vi khác</button>
+      {recoveryMode ? <p>Ảnh cũ hợp lệ không bị xóa. Đóng cửa sổ để xem thống kê mới và chọn đợt tiếp theo.</p> :
+        <button style={{marginRight: "10px", marginTop: "10px"}} type="button" className="button secondary" disabled={Boolean(busy)} onClick={changeScope}>Phân tích phạm vi khác</button>}
       <button type="button" className="button primary" onClick={onClose}>Xong</button>
     </div>}
-    {busy && <p role="status">{progress ? "Đã xử lý " + progress.pagesRead + "/" + progress.totalPages + " trang PDF…" : busy}</p>}
+    {busy && <p role="status" className="meyu-loading-message"><LoadingSpinner />{progress ? "Đã xử lý " + progress.pagesRead + "/" + progress.totalPages + " trang PDF…" : busy}</p>}
     {error && <p className="error" role="alert">{error}</p>}
+    {unconfirmedCommit && <p className="ui-feedback" data-tone="warning" role="alert">
+      Chưa xác nhận được kết quả lưu ảnh. <a href={location.href} target="_blank" rel="noopener">Kiểm tra giáo trình trong tab khác</a>
+    </p>}
   </CurriculumDialog>
 }

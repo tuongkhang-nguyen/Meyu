@@ -29,7 +29,7 @@ export function ValidationDialog({ error, onDismiss, cards }) {
     </div>
     <div className="create-actions">
       {error.code === 'STORAGE_GENERATION_CONFLICT' && <button type="button" className="button secondary"
-        onClick={() => location.reload()}>Tải lại dữ liệu</button>}
+        onClick={() => window.open(location.href, '_blank', 'noopener')}>Mở dữ liệu mới trong tab khác</button>}
       <button type="button" className="button primary" autoFocus onClick={() => dialog.current.close()}>Đã hiểu</button>
     </div>
   </dialog>

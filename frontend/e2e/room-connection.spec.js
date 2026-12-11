@@ -10,7 +10,8 @@ test('a missing room lets both roles return home without opening a socket', asyn
   page.on('websocket', socket => sockets.push(socket.url()))
   for (const role of ['teacher', 'join']) {
     await page.goto('/' + role + '/ZZZZ2345')
-    await expect(page.getByRole('heading', { name: 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: role === 'teacher' ? 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.'
+      : 'MeYu không tìm thấy phòng của con. Con nhờ cô kiểm tra lại nhé!' })).toBeVisible()
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await page.getByRole('link', { name: 'Về trang chủ' }).click()
     await expect(page).toHaveURL(baseURL + '/')
@@ -130,6 +131,9 @@ test('both rooms resume over REST when frames stop and return to the socket', as
   let concurrent = 0
   let choices = 0
   await classroom(browser, baseURL, async (child, api, teacher) => {
+    for (const page of [child, teacher]) {
+      await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' }))
+    }
     child.on('request', request => {
       if (request.url() === api + '/choices') choices++
       if (request.url() !== api || request.method() !== 'GET') return
@@ -143,11 +147,11 @@ test('both rooms resume over REST when frames stop and return to the socket', as
   }, async (teacher, child, api) => {
     silent = true
     const reveal = button(teacher, 'Hiện đáp án')
-    await expect(child.getByText(checking, { exact: true })).toBeVisible({ timeout: 12_000 })
+    await expect(child.locator('.connection[data-connection="checking"]')).toHaveText('MeYu đang kết nối lại với cô giáo.', { timeout: 12_000 })
     await expect(teacher.locator('.teacher-connection')).toHaveText(checking)
     await expect(button(child, 'Vịt')).toBeDisabled()
     await expect(reveal).toBeDisabled()
-    await expect(child.getByText(fallback, { exact: true })).toBeVisible({ timeout: 16_000 })
+    await expect(child.locator('.connection[data-connection="fallback"]')).toHaveText('MeYu đang cập nhật phòng của con.', { timeout: 16_000 })
     await expect(teacher.locator('.teacher-connection')).toHaveText(fallback)
     const pause = button(teacher, 'Cô đang nói')
     const heartbeat = teacher.waitForResponse(response => response.url() === api + '/heartbeat' && response.ok())
@@ -157,10 +161,10 @@ test('both rooms resume over REST when frames stop and return to the socket', as
     expect((await child.request.post(api + '/heartbeat', { headers: { Origin: baseURL }, data: {} })).status()).toBe(403)
     await pause.click()
     await button(child, 'Vịt').click()
-    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('Bé đã chọn')
     await expect(reveal).toBeEnabled({ timeout: 10_000 })
     silent = false
-    await expect(child.getByText(fallback, { exact: true })).toHaveCount(0, { timeout: 12_000 })
+    await expect(child.locator('.connection[data-connection="fallback"]')).toHaveCount(0, { timeout: 12_000 })
     await expect(teacher.locator('.teacher-connection')).toHaveCount(0, { timeout: 12_000 })
     expect(concurrent).toBe(1)
     expect(choices).toBe(1)
@@ -181,20 +185,41 @@ test('an attempt rejected on a silent socket fetches the current round over REST
     expect(updated.selection).toBeUndefined()
     await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
     await expect(child.getByText('Cô vừa sang lượt mới. Mình tiếp tục ở màn hiện tại nhé!', { exact: true })).toBeVisible()
-    await expect(child.getByText(checking, { exact: true })).toBeVisible()
+    await expect(child.locator('.connection[data-connection="checking"]')).toHaveText('MeYu đang kết nối lại với cô giáo.')
     silent = false
   })
 })
 
 test('a child recovers the same round after a complete outage', async ({ browser, baseURL }) => {
   await classroom(browser, baseURL, async () => {}, async (teacher, child) => {
+    await button(teacher, 'Thưởng sao cho An').click()
+    await expect(child.getByText('1 sao buổi học', { exact: true })).toBeVisible()
     await child.context().setOffline(true)
-    await expect(child.getByText('Chưa kết nối được với phòng · Đang thử lại…')).toBeVisible()
+    await expect(child.locator('.connection[data-connection="offline"]')).toHaveText('MeYu đang kết nối lại với cô giáo.')
     await expect(button(child, 'Vịt')).toBeDisabled()
+    await expect(child.getByText('1 sao buổi học', { exact: true })).toBeVisible()
     await child.context().setOffline(false)
     await expect(button(child, 'Vịt')).toBeEnabled()
     await button(child, 'Vịt').click()
-    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('Bé đã chọn')
+  })
+})
+
+test('teacher keeps the last roster and invitation while offline', async ({ browser, baseURL }) => {
+  await classroom(browser, baseURL, async () => {}, async (teacher, child, api) => {
+    let commands = 0
+    teacher.on('request', request => { if (request.url() === api + '/commands' && request.method() === 'POST') commands++ })
+    await teacher.context().setOffline(true)
+    await expect(teacher.getByText('Danh sách đang chờ đồng bộ.')).toBeVisible()
+    await expect(teacher.locator('.roster-count')).toHaveCount(0)
+    await expect(teacher.locator('.roster').getByText('An', { exact: true })).toBeVisible()
+    await expect(button(teacher, 'Sao chép link')).toBeEnabled()
+    await expect(button(teacher, 'Hiện đáp án')).toBeDisabled()
+    await expect(button(child, 'Vịt')).toBeEnabled()
+    expect(commands).toBe(0)
+    await teacher.context().setOffline(false)
+    await expect(teacher.getByText('Danh sách đang chờ đồng bộ.')).toHaveCount(0)
+    await expect(teacher.locator('.roster-count')).toContainText('1/')
   })
 })
 
@@ -212,9 +237,9 @@ test('a lost confirmation reconciles the accepted choice without sending it agai
     silent = true
     await button(child, 'Vịt').click()
     await expect(button(child, 'Vịt, con đã chọn')).toBeDisabled()
-    await expect(teacher.locator('.round-control-status strong')).toHaveText('1/1 bé đã chọn')
+    await expect(teacher.locator('.round-control-status strong')).toHaveText('Bé đã chọn')
     expect(submissions).toBe(1)
-    await expect(child.getByText('Chưa nhận được xác nhận.', { exact: false })).toHaveCount(0)
+    await expect(child.getByText('MeYu chưa xác nhận được.', { exact: false })).toHaveCount(0)
   })
 })
 

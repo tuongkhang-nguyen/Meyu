@@ -35,7 +35,13 @@
   border: 2px solid var(--control-border); box-shadow: 0 3px 0 var(--control-border);
 }
 .sentence-round[data-sentence-mode="fill"] .sentence-tile {
-  display: grid; grid-template-columns: minmax(0, 1fr) .7em; align-items: center; gap: .18em;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
+  padding-inline: .99em;
+  text-align: center;
+}
+.sentence-tile-mark {
+  position: absolute; inset-inline-end: .15rem; inset-block-start: 50%; translate: 0 -50%;
+  inline-size: 1em; font-size: .75em; line-height: 1; pointer-events: none;
 }
 .sentence-round .sentence-tile:enabled:hover { border-color: var(--brand); }
 .sentence-round .sentence-tile:enabled:active { transform: translateY(2px); box-shadow: none; }

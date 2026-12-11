@@ -1,0 +1,21 @@
+/* IMG1.2 — preserve the source raster and the existing gameplay geometry. */
+img[data-learning-image] {
+  image-rendering: auto;
+}
+/* Keep the existing block size / touch target. Contain the full picture, limiting
+   its inline size rather than stretching it to fill the slot. In particular do
+   not cap mystery crop layers or scene objects whose bounds are authoritative. */
+:is(.child-room-content, .teacher-synced-board, .game-preview-page) img[data-learning-image="balanced"] {
+  object-fit: contain;
+  object-position: center;
+  max-inline-size: min(var(--learning-slot-max, 100%), var(--learning-image-width, 100%));
+  min-inline-size: 0;
+}
+:is(.child-room-content, .teacher-synced-board, .game-preview-page) .letter-picture {
+  --learning-slot-max: 90%;
+}
+:is(.child-room-content, .teacher-synced-board, .game-preview-page) .wheel-segment-picture {
+  --learning-slot-max: min(100%, 132px);
+}
+/* Strict pictures retain their original source-size rules in intro/clue/review
+   styles. Geometry-mode pictures keep their crop and scene-anchor rules. */

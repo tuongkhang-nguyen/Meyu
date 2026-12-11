@@ -52,7 +52,12 @@ class CurriculumPdfImports implements AutoCloseable {
             return new Preview(id, revision, pages, first, last, textPages, skippedPages, expiresAt, analyzedPages, matches, current, coverAvailable, hasCover);
         }
     }
-    record Scope(String unit, Integer first, Integer last, boolean replace, Boolean removeBackground) {
+    record Scope(String unit, Integer first, Integer last, boolean replace, Boolean removeBackground,
+                 List<String> vocabulary, Long recoveryRevision) {
+        Scope(String unit, Integer first, Integer last, boolean replace, Boolean removeBackground) {
+            this(unit, first, last, replace, removeBackground, null, null);
+        }
+        boolean recovery() { return vocabulary != null || recoveryRevision != null; }
         Scope(String unit, Integer first, Integer last, boolean replace) { this(unit, first, last, replace, true); }
         boolean autoRemove() { return !Boolean.FALSE.equals(removeBackground); }
     }
@@ -100,7 +105,7 @@ class CurriculumPdfImports implements AutoCloseable {
             expireSessions(clock.instant());
             if (sessions.size() >= MAX_SESSIONS) throw new RoomError(TOO_MANY_REQUESTS, "PDF_BUSY");
             var book = curricula.get(code);
-            var terms = terms(book, scope.unit());
+            var terms = terms(book, scope);
             temporary = Files.createTempFile("quest-curriculum-", ".pdf");
             var pdf = new Upload(temporary, copyPdf(input, temporary), maintenance.generation());
             UUID id = UUID.randomUUID();
@@ -134,8 +139,8 @@ class CurriculumPdfImports implements AutoCloseable {
                 if (currentRevision && scope.equals(session.scope())) {
                     return session.preview().withBackgrounds(session.backgrounds().values().stream().map(Prepared::view).toList());
                 }
-                var next = inspect(owner, code, id, upload, scope, book, terms(book, scope.unit()), session);
-                if (currentRevision) next = combine(session, next);
+                var next = inspect(owner, code, id, upload, scope, book, terms(book, scope), session);
+                if (currentRevision && !scope.recovery() && !session.scope().recovery()) next = combine(session, next);
                 sessions.put(id, next);
                 return next.preview();
             }
@@ -227,7 +232,16 @@ class CurriculumPdfImports implements AutoCloseable {
         return new Session(owner, code, pdf, expiresAt, scope, preview, result.images(), new ConcurrentHashMap<>(), prepared, cover);
     }
 
-    private Terms terms(Curriculum.Book book, String unit) {
+    private Terms terms(Curriculum.Book book, Scope scope) {
+        String unit = scope.unit();
+        var targets = scope.vocabulary();
+        if (scope.recovery()) {
+            if (targets == null || targets.isEmpty() || targets.size() > 20 || !scope.replace() ||
+                scope.recoveryRevision() == null || targets.stream().anyMatch(value -> value == null || value.isBlank()) ||
+                new java.util.HashSet<>(targets).size() != targets.size()) throw bad("PDF_SCOPE");
+            if (book.revision() != scope.recoveryRevision()) throw new RoomError(CONFLICT, "CURRICULUM_CHANGED");
+        }
+        var targetSet = targets == null ? null : new java.util.HashSet<>(targets);
         var units = book.rows("Units").stream()
             .map(row -> new CurriculumPdf.Unit(row.get("unit_code"), row.get("unit_number"), row.get("title"))).toList();
         if (unit != null && units.stream().noneMatch(item -> item.code().equals(unit))) throw bad("PDF_SCOPE");
@@ -241,6 +255,10 @@ class CurriculumPdfImports implements AutoCloseable {
             new CurriculumPdf.Hints(row.get("pdf_page"), row.get("image_group"), row.get("image_order"),
                 row.get("image_label"), row.get(Curriculum.PDF_HASH), Curriculum.CROP_FIELDS.stream().map(row::get).toList())))
             .filter(term -> unit == null || term.units().stream().anyMatch(item -> item.code().equals(unit))).toList();
+        if (targetSet != null) {
+            terms = terms.stream().filter(term -> targetSet.contains(term.code())).toList();
+            if (terms.size() != targetSet.size()) throw bad("PDF_SCOPE");
+        }
         if (terms.size() > MAX_TERMS) throw bad("PDF_SCOPE");
         return new Terms(terms, units);
     }
@@ -416,6 +434,7 @@ class CurriculumPdfImports implements AutoCloseable {
             var session = requirePreview(owner, code, id);
             var preview = session.preview();
             if (request.revision() != preview.revision()) throw new RoomError(CONFLICT, "CURRICULUM_CHANGED");
+            if (session.scope().recovery() && request.useCover()) throw bad("PDF_SCOPE");
             byte[] cover = request.useCover() ? session.cover() : null;
             if (request.picks() == null || request.picks().isEmpty() && cover == null ||
                 request.picks().size() > preview.matches().size()) throw bad("PDF_CANDIDATE");

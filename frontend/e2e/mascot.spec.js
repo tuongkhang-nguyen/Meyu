@@ -140,8 +140,8 @@ test('an unavailable expression falls back to default and two failed assets leav
   const join = '/join/' + (await room.json()).room.code
   await page.route('**/mascots/waving.png', route => route.fulfill({ status: 404 }))
   await page.goto(join)
-  await expectMascot(page, 'default.jpg')
-  await page.route('**/mascots/default.jpg', route => route.fulfill({ status: 404 }))
+  await expectMascot(page, 'happy.png')
+  await page.route('**/mascots/happy.png', route => route.fulfill({ status: 404 }))
   await page.reload()
   await expect(page.locator('.quest-mascot-frame')).toBeVisible()
   await expect(page.locator('.quest-mascot-frame img')).toHaveCount(0)
@@ -162,8 +162,8 @@ test('settings preview loads poses on demand without moving or replaying on rere
   await expect(preview).toBeVisible()
   expect(assets).toEqual([])
   await preview.locator('summary').click()
-  await expectMascot(page, 'default.jpg')
-  expect(assets).toEqual(['/mascots/default.jpg'])
+  await expectMascot(page, 'happy.png')
+  expect(assets).toEqual(['/mascots/happy.png'])
 
   const frame = preview.locator('.quest-mascot-frame')
   const geometry = () => frame.evaluate(node => [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight])
@@ -175,7 +175,7 @@ test('settings preview loads poses on demand without moving or replaying on rere
   try {
     await expression.selectOption('wink')
     await expect(page.locator('.quest-mascot-frame img')).toHaveCount(2)
-    await expectMascot(page, 'default.jpg')
+    await expectMascot(page, 'happy.png')
     expect(await geometry()).toEqual(dimensions)
   } finally {
     release()

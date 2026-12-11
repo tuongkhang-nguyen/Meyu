@@ -33,7 +33,7 @@ export function useGameAudio() {
   return useContext(GameAudio)
 }
 
-export function SpeakerButton({ text, label, pointerId, meetFallback = false, disabled = false }) {
+export function SpeakerButton({ text, label, pointerId, meetFallback = false, disabled = false, quickLabel }) {
   const { hear, muted } = useGameAudio()
   const [outcome, setOutcome] = useState(null)
   if (!text || muted) return null
@@ -42,15 +42,15 @@ export function SpeakerButton({ text, label, pointerId, meetFallback = false, di
   const speechFailed = !disabled && ['unavailable', 'blocked'].includes(result)
   const fallback = meetFallback && !disabled && (!supported || speechFailed)
   if (!supported && !fallback) return null
-  return <div className="speaker-control">
-    {supported && <button type="button" className="speaker-button" disabled={disabled}
+  return <div className={quickLabel ? "speaker-control teacher-quick-audio" : "speaker-control"}>
+    {supported && <button type="button" className={quickLabel ? "button secondary teacher-quick-speech" : "speaker-button"} disabled={disabled}
       data-pointer-target={pointerId && 'speaker:' + pointerId}
       aria-label={label} title={label} onClick={event => {
         event.stopPropagation()
         setOutcome(null)
         hear(text, result => setOutcome({ text, result }))
       }}>
-      <Icon name="speaker" size={28} />
+      <Icon name="speaker" size={quickLabel ? 18 : 28} />{quickLabel && <span>{quickLabel}</span>}
     </button>}
     {fallback ? <span className="speech-status" role="status">Nghe cô đọc qua Meet</span>
       : (speechFailed || !supported) && <span className="speech-status" role="status">

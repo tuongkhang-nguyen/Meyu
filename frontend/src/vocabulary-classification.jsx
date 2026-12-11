@@ -33,7 +33,7 @@ export function useVocabularyClassification(source) {
     if (!key) return
     const controller = new AbortController()
     const { path, body } = JSON.parse(key)
-    fetchJson(path, body, controller.signal).then(data => {
+    fetchJson(path, body, controller.signal, undefined, { readOnly: true, expected: data => Array.isArray(data?.entries) }).then(data => {
       if (!controller.signal.aborted) setResult({ key, data })
     }).catch(() => {
       if (!controller.signal.aborted) setResult({ key, error: true })
