@@ -141,16 +141,64 @@ class CloudBackupTest {
             }
             assertThat(remote.systemFolders.get()).isOne();
             assertThat(remote.deletes).hasSize(1).doesNotContain("manual");
-            for (String serviceId : List.of(service, "srv-other")) {
-                var empty = setup(root.resolve("empty-" + serviceId), true);
-                var cloud = cloud(empty, drive);
-                var rejected = withShutdown(empty, cloud, drive, commit, serviceId);
-                rejected.run(null);
-                assertThat(empty.maintenance().startupReady()).isFalse();
-                assertThat(empty.lessons().list()).isEmpty();
-                rejected.shutdown();
-                cloud.shutdown();
-            }
+            var empty = setup(root.resolve("empty-other"), true);
+            var otherCloud = cloud(empty, drive);
+            var rejected = withShutdown(empty, otherCloud, drive, commit, "srv-other");
+            rejected.run(null);
+            assertThat(empty.maintenance().startupReady()).isFalse();
+            assertThat(empty.lessons().list()).isEmpty();
+            rejected.shutdown();
+            otherCloud.shutdown();
+
+            // The last instance stopped without publishing a copy, so the previous shutdown copy is used.
+            var newest = drive.shutdownHistory("system", service).getFirst();
+            var killed = setup(root.resolve("killed"), true);
+            var killedCloud = cloud(killed, drive);
+            var older = withShutdown(killed, killedCloud, drive, commit, service);
+            older.run(null);
+            assertThat(older.recovery().state()).isEqualTo("OLDER_BACKUP_RESTORED");
+            assertThat(older.recovery().fileId()).isEqualTo(newest.fileId());
+            assertThat(killed.maintenance().startupReady()).isTrue();
+            assertThat(killedCloud.status().restoredFrom()).isEqualTo(newest.snapshotAt());
+            assertThat(killed.lessons().list()).extracting(Lesson.Summary::name).containsExactly("Last edits");
+            assertThat(older.shutdownIdentity()).isNotNull();
+            assertThat(remote.deletes).hasSize(1);
+            older.shutdown();
+            killedCloud.shutdown();
+        }
+    }
+
+    @Test
+    void lostShutdownCopyFallsBackToTheNewestIntactManualBackup() throws Exception {
+        try (var remote = new Drive()) {
+            String commit = "1".repeat(40), service = "srv-mock";
+            var drive = remote.client(clock, "refresh", "folder");
+            var first = setup(root.resolve("manual-source"), true);
+            first.lessons().create(new Lesson.Draft("Saved by hand", "", List.of()));
+            var cloud = cloud(first, drive);
+            var source = withShutdown(first, cloud, drive, commit, service);
+            source.run(null);
+            cloud.start(first.maintenance().generation());
+            assertThat(completed(cloud).state()).isEqualTo(CloudBackupService.State.SUCCESS);
+            stop(new ShutdownBackupLifecycle(first.maintenance(), source, cloud, 10)).get(11, TimeUnit.SECONDS);
+            var broken = drive.shutdownHistory("system", service).getFirst();
+            byte[] bytes = remote.archiveData.get(broken.fileId()).clone();
+            bytes[bytes.length - 1] ^= 1;
+            remote.archiveData.put(broken.fileId(), bytes);
+
+            var next = setup(root.resolve("manual-target"), true);
+            var nextCloud = cloud(next, drive);
+            var restored = withShutdown(next, nextCloud, drive, commit, service);
+            restored.run(null);
+            assertThat(restored.recovery().state()).isEqualTo("OLDER_BACKUP_RESTORED");
+            assertThat(restored.recovery().fileId()).isEqualTo(drive.history("folder").getFirst().id());
+            assertThat(next.maintenance().startupReady()).isTrue();
+            assertThat(next.lessons().list()).extracting(Lesson.Summary::name).containsExactly("Saved by hand");
+            assertThat(remote.deletes).isEmpty();
+            restored.shutdown();
+            nextCloud.shutdown();
+            source.shutdown();
+            cloud.shutdown();
         }
     }
 

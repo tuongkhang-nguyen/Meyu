@@ -450,6 +450,14 @@ final class GoogleDriveBackupClient {
         downloadArchive(item.fileId(), item.bytes(), item.sha256(), file, timeout);
     }
 
+    void downloadBackup(String parent, Backup item, java.nio.file.Path file, Duration timeout) throws IOException {
+        var value = metadata(item.id(), FILE_FIELDS + ",createdTime");
+        String sha256 = value.path("appProperties").path("archiveSha256").asText();
+        if (!item.verified() || !item.equals(managedBackup(value, parent)) || !sha256.matches("[a-f0-9]{64}"))
+            throw new Failure("CLOUD_BACKUP_INTEGRITY");
+        downloadArchive(item.id(), item.bytes(), sha256, file, timeout);
+    }
+
     private void downloadArchive(String fileId, long bytes, String sha256, java.nio.file.Path file, Duration timeout) throws IOException {
         // The file subscriber only receives bounded buffers and enforces the expected size before handing them to disk.
         long deadline = System.nanoTime() + (timeout.compareTo(transferTimeout) < 0 ? timeout : transferTimeout).toNanos();

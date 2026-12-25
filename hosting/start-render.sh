@@ -12,4 +12,4 @@ if [ "${QUEST_DATA_DIR:-}" = /var/data ]; then
 fi
 
 exec setpriv --reuid=meyu --regid=meyu --init-groups --no-new-privs \
-    java -Djava.awt.headless=true -jar /app/meyu.jar
+    java -XX:MaxRAMPercentage="${QUEST_HEAP_PERCENT:-45}" -Djava.awt.headless=true -jar /app/meyu.jar

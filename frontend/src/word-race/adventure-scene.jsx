@@ -206,7 +206,7 @@ export function AdventureScene({ avatar, telemetry, reduceMotion, connected, onL
     </div>}
     {entry && (phase === 'STATION_APPROACH' || phase === 'DEPARTING') &&
       <img ref={stationPhoto} className="adventure-station-crossfade" aria-hidden="true" alt=""
-        src={`${adventureArt}${entry.type === 'REPAIR' ? 'repair' : 'fuel'}-station.jpg`} />}
+        src={`${adventureArt}${entry.type === 'REPAIR' ? 'repair' : 'fuel'}-station.webp`} />}
     <h2 id={heading} ref={titleRef} tabIndex={-1}><span aria-live="polite">{title}</span></h2>
     <div className="adventure-road-kart" ref={kart}>
       <AdventureKart avatar={avatar} rear />

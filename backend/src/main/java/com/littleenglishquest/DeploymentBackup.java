@@ -7,6 +7,7 @@ import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -280,14 +281,14 @@ final class DeploymentBackup implements ApplicationRunner {
         var previous = drive.shutdownOwner(parent, renderService);
         if (previous == null || !previous.lineage().equals(lineage(deployment)))
             throw new RoomError(SERVICE_UNAVAILABLE, "SHUTDOWN_ARCHIVE_MISSING");
-        for (var item : drive.shutdownHistory(parent, renderService)) {
+        var shutdowns = drive.shutdownHistory(parent, renderService);
+        for (var item : shutdowns) {
             if (!item.commit().equals(commit) || !item.owner().equals(previous)) continue;
             LOG.info("STARTUP_RECOVERY_SHUTDOWN_BACKUP_SELECTED operation={} bytes={}", item.operation(), item.bytes());
             try {
                 backups.restoreDeployment(item.bytes(), (file, timeout) -> drive.downloadShutdown(item, file, timeout));
             } catch (RuntimeException failure) {
-                if (!java.util.Set.of("CLOUD_BACKUP_INTEGRITY", "BACKUP_INVALID", "BACKUP_CHECKSUM", "BACKUP_VERSION")
-                    .contains(CloudBackupService.failureCode(failure))) throw failure;
+                if (!unusable(failure)) throw failure;
                 LOG.warn("STARTUP_RECOVERY_FAILED operation={} reason={}", item.operation(), CloudBackupService.failureCode(failure));
                 continue;
             }
@@ -297,7 +298,58 @@ final class DeploymentBackup implements ApplicationRunner {
             pruneShutdown(parent, item);
             return;
         }
+        recoverOlder(parent, previous, shutdowns);
+    }
+
+    private record Older(String type, String operation, String backupId, String fileId, Instant snapshotAt, long bytes,
+                         DataBackupService.RemoteArchive source) {}
+
+    /** The last shutdown left no usable copy. This service already ran here, so an older copy beats a site that stays closed. */
+    private void recoverOlder(String parent, GoogleDriveBackupClient.ShutdownOwner previous,
+                              List<GoogleDriveBackupClient.ShutdownArchive> shutdowns) {
+        var copies = new java.util.ArrayList<Older>();
+        for (var item : shutdowns) {
+            if (item.commit().equals(commit) && item.owner().equals(previous)) continue;
+            copies.add(new Older("GRACEFUL_SHUTDOWN", item.operation(), item.backupId(), item.fileId(), item.snapshotAt(), item.bytes(),
+                (file, timeout) -> drive.downloadShutdown(item, file, timeout)));
+        }
+        for (var item : drive.deploymentHistory(parent)) {
+            if (!item.state().equals("RECOVERED")) continue;
+            copies.add(new Older("PRE_DEPLOY", item.operation(), item.backupId(), item.fileId(), Instant.parse(item.createdAt()), item.bytes(),
+                (file, timeout) -> drive.downloadDeployment(item, file, timeout)));
+        }
+        try {
+            String folder = drive.checkFolder();
+            for (var item : drive.history(folder)) {
+                if (!item.verified()) continue;
+                copies.add(new Older("MANUAL", null, null, item.id(), Instant.parse(item.createdAt()), item.bytes(),
+                    (file, timeout) -> drive.downloadBackup(folder, item, file, timeout)));
+            }
+        } catch (RuntimeException failure) {
+            LOG.warn("STARTUP_RECOVERY_MANUAL_BACKUPS_SKIPPED reason={}", CloudBackupService.failureCode(failure));
+        }
+        copies.sort(java.util.Comparator.comparing(Older::snapshotAt).reversed());
+        for (var copy : copies) {
+            try {
+                backups.restoreDeployment(copy.bytes(), copy.source());
+            } catch (RuntimeException failure) {
+                if (!unusable(failure)) throw failure;
+                LOG.warn("STARTUP_RECOVERY_FAILED type={} file={} reason={}", copy.type(), copy.fileId(), CloudBackupService.failureCode(failure));
+                continue;
+            }
+            storage.restoredFrom(copy.snapshotAt());
+            registerShutdownOwner(parent, previous, previous.lineage());
+            recovery = new Recovery("OLDER_BACKUP_RESTORED", commit, copy.operation(), copy.backupId(), copy.fileId());
+            LOG.warn("STARTUP_RECOVERY_OLDER_BACKUP type={} snapshotAt={} bytes={} later edits are missing",
+                copy.type(), copy.snapshotAt(), copy.bytes());
+            return;
+        }
         throw new RoomError(SERVICE_UNAVAILABLE, "SHUTDOWN_ARCHIVE_MISSING");
+    }
+
+    private static boolean unusable(RuntimeException failure) {
+        return java.util.Set.of("CLOUD_BACKUP_INTEGRITY", "BACKUP_INVALID", "BACKUP_CHECKSUM", "BACKUP_VERSION")
+            .contains(CloudBackupService.failureCode(failure));
     }
 
     private void pruneShutdown(String parent, GoogleDriveBackupClient.ShutdownArchive restored) {

@@ -24,7 +24,8 @@ final class CloudBackupService {
     record Status(State configuration, Connection connection, State state, String error, boolean busy, String generation,
                   Long totalBytes, Long uploadedBytes, Result lastSuccess, GoogleDriveBackupClient.Quota quota,
                   boolean quotaStale, List<GoogleDriveBackupClient.Backup> history, int retentionCount,
-                  GoogleDriveBackupClient.DeleteMode retentionMode, String managementError, String managementMessage) {}
+                  GoogleDriveBackupClient.DeleteMode retentionMode, String managementError, String managementMessage,
+                  @JsonFormat(shape = JsonFormat.Shape.STRING) Instant restoredFrom) {}
 
     private final boolean enabled;
     private final DataBackupService backups;
@@ -65,7 +66,7 @@ final class CloudBackupService {
         State config = configuration();
         return new Status(config, connection, config == State.READY ? state : config, error, busy(),
             maintenance.generation(), totalBytes, uploadedBytes, lastSuccess, quota, quotaStale, history,
-            0, retentionMode, managementError, managementMessage);
+            0, retentionMode, managementError, managementMessage, maintenance.restoredFrom());
     }
 
     synchronized Status refresh() {

@@ -34,6 +34,8 @@ import org.springframework.stereotype.Service;
 class CurriculumPdfImports implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(CurriculumPdfImports.class);
     private static final Duration LIFETIME = Duration.ofMinutes(30);
+    // A reviewed import can retain about 70 MB of pictures, so few stay open. Saved imports keep just the cover.
+    private static final int MAX_REVIEWS = 2;
     private static final int MAX_SESSIONS = 4;
     private static final int MAX_TERMS = 800;
     private static final long MAX_SESSION_IMAGE_BYTES = 32L * 1024 * 1024;
@@ -114,13 +116,20 @@ class CurriculumPdfImports implements AutoCloseable {
         Path temporary = null;
         try {
             expireSessions(clock.instant());
-            if (sessions.size() >= MAX_SESSIONS) throw new RoomError(TOO_MANY_REQUESTS, "PDF_BUSY");
+            requireRoom(owner);
             var book = curricula.get(code);
             var terms = terms(book, scope);
             temporary = Files.createTempFile("quest-curriculum-", ".pdf");
             var pdf = new Upload(temporary, copyPdf(input, temporary), maintenance.generation());
             UUID id = UUID.randomUUID();
-            var session = inspect(owner, code, id, pdf, scope, book, terms, null);
+            // Starting over replaces the review this teacher left open, once the new file has arrived.
+            sessions.forEach((old, review) -> {
+                if (review.owner().equals(owner) && review.preview() != null) {
+                    synchronized (review.pdf()) { remove(old, review); }
+                }
+            });
+            requireRoom(owner);
+            var session = HeavyWork.run("PDF_BUSY", () -> inspect(owner, code, id, pdf, scope, book, terms, null));
             sessions.put(id, session);
             temporary = null;
             return session.preview();
@@ -150,7 +159,8 @@ class CurriculumPdfImports implements AutoCloseable {
                 if (currentRevision && scope.equals(session.scope())) {
                     return session.preview().withBackgrounds(session.backgrounds().values().stream().map(Prepared::view).toList());
                 }
-                var next = inspect(owner, code, id, upload, scope, book, terms(book, scope), session);
+                var terms = terms(book, scope);
+                var next = HeavyWork.run("PDF_BUSY", () -> inspect(owner, code, id, upload, scope, book, terms, session));
                 if (currentRevision && !scope.recovery() && !session.scope().recovery()) next = combine(session, next);
                 sessions.put(id, next);
                 return next.preview();
@@ -334,7 +344,7 @@ class CurriculumPdfImports implements AutoCloseable {
                     if (bytes == null) throw bad("PDF_CANDIDATE");
                     requested.put(candidate, bytes);
                 }
-                return prepareBackgrounds(session.backgrounds(), requested, request.strength());
+                return HeavyWork.run("PDF_BUSY", () -> prepareBackgrounds(session.backgrounds(), requested, request.strength()));
             }
         } finally { analyzer.release(); }
     }
@@ -431,7 +441,7 @@ class CurriculumPdfImports implements AutoCloseable {
 
     private byte[] render(Session session, int page, CurriculumPdf.Crop crop) {
         if (page < 1 || page > session.preview().pages()) throw bad("PDF_RANGE");
-        return CurriculumPdf.render(session.pdf().file(), page, crop);
+        return HeavyWork.run("PDF_BUSY", () -> CurriculumPdf.render(session.pdf().file(), page, crop));
     }
 
     byte[] cover(String owner, String code, UUID id) {
@@ -569,6 +579,11 @@ class CurriculumPdfImports implements AutoCloseable {
         var session = require(owner, code, id);
         if (session.preview() == null) throw new RoomError(NOT_FOUND, "PDF_SESSION");
         return session;
+    }
+
+    private void requireRoom(String owner) {
+        long reviews = sessions.values().stream().filter(item -> item.preview() != null && !item.owner().equals(owner)).count();
+        if (reviews >= MAX_REVIEWS || sessions.size() >= MAX_SESSIONS) throw new RoomError(TOO_MANY_REQUESTS, "PDF_BUSY");
     }
 
     private void acquireAnalyzer() {

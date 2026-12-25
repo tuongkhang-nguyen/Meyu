@@ -124,6 +124,7 @@ const messages = {
   RACE_NO_QUESTIONS: 'Các dạng Word Race đã chọn chưa có câu hợp lệ trong bài này. Cô chọn lại dạng thử thách hoặc đổi nội dung.',
   DUPLICATE_PROMPT: 'Hai thẻ có câu đọc giống nhau. Cô hãy đổi câu đọc.',
   IMAGE_FORMAT: 'Hãy chọn một ảnh JPG, PNG hoặc WebP hợp lệ.',
+  IMAGE_BUSY: 'Máy chủ đang xử lý ảnh hoặc PDF khác. Cô chờ một chút rồi thử lại nhé.',
   IMAGE_SIZE: 'Ảnh tải lên cần nhỏ hơn hoặc bằng 5 MB.',
   EXCEL_FORMAT: 'Cô chọn một file Excel .xlsx hợp lệ hoặc tải lại mẫu.',
   EXCEL_TOO_LARGE: 'File Excel quá lớn. Cô chia từ vựng thành các file .xlsx nhỏ hơn, tối đa 5 MB.',

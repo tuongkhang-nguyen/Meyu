@@ -280,8 +280,13 @@ class LessonController {
         return teachers.requireTeacher(request);
     }
 
+    // An image id or derived key always names the same bytes. Only the browser that was allowed to load it keeps a copy.
     static ResponseEntity<FileSystemResource> imageResponse(Path path) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_PNG)
+        return imageResponse(path, CacheControl.maxAge(java.time.Duration.ofDays(7)).cachePrivate().immutable());
+    }
+
+    static ResponseEntity<FileSystemResource> imageResponse(Path path, CacheControl caching) {
+        return ResponseEntity.ok().cacheControl(caching).contentType(MediaType.IMAGE_PNG)
             .header("X-Content-Type-Options", "nosniff").body(new FileSystemResource(path));
     }
 }

@@ -200,7 +200,7 @@
 .catalog-game-art { background: linear-gradient(145deg, var(--brand-soft), var(--line)); }
 [data-tone="honey"] .catalog-game-art { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 31%, var(--surface-raised)), var(--surface-raised)); }
 [data-tone="peach"] .catalog-game-art { background: linear-gradient(145deg, color-mix(in srgb, var(--danger) 15%, var(--surface-raised)), var(--surface-raised)); }
-.catalog-game-art[data-game="WORD_RACE"] { background: #81b47b url('/art/word-race/adventure/valley.jpg') center 53% / cover; }
+.catalog-game-art[data-game="WORD_RACE"] { background: #81b47b url('/art/word-race/adventure/valley.webp') center 53% / cover; }
 .catalog-game-art[data-game="FIND_OBJECTS"] { background: #bdcf9e url('/art/indoor/playroom.svg') center 64% / cover; }
 .catalog-kart { width: 46%; align-self: end; margin-bottom: 2%; }
 .catalog-kart svg { display: block; width: 100%; height: auto; }

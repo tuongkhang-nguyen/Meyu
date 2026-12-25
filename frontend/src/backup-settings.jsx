@@ -227,6 +227,10 @@ function GoogleDriveBackup({ active, estimatedBytes }) {
         <Icon name="retry" size={18} />
       </button>
     </header>
+    {status?.restoredFrom && <p className="ui-feedback" data-tone="warning" role="alert">
+      Máy chủ đã khởi động lại và khôi phục từ bản sao lưu lúc {date.format(new Date(status.restoredFrom))}. Các chỉnh sửa sau thời điểm đó
+      có thể đã mất. Cô kiểm tra lại giáo trình và bài học nhé.
+    </p>}
     {ready && <>
       <div className="backup-drive-overview">
         <section className="backup-storage" aria-label="Dung lượng tài khoản Google">

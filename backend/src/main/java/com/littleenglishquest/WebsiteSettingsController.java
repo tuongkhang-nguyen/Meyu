@@ -36,8 +36,11 @@ class WebsiteSettingsController {
     }
 
     @GetMapping("/logo")
-    ResponseEntity<FileSystemResource> logo() {
-        return LessonController.imageResponse(settings.publicLogo());
+    ResponseEntity<FileSystemResource> logo(@RequestParam(name = "v", defaultValue = "") String version) {
+        var logo = settings.publicLogo();
+        // Without the current version in the address, the same URL can show another logo later.
+        return logo.getFileName().toString().equals(version + ".png") ? LessonController.imageResponse(logo)
+            : LessonController.imageResponse(logo, org.springframework.http.CacheControl.noStore());
     }
 
     @GetMapping("/manage")

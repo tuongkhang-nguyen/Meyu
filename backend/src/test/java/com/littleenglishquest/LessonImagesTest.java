@@ -50,6 +50,37 @@ class LessonImagesTest {
         assertTrue(new Color(image.getRGB(320, 1100)).getBlue() > 200);
     }
 
+    @Test
+    void decodesOnePhotoAtATimeAndReportsABusyServer() throws Exception {
+        var running = new java.util.concurrent.atomic.AtomicInteger();
+        var most = new java.util.concurrent.atomic.AtomicInteger();
+        try (var threads = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int index = 0; index < 4; index++) results.add(threads.submit(() -> HeavyWork.run("IMAGE_BUSY", () -> {
+                most.accumulateAndGet(running.incrementAndGet(), Math::max);
+                try { Thread.sleep(30); } catch (InterruptedException failure) { throw new AssertionError(failure); }
+                return running.decrementAndGet();
+            })));
+            for (var result : results) assertEquals(0, result.get());
+            assertEquals(1, most.get());
+
+            var entered = new java.util.concurrent.CountDownLatch(1);
+            var release = new java.util.concurrent.CountDownLatch(1);
+            var holder = threads.submit(() -> HeavyWork.run("PDF_BUSY", () -> {
+                entered.countDown();
+                try { return release.await(5, java.util.concurrent.TimeUnit.SECONDS); }
+                catch (InterruptedException failure) { throw new AssertionError(failure); }
+            }));
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            var busy = assertThrows(RoomError.class, () -> HeavyWork.run("IMAGE_BUSY", 0, () -> null));
+            assertEquals("IMAGE_BUSY", busy.code);
+            release.countDown();
+            assertTrue(holder.get());
+        }
+        assertThrows(RoomError.class, () -> upload(new byte[] { 1, 2, 3 }, "png"));
+        assertEquals(8, upload(bytes(new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB), "PNG"), "png").getWidth());
+    }
+
     private BufferedImage upload(byte[] data, String extension) throws Exception {
         var images = new LessonImages(storage.toString());
         var picture = images.upload(new MockMultipartFile("image", "photo." + extension, "application/octet-stream", data));

@@ -30,7 +30,7 @@ function ServiceArt({ repair, avatar, animation, complete, progress, mood }) {
   const animateService = animation != null
   return <div className="adventure-service-art" data-repair={repair || undefined} data-serviced={complete || undefined}
     data-service-progress={animateService || undefined} style={{ '--service-dust': 1 - progress }} aria-hidden="true">
-    <img src={`${adventureArt}${repair ? 'repair' : 'fuel'}-station.jpg`} alt="" width="1152" height="864" />
+    <img src={`${adventureArt}${repair ? 'repair' : 'fuel'}-station.webp`} alt="" width="1152" height="864" />
     {!repair && animateService && <svg key={animation} className="adventure-service-tools" viewBox="0 0 400 300">
       <path className="adventure-pump-light" d="M87 122h18v11H87Z" />
       <path className="adventure-hose" d="M121 140C109 198 137 229 188 222S240 201 276 230" />

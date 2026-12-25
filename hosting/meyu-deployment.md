@@ -17,7 +17,7 @@
 
 - Khi backup chưa được xác minh, workflow dừng trước lệnh Render deploy. Khi trạng thái Render hoặc kết quả upload không rõ, giữ khóa ghi và kiểm tra Deploys của dịch vụ cùng log Meyu. Tránh bấm chạy lại hoặc deploy qua Dashboard để vượt qua khóa.
 - Chỉ mở khóa khi đã xác minh Render deploy không còn chạy, phiên bản đích chưa từng nhận traffic và endpoint đang trỏ tới instance nguồn. Khi đó gửi `POST /api/admin/deployment/<target-sha>/release` với header bearer deployment và JSON `{"confirmedInactive":true}`. Meyu đánh dấu bản backup đã hủy và giữ ZIP trên Drive. Dùng commit SHA mới cho lần triển khai tiếp theo.
-- Nếu Render đã báo `live` nhưng chưa có xác nhận recovery đúng ID, giữ nguyên dữ liệu và điều tra. Một lần khởi động mất dữ liệu sau deploy chỉ được khôi phục từ bản shutdown đủ điều kiện. Nếu không có bản phù hợp, Meyu giữ trạng thái chưa sẵn sàng. Dùng cửa sổ bảo trì và bản ZIP đã xác minh để khôi phục thủ công nếu cần.
+- Nếu Render đã báo `live` nhưng chưa có xác nhận recovery đúng ID, giữ nguyên dữ liệu và điều tra. Một lần khởi động mất dữ liệu sau deploy ưu tiên bản shutdown của instance gần nhất. Nếu bản đó thiếu hoặc hỏng, Meyu dùng bản hợp lệ mới nhất trong các bản shutdown cũ, pre-deploy và thủ công, ghi log `STARTUP_RECOVERY_OLDER_BACKUP` và cảnh báo trong phần sao lưu. Nếu không còn bản nào đọc được, Meyu giữ trạng thái chưa sẵn sàng. Dùng cửa sổ bảo trì và bản ZIP đã xác minh để khôi phục thủ công nếu cần.
 
 ## Sao lưu khi nhận SIGTERM
 
@@ -30,6 +30,7 @@
 
 | Biến | Mặc định |
 | --- | --- |
+| `QUEST_HEAP_PERCENT` | 45 (phần trăm RAM dành cho Java heap) |
 | `QUEST_BACKUP_MAX_ARCHIVE_BYTES` | 536870912 (512 MiB). Có thể thử 1073741824 (1 GiB) sau khi đo trên môi trường tương đương. |
 | `QUEST_BACKUP_MAX_UNCOMPRESSED_BYTES` | 2147483648 (2 GiB) |
 | `QUEST_BACKUP_MAX_ENTRIES` | 30000 |

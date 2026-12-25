@@ -80,13 +80,12 @@ class LessonImages {
         if (file.getSize() > MAX_UPLOAD) {
             throw new RoomError(PAYLOAD_TOO_LARGE, "IMAGE_SIZE");
         }
-        byte[] bytes;
-        try (var input = file.getInputStream()) {
-            bytes = input.readNBytes(MAX_UPLOAD + 1);
-        } catch (IOException failure) {
-            throw new RoomError(BAD_REQUEST, "IMAGE_FORMAT");
-        }
+        byte[] bytes = read(file);
         if (bytes.length > MAX_UPLOAD) throw new RoomError(PAYLOAD_TOO_LARGE, "IMAGE_SIZE");
+        return HeavyWork.run("IMAGE_BUSY", () -> normalize(bytes, directory, maxSide));
+    }
+
+    private static UUID normalize(byte[] bytes, Path directory, int maxSide) {
         BufferedImage decoded = decode(bytes);
         int orientation = ImageOrientation.read(bytes);
         int width = decoded.getWidth();
@@ -127,6 +126,14 @@ class LessonImages {
             normalized.flush();
         }
         return id;
+    }
+
+    private static byte[] read(MultipartFile file) {
+        try (var input = file.getInputStream()) {
+            return input.readNBytes(MAX_UPLOAD + 1);
+        } catch (IOException failure) {
+            throw new RoomError(BAD_REQUEST, "IMAGE_FORMAT");
+        }
     }
 
     private static BufferedImage decode(byte[] bytes) {

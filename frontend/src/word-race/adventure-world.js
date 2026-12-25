@@ -27,8 +27,8 @@ let objectAtlas
 export function preloadAdventureArt() {
   if (art.objects) return
   for (const [key, file] of Object.entries({
-    objects: 'road-objects.svg', valley: 'valley.jpg', tree: 'tree.png', fuel: 'fuel-station.jpg', repair: 'repair-station.jpg',
-    trees: 'scenery-trees.png', props: 'scenery-props.png', treasure: 'treasure-chest.svg',
+    objects: 'road-objects.svg', valley: 'valley.webp', tree: 'tree.webp', fuel: 'fuel-station.webp', repair: 'repair-station.webp',
+    trees: 'scenery-trees.webp', props: 'scenery-props.webp', treasure: 'treasure-chest.svg',
     challenges: 'road-challenges.svg',
     animals: 'road-animals.svg', construction: 'construction-vehicles.svg', officer: 'road-officer.svg',
   })) {

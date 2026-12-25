@@ -27,6 +27,7 @@ final class DataMaintenance extends OncePerRequestFilter {
     final Path transaction;
     final Path deploymentBarrier;
     final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
+    private volatile java.time.Instant restoredFrom;
     private volatile boolean startupReady;
     private volatile boolean shuttingDown;
     private volatile String generation = UUID.randomUUID().toString();
@@ -42,6 +43,9 @@ final class DataMaintenance extends OncePerRequestFilter {
     }
     DataMaintenance(String directory) { this(directory, false); }
 
+    /** Set when startup had to use an older backup, so the teacher can be told which edits may be missing. */
+    java.time.Instant restoredFrom() { return restoredFrom; }
+    void restoredFrom(java.time.Instant snapshot) { restoredFrom = snapshot; }
     boolean startupReady() { return startupReady; }
     boolean shuttingDown() { return shuttingDown; }
     void beginShutdown() { shuttingDown = true; }

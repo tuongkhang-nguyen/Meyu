@@ -1424,25 +1424,16 @@ class RoomServiceTest {
     }
 
     @Test
-    void teacherCanPauseAnIntroductionButNotAnActiveSpeakingOrRelayTurn() {
-        var decks = List.of(
-            GameDeck.build(GameDeck.Mode.SAY_IT, 0, FARM.cards(), false),
-            GameDeck.build(GameDeck.Mode.RELAY, 2, List.of(FARM.cards().get(0), FARM.cards().get(1),
-                FARM.cards().get(2), new Lesson.Card("horse", "Ngựa", new Lesson.Picture(Lesson.PictureKind.ANIMAL, "a7"), "")), false));
-        for (GameDeck deck : decks) {
-            String code = ((RoomView.Teacher) rooms.create("teacher", deck, null, null, true)).room().code();
-            rooms.join(code, "an", "rabbit", "An");
-            rooms.join(code, "bao", "duck", "Bảo");
-            var intro = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
-            var paused = (RoomView.Teacher) rooms.setTeacherSpeaking(code, "teacher", true, intro.intro().stepId(),
-                intro.room().pauseVersion());
-            var next = (RoomView.Teacher) rooms.command(code, "teacher", INTRO_NEXT, null, intro.intro().stepId());
-            assertThat(paused.room().teacherSpeaking()).isTrue();
-            assertThat(next.room().teacherSpeaking()).isFalse();
-            var round = (RoomView.Teacher) rooms.command(code, "teacher", SKIP_INTRO, null, next.intro().stepId());
-            assertError("INVALID_STATE", () -> rooms.setTeacherSpeaking(code, "teacher", true,
-                round.round().attemptId(), round.room().pauseVersion()));
-        }
+    void teacherPauseEndsWhenTheIntroductionMovesOn() {
+        String code = ((RoomView.Teacher) rooms.create("teacher", FARM, null, null, true)).room().code();
+        rooms.join(code, "an", "rabbit", "An");
+        rooms.join(code, "bao", "duck", "Bảo");
+        var intro = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        var paused = (RoomView.Teacher) rooms.setTeacherSpeaking(code, "teacher", true, intro.intro().stepId(),
+            intro.room().pauseVersion());
+        var next = (RoomView.Teacher) rooms.command(code, "teacher", INTRO_NEXT, null, intro.intro().stepId());
+        assertThat(paused.room().teacherSpeaking()).isTrue();
+        assertThat(next.room().teacherSpeaking()).isFalse();
     }
 
     @Test
@@ -1632,70 +1623,19 @@ class RoomServiceTest {
     }
 
     @Test
-    void relayNeedsBothPlayersAndKeepsTheSharedBoardAcrossMissions() {
-        var blueImage = UUID.randomUUID();
-        var deck = GameDeck.build(GameDeck.Mode.RELAY, 2, List.of(
-            new Lesson.Card("blue", "", new Lesson.Picture(Lesson.PictureKind.UPLOAD, blueImage.toString()), ""),
-            new Lesson.Card("yellow", "", new Lesson.Picture(Lesson.PictureKind.EMOJI, "🟨"), ""),
-            new Lesson.Card("red", "", new Lesson.Picture(Lesson.PictureKind.EMOJI, "🟥"), ""),
-            new Lesson.Card("green", "", new Lesson.Picture(Lesson.PictureKind.EMOJI, "🟩"), "")), false);
-        String code = ((RoomView.Teacher) rooms.create("teacher", deck, "Lights", "Mai")).room().code();
-        rooms.join(code, "an", "rabbit", "An");
-        assertError("RELAY_NEEDS_PLAYERS", () -> rooms.command(code, "teacher", START, null, null));
-        rooms.join(code, "bao", "chick", "Bảo");
-
-        var started = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
-        var first = started.round();
-        assertThat(started.relay().finder().name()).isEqualTo("An");
-        assertThat(started.relay().receiver().name()).isEqualTo("Bảo");
-        String target = started.prompt().contains("red") ? "red" : "green";
-        var an = (RoomView.Child) rooms.snapshot(code, "an");
-        assertThat(an.relay().canAct()).isTrue();
-        assertThat(an.relay().carried()).isNull();
-        assertThat(an.answer()).isNull();
-        rooms.requireRoundImage(code, "bao", blueImage);
-        assertError("IMAGE_NOT_FOUND", () -> rooms.requireRoundImage(code, "guest", blueImage));
-
-        String right = first.options().stream().filter(id -> first.choiceWords().get(id).equals(target)).findFirst().orElseThrow();
-        String wrong = first.options().stream().filter(id -> !id.equals(right)).findFirst().orElseThrow();
-        assertError("RELAY_WAIT_TURN", () -> rooms.choose(code, "bao", first.roundId(), first.attemptId(), right));
-        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", RELAY_HANDOFF, first.roundId(), first.attemptId()));
-        assertError("RELAY_TRY_AGAIN", () -> rooms.choose(code, "an", first.roundId(), first.attemptId(), wrong));
-        assertThat(rooms.snapshot(code, "teacher")).isEqualTo(started);
-        rooms.choose(code, "an", first.roundId(), first.attemptId(), right);
-        var ready = (RoomView.Child) rooms.snapshot(code, "bao");
-        assertThat(ready.relay().stage()).isEqualTo(RoomView.RelayStage.READY);
-        assertThat(ready.relay().carried().word()).isEqualTo(target);
-        assertThat(ready.relay().canAct()).isFalse();
-        assertError("RELAY_WAIT_TURN", () -> rooms.choose(code, "bao", first.roundId(), first.attemptId(), "left"));
-        assertError("TEACHER_ONLY", () -> rooms.command(code, "an", RELAY_HANDOFF, first.roundId(), first.attemptId()));
-
-        var placing = (RoomView.Teacher) rooms.command(code, "teacher", RELAY_HANDOFF, first.roundId(), first.attemptId());
-        assertThat(placing.prompt()).isEqualTo("Put “" + target + "” next to “blue”.");
-        assertError("RELAY_WAIT_TURN", () -> rooms.choose(code, "an", first.roundId(), first.attemptId(), "left"));
-        assertError("RELAY_TRY_AGAIN", () -> rooms.choose(code, "bao", first.roundId(), first.attemptId(), "right"));
-        var placed = (RoomView.Child) rooms.choose(code, "bao", first.roundId(), first.attemptId(), "left");
-        assertThat(placed.room().state()).isEqualTo(ROUND_REVEALED);
-        assertThat(placed.room().stars()).isEqualTo(1);
-        assertThat(placed.rewards().gameStars()).isEqualTo(2);
-        assertThat(((RoomView.Child) rooms.snapshot(code, "an")).rewards().gameStars()).isEqualTo(2);
-        assertThat(placed.relay().slots().getFirst().placed()).extracting(RoomView.RelayTile::word).containsExactly(target);
-        assertThat(rooms.choose(code, "bao", first.roundId(), first.attemptId(), "left")).isEqualTo(placed);
-
-        var next = (RoomView.Teacher) rooms.command(code, "teacher", NEXT, first.roundId(), first.attemptId());
-        var second = next.round();
-        assertThat(next.relay().finder().name()).isEqualTo("Bảo");
-        assertThat(next.relay().receiver().name()).isEqualTo("An");
-        assertThat(next.relay().slots()).isEqualTo(placed.relay().slots());
-        assertError("STALE_ATTEMPT", () -> rooms.choose(code, "bao", first.roundId(), first.attemptId(), "left"));
-
-        rooms.command(code, "teacher", SKIP_ROUND, second.roundId(), second.attemptId());
-        var finished = (RoomView.Child) rooms.snapshot(code, "an");
-        assertThat(finished.room().state()).isEqualTo(FINISHED);
-        assertThat(finished.result()).isNull();
-        assertThat(finished.relay().slots()).isEqualTo(placed.relay().slots());
-        rooms.requireRoundImage(code, "an", blueImage);
-        assertError("ROOM_FINISHED", () -> rooms.choose(code, "bao", second.roundId(), second.attemptId(), wrong));
+    void retiredGamesCannotOpenARoomOrReplaceTheCurrentGame() {
+        var created = (RoomView.Teacher) rooms.create("teacher", FARM);
+        String code = created.room().code();
+        var retired = List.of(
+            GameDeck.build(GameDeck.Mode.SAY_IT, 0, FARM.cards(), false),
+            GameDeck.build(GameDeck.Mode.RELAY, 2, List.of(FARM.cards().get(0), FARM.cards().get(1), FARM.cards().get(2),
+                new Lesson.Card("horse", "Ngựa", new Lesson.Picture(Lesson.PictureKind.ANIMAL, "a7"), "")), false));
+        for (GameDeck deck : retired) {
+            assertError("GAME_RETIRED", () -> rooms.create("teacher", deck));
+            assertError("GAME_RETIRED", () -> rooms.changeGame(code, "teacher", created.room().gameId(),
+                current -> new RoomService.GameSetup(deck, "Trò cũ", false)));
+        }
+        assertThat(rooms.snapshot(code, "teacher")).isEqualTo(created);
     }
 
     @Test
@@ -1748,59 +1688,6 @@ class RoomServiceTest {
         assertThat(playing.room().state()).isEqualTo(ROUND_OPEN);
         assertThat(playing.round().number()).isEqualTo(1);
         assertThat(playing.room().stars()).isZero();
-    }
-
-    @Test
-    void speakingRoundRewardsTeacherMarksImmediatelyAndKeepsTheAnswerPrivateUntilReveal() {
-        var card = new Lesson.Card("duck", "Vịt", new Lesson.Picture(Lesson.PictureKind.EMOJI, "🦆"), "");
-        var deck = GameDeck.build(GameDeck.Mode.SAY_IT, 0, List.of(card), false);
-        String code = ((RoomView.Teacher) rooms.create("teacher", deck)).room().code();
-        rooms.join(code, "first", "rabbit", "first");
-        rooms.join(code, "second", "cow", "second");
-        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", MARK, null, null, "rabbit", true));
-
-        var initial = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
-        var round = initial.round();
-        assertThat(round.options()).isEmpty();
-        assertThat(round.clue()).isEqualTo("duck");
-        assertError("INVALID_STATE", () -> rooms.choose(code, "first", round.roundId(), round.attemptId(), "spoken-ok"));
-        assertError("CHILD_ONLY", () -> rooms.spoken(code, "teacher", round.roundId(), round.attemptId()));
-        assertError("TEACHER_ONLY", () -> rooms.command(code, "first", MARK, round.roundId(), round.attemptId(), "rabbit", true));
-        assertError("INVALID_REQUEST", () -> rooms.command(code, "teacher", MARK, round.roundId(), round.attemptId(), "rabbit", null));
-        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", NEXT, round.roundId(), round.attemptId()));
-        var ready = (RoomView.Child) rooms.spoken(code, "first", round.roundId(), round.attemptId());
-        assertThat(ready.spokenReady()).isTrue();
-        assertThat(rooms.spoken(code, "first", round.roundId(), round.attemptId())).isEqualTo(ready);
-        rooms.command(code, "teacher", MARK, round.roundId(), round.attemptId(), "rabbit", false);
-
-        var retry = (RoomView.Teacher) rooms.command(code, "teacher", RETRY, round.roundId(), round.attemptId());
-        assertThat(retry.players().getFirst().spokenReady()).isFalse();
-        assertThat(retry.players().getFirst().speakingMark()).isNull();
-        assertError("STALE_ATTEMPT", () -> rooms.spoken(code, "first", round.roundId(), round.attemptId()));
-        assertError("STALE_ATTEMPT", () -> rooms.command(code, "teacher", MARK, round.roundId(), round.attemptId(), "rabbit", true));
-        var attemptId = retry.round().attemptId();
-        rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "rabbit", false);
-        rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "rabbit", true);
-        var marked = (RoomView.Teacher) rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "cow", false);
-        assertThat(marked.room().state()).isEqualTo(ROUND_OPEN);
-        assertThat(marked.players()).extracting(RoomView.Player::speakingMark).containsExactly(true, false);
-        var privateView = (RoomView.Child) rooms.snapshot(code, "first");
-        assertThat(privateView.correct()).isTrue();
-        assertThat(privateView.rewards().gameStars()).isEqualTo(2);
-        assertThat(marked.players().getLast().rewards().gameStars()).isEqualTo(1);
-        assertThat(privateView.selection()).isNull();
-        assertThat(privateView.answer()).isNull();
-
-        var revealed = (RoomView.Teacher) rooms.command(code, "teacher", REVEAL, round.roundId(), attemptId);
-        assertThat(revealed.room().state()).isEqualTo(ROUND_REVEALED);
-        assertThat(revealed.room().stars()).isEqualTo(1);
-        assertThat(((RoomView.Child) rooms.snapshot(code, "first")).correct()).isTrue();
-        assertThat(((RoomView.Child) rooms.snapshot(code, "second")).correct()).isFalse();
-        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", MARK, round.roundId(), attemptId, "cow", true));
-        var report = next(code, revealed).report();
-        assertThat(report.players()).extracting(RoomView.PlayerResult::firstCorrect).containsExactly(1, 0);
-        assertThat(report.players().getFirst().mistakes()).isEmpty();
-        assertThat(report.players().getLast().mistakes()).containsExactly(new RoomView.Word("duck", "Vịt"));
     }
 
     @Test
@@ -2193,9 +2080,10 @@ class RoomServiceTest {
         assertThat(guest.avatars()).isEmpty();
         assertThat(((RoomView.Child) rooms.snapshot(code, "first")).room().state()).isEqualTo(FINISHED);
 
-        var speaking = GameDeck.build(GameDeck.Mode.SAY_IT, 0, FARM.cards().subList(0, 1), false);
+        var meanings = GameDeck.build(GameDeck.Mode.MEANING_WORD, 2, List.of(
+            new Lesson.Card("sunny", "Có nắng", null, ""), new Lesson.Card("rainy", "Có mưa", null, "")), false);
         var lobby = (RoomView.Teacher) rooms.changeGame(code, "teacher", gameId,
-            current -> new RoomService.GameSetup(speaking, "Nói theo", false));
+            current -> new RoomService.GameSetup(meanings, "Thời tiết", false));
         assertThat(lobby.room().code()).isEqualTo(code);
         assertThat(lobby.room().state()).isEqualTo(LOBBY);
         assertThat(lobby.room().gameId()).isNotEqualTo(gameId);
@@ -2211,13 +2099,15 @@ class RoomServiceTest {
         assertThat(((RoomView.Guest) rooms.snapshot(code, "new")).avatars()).contains("rabbit");
         assertError("STALE_GAME", () -> rooms.changeGame(code, "teacher", gameId, current -> current));
         assertError("STALE_GAME", () -> rooms.command(code, "teacher", START, null, null, null, null, gameId));
-        assertError("INVALID_STATE", () -> rooms.choose(code, "first", round.roundId(), round.attemptId(), "duck"));
+        assertError("STALE_ATTEMPT", () -> rooms.choose(code, "first", round.roundId(), round.attemptId(), "duck"));
 
-        var newRound = ((RoomView.Teacher) rooms.command(code, "teacher", START, null, null)).round();
-        var marked = (RoomView.Teacher) rooms.command(code, "teacher", MARK, newRound.roundId(), newRound.attemptId(),
-            lobby.players().getLast().id().toString(), true);
-        assertThat(marked.players()).extracting(RoomView.Player::speakingMark).containsExactly(null, true);
-        var newFinished = next(code, reveal(code, newRound));
+        var newGame = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
+        var newRound = newGame.round();
+        rooms.choose(code, "second", newRound.roundId(), newRound.attemptId(), newRound.options().stream()
+            .filter(option -> newGame.prompt().equals(newRound.labels().get(option))).findFirst().orElseThrow());
+        var newLast = next(code, reveal(code, newRound));
+        var newFinished = (RoomView.Teacher) rooms.command(code, "teacher", SKIP_ROUND,
+            newLast.round().roundId(), newLast.round().attemptId());
         assertThat(newFinished.report().players()).extracting(RoomView.PlayerResult::firstCorrect).containsExactly(0, 1);
         assertThat(newFinished.players()).extracting(player -> player.rewards().sessionStars()).containsExactly(2, 3);
     }

@@ -24,6 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng fontc
 WORKDIR /app
 COPY --from=app-build /build/backend/target/little-english-quest-1.0.0.jar /app/meyu.jar
 COPY hosting/start-render.sh /app/start-render.sh
-ENV SPRING_PROFILES_ACTIVE=production QUEST_DATA_DIR=/var/data
+# Java takes only a quarter of the memory by default: 128 MB of heap on a 512 MB instance.
+ENV SPRING_PROFILES_ACTIVE=production QUEST_DATA_DIR=/var/data QUEST_HEAP_PERCENT=45
 EXPOSE 10000
 ENTRYPOINT ["sh", "/app/start-render.sh"]
