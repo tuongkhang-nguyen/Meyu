@@ -144,6 +144,40 @@ class DataBackupTest {
     }
 
     @Test
+    void restoreKeepsCurrentSettingsThatTheBackupNeverRecorded() throws Exception {
+        var festive = new WebsiteSettings.Look(WebsiteSettings.Theme.CHRISTMAS, WebsiteSettings.Palette.CHRISTMAS, true);
+        var quiet = new WebsiteSettings.Sound(false, false, WebsiteSettings.RewardMotion.LIGHT);
+        for (String kind : List.of("absent", "old", "complete")) {
+            var source = install("settings-source-" + kind);
+            source.lessons.create(new Lesson.Draft("Restored", "", List.of()));
+            if (kind.equals("old")) Files.writeString(source.paths.root.resolve("website-settings.json"),
+                "{\"branding\":{\"name\":\"Old name\",\"welcome\":\"Hi\",\"palette\":\"SKY\"}}");
+            if (kind.equals("complete")) source.settings.saveLook(new WebsiteSettings.Look(
+                WebsiteSettings.Theme.TET, WebsiteSettings.Palette.TET, false));
+            var target = install("settings-target-" + kind);
+            var logo = target.settings.uploadLogo(png(0xff00ffff));
+            target.settings.saveIdentity(new WebsiteSettings.Identity("Current", "Hello", logo));
+            target.settings.saveLook(festive);
+            target.settings.saveSound(quiet);
+            var preview = preview(target, backup(source));
+            assertThat(preview.warnings()).hasSize(kind.equals("complete") ? 0 : 1);
+            var restored = target.service.restore("teacher", preview.token()).settings();
+
+            assertThat(target.lessons.list()).extracting(Lesson.Summary::name).containsExactly("Restored");
+            assertThat(restored.theme()).isEqualTo(kind.equals("complete") ? WebsiteSettings.Theme.TET : WebsiteSettings.Theme.CHRISTMAS);
+            assertThat(restored.sound()).isEqualTo(kind.equals("complete") ? WebsiteSettings.Sound.defaults() : quiet);
+            assertThat(restored.branding().name()).isEqualTo(switch (kind) {
+                case "absent" -> "Current";
+                case "old" -> "Old name";
+                default -> "Meyu";
+            });
+            assertThat(install("settings-target-" + kind).settings.get()).isEqualTo(restored);
+            if (kind.equals("absent")) assertThat(target.settings.publicLogo()).exists();
+            assertThat(backup(target)).isNotEmpty();
+        }
+    }
+
+    @Test
     void failedPostInstallVerificationRollsBackAndInterruptedInstallCanBeRecoveredManually() throws Exception {
         var source = install("source");
         var restored = seed(source);

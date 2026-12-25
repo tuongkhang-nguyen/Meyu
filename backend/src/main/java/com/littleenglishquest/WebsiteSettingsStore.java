@@ -81,6 +81,29 @@ class WebsiteSettingsStore {
         return save(get().withSound(sound));
     }
 
+    /** Fills in the groups a restored backup never recorded, so an older ZIP does not reset them to the defaults. */
+    synchronized WebsiteSettings keepMissing(WebsiteSettings previous, Path previousLogos, Recorded recorded) throws IOException {
+        var next = get();
+        if (!recorded.identity()) {
+            UUID logo = previous.branding().logoId();
+            if (logo != null && !LessonImages.exists(logos, logo) && LessonImages.exists(previousLogos, logo)) {
+                Files.createDirectories(logos);
+                Files.copy(LessonImages.imagePath(previousLogos, logo), LessonImages.imagePath(logos, logo));
+            }
+            next = next.withIdentity(new WebsiteSettings.Identity(previous.branding().name(), previous.branding().welcome(),
+                logo != null && LessonImages.exists(logos, logo) ? logo : null));
+        }
+        if (!recorded.look()) next = next.withLook(previous.look());
+        if (!recorded.sound()) next = next.withSound(previous.sound());
+        return save(next);
+    }
+
+    /** Which settings groups a backup contains. */
+    record Recorded(boolean identity, boolean look, boolean sound) {
+        static final Recorded NONE = new Recorded(false, false, false);
+        boolean complete() { return identity && look && sound; }
+    }
+
     Path privateLogo(UUID id) {
         return LessonImages.requireImage(logos, id);
     }

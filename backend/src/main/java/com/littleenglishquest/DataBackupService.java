@@ -278,10 +278,13 @@ final class DataBackupService {
                 var manifest = archive.extract(upload, stage, check);
                 Files.delete(upload);
                 preview = ticket(owner, dir, name, manifest);
-                var warnings = version.equals(manifest.applicationVersion()) ? List.<String>of()
-                    : List.of("Bản sao lưu được tạo trên phiên bản Meyu khác. Định dạng vẫn tương thích.");
+                var warnings = new ArrayList<String>();
+                if (!version.equals(manifest.applicationVersion()))
+                    warnings.add("Bản sao lưu được tạo trên phiên bản Meyu khác. Định dạng vẫn tương thích.");
+                if (!recordedSettings(stage).complete())
+                    warnings.add("Bản sao lưu này thiếu một số cài đặt website. Meyu sẽ giữ cài đặt hiện tại cho phần còn thiếu.");
                 return new Preview(preview.token(), name, manifest.createdAt(), manifest.applicationVersion(),
-                    preview.expiresAt(), manifest.counts(), true, warnings);
+                    preview.expiresAt(), manifest.counts(), true, List.copyOf(warnings));
             } finally {
                 if (preview == null) cleanup(dir);
             }
@@ -317,11 +320,28 @@ final class DataBackupService {
         });
     }
 
+    private WebsiteSettingsStore.Recorded recordedSettings(Path stage) throws IOException {
+        Path file = stage.resolve("website-settings.json");
+        if (Files.notExists(file, NOFOLLOW_LINKS)) return WebsiteSettingsStore.Recorded.NONE;
+        var values = archive.read(file, tools.jackson.databind.JsonNode.class);
+        var sound = values.path("sound");
+        return new WebsiteSettingsStore.Recorded(true, values.hasNonNull("theme"),
+            sound.hasNonNull("effects") && sound.hasNonNull("music") && sound.hasNonNull("rewardMotion"));
+    }
+
+    private WebsiteSettings savedSettings() {
+        if (Files.notExists(maintenance.root.resolve("website-settings.json"), NOFOLLOW_LINKS)) return null;
+        try { return settings.get(); }
+        catch (RoomError unreadable) { return null; } // Damaged settings must not block a restore.
+    }
+
     private Restored replace(Ticket ticket, Runnable check) throws IOException {
+        Path stage = ticket.path().resolve("data");
+        var recorded = recordedSettings(stage);
+        var previous = recorded.complete() ? null : savedSettings();
         Path tx = Files.createDirectory(maintenance.transaction);
         try {
             Path old = Files.createDirectory(tx.resolve("old"));
-            Path stage = ticket.path().resolve("data");
             maintenance.rotateGeneration();
             for (String name : REPLACED) {
                 check.run();
@@ -334,7 +354,8 @@ final class DataBackupService {
             }
             archive.verifyInstalled(maintenance.root, ticket.manifest(), check);
             invalidateCaches();
-            WebsiteSettings restored = settings.get();
+            WebsiteSettings restored = previous == null ? settings.get()
+                : settings.keepMissing(previous, old.resolve("website-logos"), recorded);
             check.run();
             Files.createFile(tx.resolve("committed"));
             try { retireTransaction(); }

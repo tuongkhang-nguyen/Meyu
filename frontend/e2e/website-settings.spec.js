@@ -245,3 +245,15 @@ test('a pupil gets the sound chosen for the room and cannot turn it off', async 
     await child.close()
   }
 })
+
+test('the saved theme appears after the server recovers from a failed first read', async ({ page }) => {
+  let reads = 0
+  await page.route('**/api/website-settings', async route => {
+    if (++reads <= 2) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"BACKUP_BUSY"}' })
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ name: 'Meyu', welcome: 'Hi', logoUrl: null,
+      palette: 'CHRISTMAS', theme: 'CHRISTMAS', reduceMotion: false, sound: { effects: true, music: true, rewardMotion: 'FULL' } }) })
+  })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-website-palette', 'GARDEN')
+  await expect(page.locator('html')).toHaveAttribute('data-website-palette', 'CHRISTMAS', { timeout: 15_000 })
+})

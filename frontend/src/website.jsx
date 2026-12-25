@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { BRAND_NAME } from './brand.js'
 import { lessonGameGroups, lessonRoomDefaults } from './lesson.js'
 import { useRouteUrl } from './navigation.js'
@@ -15,20 +15,30 @@ const Branding = createContext(defaultBranding)
 
 export function WebsiteBrandingProvider({ children }) {
   const [branding, setBranding] = useState(defaultBranding)
+  const reading = useRef(null)
   const pathname = useRouteUrl().split('?')[0]
   useEffect(() => {
     const controller = new AbortController()
+    let timer
+    let delay = 2000
+    const stop = () => { controller.abort(); clearTimeout(timer); window.removeEventListener('online', readBrand) }
+    reading.current = stop
     async function readBrand() {
       window.removeEventListener('online', readBrand)
+      clearTimeout(timer)
       try {
         const appearance = await fetchJson(endpoint, undefined, controller.signal)
         if (!controller.signal.aborted) setBranding(appearance)
       } catch {
-        if (!controller.signal.aborted) window.addEventListener('online', readBrand)
+        // The server may still be waking up or restoring a backup. Without a retry the default theme would stay.
+        if (controller.signal.aborted) return
+        window.addEventListener('online', readBrand)
+        timer = setTimeout(readBrand, delay)
+        delay = Math.min(delay * 2, 30_000)
       }
     }
     void readBrand()
-    return () => { controller.abort(); window.removeEventListener('online', readBrand) }
+    return stop
   }, [])
   useEffect(() => {
     const inRoom = roomRoute(pathname)
@@ -36,6 +46,7 @@ export function WebsiteBrandingProvider({ children }) {
     document.documentElement.toggleAttribute('data-reduce-motion', !inRoom && Boolean(branding.reduceMotion))
   }, [pathname, branding.palette, branding.reduceMotion])
   function applySettings({ branding: { name, welcome, logoId, palette }, theme, reduceMotion, sound }) {
+    reading.current?.() // A slower first read must not replace these newer settings.
     setBranding({ name, welcome, logoUrl: logoId ? endpoint + '/logo?v=' + logoId : null, palette, theme, reduceMotion, sound })
   }
   return <Branding.Provider value={{ ...branding, applySettings }}>
