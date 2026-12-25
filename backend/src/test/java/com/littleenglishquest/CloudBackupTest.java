@@ -462,7 +462,7 @@ class CloudBackupTest {
         String source = "1".repeat(40), target = "2".repeat(40);
         var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(GoogleDriveBackupClient.class);
         // "publish" loses the READY acknowledgement after Drive has already stored it.
-        for (var mode : List.of("list", "publish", "permanent")) {
+        for (var mode : List.of("quota", "publish", "permanent", "uncertain")) {
             var logs = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
             logs.start();
             logger.addAppender(logs);
@@ -474,23 +474,34 @@ class CloudBackupTest {
                 cloud.handoffWaits = List.of(Duration.ofMillis(5), Duration.ofMillis(5));
                 var deployment = deployment(setup, cloud, drive, source, false);
                 try {
-                    remote.outagePath = "/drive/v3/files/root";
+                    remote.outagePath = "/drive/v3/about";
                     // Five rejections exceed the client's own four attempts.
-                    remote.outages.set(mode.equals("publish") ? 4 : 5);
+                    remote.outages.set(mode.equals("publish") ? 4 : mode.equals("uncertain") ? 99 : 5);
                     remote.outageAfterCommit = mode.equals("publish");
+                    if (mode.equals("uncertain")) {
+                        remote.outagePath = "/drive/v3/files/backup-1";
+                        remote.outageMethod = "PATCH";
+                    }
                     if (mode.equals("permanent")) { remote.outageStatus = 404; remote.outageReason = "notFound"; }
                     deployment.prepare(target);
                     var result = deploymentFinished(deployment, target);
                     var messages = logs.list.stream().map(event -> event.getFormattedMessage()).toList();
-                    if (mode.equals("permanent")) {
+                    if (mode.equals("uncertain")) {
+                        // The ZIP reached Drive, so writes stay locked until the archive is explicitly disarmed.
                         assertThat(result.error()).isEqualTo("CLOUD_BACKUP_REMOTE");
-                        assertThat(remote.outages.get()).isEqualTo(4);
                         assertThat(setup.maintenance().deploymentLocked()).isTrue();
-                        assertThat(messages).containsExactly(
-                            "Google Drive rejected a request (call=api method=GET status=404 reason=notFound)");
                         remote.outages.set(0);
                         deployment.release(target, true);
                         assertThat(setup.maintenance().deploymentLocked()).isFalse();
+                        continue;
+                    }
+                    if (mode.equals("permanent")) {
+                        assertThat(result.error()).isEqualTo("CLOUD_BACKUP_REMOTE");
+                        assertThat(remote.outages.get()).isEqualTo(4);
+                        assertThat(setup.maintenance().deploymentLocked()).isFalse();
+                        assertThat(messages).containsExactly(
+                            "Google Drive rejected a request (call=api method=GET status=404 reason=notFound)");
+                        remote.outages.set(0);
                         deployment.prepare(target);
                         assertThat(deploymentFinished(deployment, target).state()).isEqualTo("VERIFIED");
                     } else {
@@ -891,7 +902,7 @@ class CloudBackupTest {
         private Map<String, Object> systemFolder() {
             return Map.of("id", "system", "name", "Meyu-auto-backup", "mimeType", "application/vnd.google-apps.folder",
                 "ownedByMe", true, "shared", false, "trashed", false, "capabilities", Map.of("canAddChildren", true),
-                "parents", List.of("root-id"), "appProperties", systemProperties);
+                "appProperties", systemProperties);
         }
 
         private void addBackup(String id) {
@@ -925,7 +936,7 @@ class CloudBackupTest {
                     else if (!"fields=storageQuota".equals(exchange.getRequestURI().getQuery())) reply(exchange, 400, Map.of());
                     else reply(exchange, 200, Map.of("storageQuota", quota));
                 } else if (path.equals("/drive/v3/files/root")) {
-                    reply(exchange, 200, Map.of("id", "root-id"));
+                    reply(exchange, 404, Map.of()); // What Google answers with the drive.file scope.
                 } else if (path.equals("/drive/v3/files/system")) {
                     if (method.equals("PATCH")) {
                         var properties = json.readTree(exchange.getRequestBody().readAllBytes()).path("appProperties");

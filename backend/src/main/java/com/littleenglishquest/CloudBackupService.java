@@ -284,13 +284,19 @@ final class CloudBackupService {
                 throw new RoomError(org.springframework.http.HttpStatus.CONFLICT, "DEPLOYMENT_EMPTY_SOURCE");
             long size = Files.size(snapshot.path());
             long started = System.nanoTime();
-            String parent = patiently(started, () -> drive.systemFolder(true));
-            for (var item : patiently(started, () -> drive.deploymentHistory(parent))) {
-                if ("READY".equals(item.state()) || item.target().equals(target) && !"UPLOADING".equals(item.state()))
-                    throw new RoomError(org.springframework.http.HttpStatus.CONFLICT, "DEPLOYMENT_ARCHIVE_PENDING");
+            final String parent;
+            try {
+                parent = patiently(started, () -> drive.systemFolder(true));
+                for (var item : patiently(started, () -> drive.deploymentHistory(parent))) {
+                    if ("READY".equals(item.state()) || item.target().equals(target) && !"UPLOADING".equals(item.state()))
+                        throw new RoomError(org.springframework.http.HttpStatus.CONFLICT, "DEPLOYMENT_ARCHIVE_PENDING");
+                }
+                var available = patiently(started, drive::quota).available();
+                if (available != null && size > available) throw new GoogleDriveBackupClient.Failure("CLOUD_BACKUP_QUOTA");
+            } catch (GoogleDriveBackupClient.Failure failure) {
+                // No archive was sent, so the outcome is certain and the caller can lift the write lock.
+                throw new RoomError(org.springframework.http.HttpStatus.BAD_GATEWAY, failure.code);
             }
-            var available = patiently(started, drive::quota).available();
-            if (available != null && size > available) throw new GoogleDriveBackupClient.Failure("CLOUD_BACKUP_QUOTA");
             var archive = new GoogleDriveBackupClient.Archive(UUID.randomUUID(), snapshot, size, snapshot.sha256(), snapshot.md5());
             var uploaded = patiently(started, () -> drive.uploadDeployment(archive, parent, source, target));
             return patiently(started, () -> drive.publishDeployment(parent, uploaded));

@@ -157,36 +157,34 @@ final class GoogleDriveBackupClient {
     }
 
     synchronized String systemFolder(boolean create) {
-        String root = read(requireSuccess(call("GET", api("/drive/v3/files/root?fields=id"), EMPTY, Map.of())))
-            .path("id").asText("");
-        if (!validId(root)) throw new Failure("CLOUD_BACKUP_FOLDER");
-        String fields = FOLDER_FIELDS + ",parents";
-        String query = "trashed = false and 'me' in owners and '" + root + "' in parents and mimeType = '" + FOLDER_TYPE
+        // The drive.file scope cannot read My Drive's root (404), so the private tag identifies the folder, not its location.
+        String fields = FOLDER_FIELDS;
+        String query = "trashed = false and 'me' in owners and mimeType = '" + FOLDER_TYPE
             + "' and appProperties has { key='meyuResource' and value='" + SYSTEM_FOLDER_TAG + "' }";
         var listed = read(requireSuccess(call("GET", api("/drive/v3/files?spaces=drive&pageSize=2&q=" + encode(query)
             + "&fields=" + encode("nextPageToken,incompleteSearch,files(" + fields + ")")), EMPTY, Map.of())));
         var matches = listed.path("files");
         if (!matches.isArray() || matches.size() > 1 || listed.path("incompleteSearch").asBoolean()
             || !listed.path("nextPageToken").asText("").isEmpty()) throw new Failure("CLOUD_BACKUP_FOLDER");
-        if (matches.size() == 1) return systemFolderId(matches.get(0), root);
+        if (matches.size() == 1) return systemFolderId(matches.get(0));
         if (!create) return null;
         if (pendingSystemFolder == null) pendingSystemFolder = generateId();
         String id = pendingSystemFolder;
         var response = call("POST", api("/drive/v3/files?fields=" + encode(fields)),
-            body(Map.of("id", id, "name", SYSTEM_FOLDER, "mimeType", FOLDER_TYPE, "parents", List.of(root),
+            body(Map.of("id", id, "name", SYSTEM_FOLDER, "mimeType", FOLDER_TYPE,
                 "appProperties", Map.of("meyuResource", SYSTEM_FOLDER_TAG))), Map.of("Content-Type", "application/json"));
         var value = response.statusCode() == 409 ? metadata(id, fields) : read(requireSuccess(response));
         if (value == null || !id.equals(value.path("id").asText())) throw new Failure("CLOUD_BACKUP_FOLDER");
-        String result = systemFolderId(value, root);
+        String result = systemFolderId(value);
         pendingSystemFolder = null;
         return result;
     }
 
-    private static String systemFolderId(JsonNode value, String root) {
+    private static String systemFolderId(JsonNode value) {
         String id = value.path("id").asText("");
         if (!validId(id) || !privateFile(value) || !SYSTEM_FOLDER.equals(value.path("name").asText())
-            || !FOLDER_TYPE.equals(value.path("mimeType").asText()) || !root.equals(value.path("parents").path(0).asText())
-            || value.path("parents").size() != 1 || !value.path("capabilities").path("canAddChildren").asBoolean()
+            || !FOLDER_TYPE.equals(value.path("mimeType").asText())
+            || !value.path("capabilities").path("canAddChildren").asBoolean()
             || !SYSTEM_FOLDER_TAG.equals(value.path("appProperties").path("meyuResource").asText()))
             throw new Failure("CLOUD_BACKUP_FOLDER");
         return id;

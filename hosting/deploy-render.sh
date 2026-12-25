@@ -39,7 +39,7 @@ temporary_error() { [[ "$1" =~ ^CLOUD_BACKUP_(REMOTE|NETWORK|TIMEOUT)$ ]]; }
 # Meyu refuses to dispatch a FAILED backup, so this workflow cannot have deployed that commit.
 # Also rule out a deploy started from the Render dashboard before unlocking the running instance.
 release_failed() {
-  local commit=$1 try
+  local commit=$1 try reply
   read_from "$RENDER_API_KEY" "$render/deploys?limit=100" | jq -e --arg sha "$commit" '
     [.[] | (.deploy // .) | select(.commit.id == $sha)
       | select(.status | IN("build_failed", "update_failed", "pre_deploy_failed", "canceled", "deactivated") | not)]
@@ -47,13 +47,16 @@ release_failed() {
     fail "Render has an active deploy of $commit. Meyu stays write-locked; inspect Render before releasing it."
   for try in 1 2 3 4 5 6; do
     ask_meyu --request POST --header 'Content-Type: application/json' --data '{"confirmedInactive":true}' "$meyu/$commit/release"
+    reply="HTTP $http, $(meyu_error)"
     [[ "$http" == 204 ]] && { echo "Released the write lock of the failed backup $commit."; return; }
+    # Meyu denies this for a FAILED backup only when it already lifted the lock itself.
+    [[ "$http" == 409 && "$(meyu_error)" == DEPLOYMENT_RELEASE_DENIED ]] && return
     # The release may have succeeded even though its response was lost.
     ask_meyu "$meyu/$commit/backup"
     [[ "$http" == 404 && "$(meyu_error)" == DEPLOYMENT_UNKNOWN ]] && return
     sleep 20
   done
-  fail "Could not release the write lock of $commit (HTTP $http, $(meyu_error)). Do not restart Render; run this workflow again later."
+  fail "Could not release the write lock of $commit (release answered $reply). HTTP 500 usually means Google Drive rejected Meyu. Do not restart Render; run hosting/Test-GoogleDrive.ps1 to see why."
 }
 
 # An earlier run may have left the running instance locked by its failed backup.
