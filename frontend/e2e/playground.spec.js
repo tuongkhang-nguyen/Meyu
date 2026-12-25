@@ -136,7 +136,7 @@ test('Magic Playground previews curriculum and saved images without opening a ro
     })).json()
     const firstAsset = prepared[images[0].id].key
     if (firstAsset) await page.route('**/images/objects/' + firstAsset, route => route.abort('failed'))
-    await page.getByRole('link', { name: 'Đổi nguồn' }).click()
+    await page.getByRole('navigation', { name: 'Đường dẫn buổi học' }).getByRole('link', { name: 'Bắt đầu buổi học' }).click()
     await page.getByRole('link', { name: 'Dùng bài học của tôi' }).click()
     await page.getByRole('link', { name: /^My Playground cards/ }).click()
     await expect(page.getByText('3 từ có ảnh hợp lệ', { exact: true })).toBeVisible()

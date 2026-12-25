@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Icon } from './art.jsx'
-import { playTone, unlockEffects, watchEffects } from './audio-effects.js'
+import { playTone, restoreEffects, unlockEffects, watchEffects } from './audio-effects.js'
 import { messageFor } from './room.js'
-import { isSpeechSupported, prepareSpeechVoices, speak } from './speech.js'
+import { cancelSpeech, isSpeechSupported, prepareSpeechVoices, speak } from './speech.js'
 
 const GameAudio = createContext(null)
 
@@ -10,6 +10,17 @@ export function AudioProvider({ children, muted = false }) {
   const [effects, setEffects] = useState(null)
   useEffect(prepareSpeechVoices, [])
   useEffect(() => watchEffects(setEffects), [])
+  useEffect(() => {
+    const restore = () => { if (!document.hidden) restoreEffects() }
+    document.addEventListener('visibilitychange', restore)
+    window.addEventListener('focus', restore)
+    window.addEventListener('pagehide', cancelSpeech)
+    return () => {
+      document.removeEventListener('visibilitychange', restore)
+      window.removeEventListener('focus', restore)
+      window.removeEventListener('pagehide', cancelSpeech)
+    }
+  }, [])
   useEffect(() => {
     if (muted) return
     function arm(event) {

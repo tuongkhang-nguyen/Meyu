@@ -3,10 +3,14 @@ package com.littleenglishquest;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
@@ -34,7 +38,40 @@ final class RaceSpeech {
         $stream.Dispose()
         """;
 
+    private static final int CACHED_WORDS = 32;
+    private static final Map<String, byte[]> CACHE = new LinkedHashMap<>(16, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) { return size() > CACHED_WORDS; }
+    };
+
+    /** Safari reads one clip through several range requests, so recent words are kept instead of being spoken again. */
     static byte[] wave(String word) {
+        synchronized (CACHE) {
+            byte[] cached = CACHE.get(word);
+            if (cached != null) return cached;
+        }
+        byte[] wave = withActualSizes(synthesize(word));
+        synchronized (CACHE) { CACHE.put(word, wave); }
+        return wave;
+    }
+
+    /** espeak writes placeholder lengths when streaming to stdout, which strict players such as Safari can reject. */
+    static byte[] withActualSizes(byte[] wave) {
+        var buffer = ByteBuffer.wrap(wave).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.putInt(4, wave.length - 8);
+        for (int at = 12; at + 8 <= wave.length;) {
+            int size = buffer.getInt(at + 4);
+            int available = wave.length - at - 8;
+            if (new String(wave, at, 4, StandardCharsets.US_ASCII).equals("data")) {
+                if (size < 0 || size > available) buffer.putInt(at + 4, available);
+                break;
+            }
+            if (size < 0 || size >= available) break;
+            at += 8 + size + (size & 1);
+        }
+        return wave;
+    }
+
+    private static byte[] synthesize(String word) {
         if (!SPEECH_SLOTS.tryAcquire()) throw unavailable();
         try {
             var text = word.getBytes(StandardCharsets.UTF_8);

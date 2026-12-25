@@ -9,14 +9,17 @@ const art = {}
 const tiles = { CONE: 0, CRATE: 1, ROCK: 2, TIRES: 3, PUDDLE: 4, BALL: 5, BUBBLE: 6, WORK_SIGN: 7,
   STAR: 8, MINI_FUEL: 9, NITRO: 10, LEAVES: 11, MINI_REPAIR: 12 }
 const floating = new Set(['STAR', 'MINI_FUEL', 'MINI_REPAIR', 'NITRO', 'BUBBLE'])
-// Reference heights over the same ground plane, from verge details to buildings.
-const roadsideHeight = { flower: .081, shrub: .19, sign: .26, tree: .67, cottage: .74, windmill: 1.3 }
+// Heights in lane widths, so every prop keeps its proportion to the kart at any depth.
+const roadsideHeight = { flower: .11, shrub: .29, fence: .19, pennant: .42, sign: .50, lamp: .95, cottage: 1.70, windmill: 2.9 }
+// Sheet order: oak, pine, poplar, blossom, apple, willow. The single-image tree is -1.
+const treeHeight = { [-1]: 1.45, 0: 1.50, 1: 1.80, 2: 1.75, 3: 1.18, 4: 1.12, 5: 1.35 }
+// Each stretch of the journey has its own light, grass and planting.
 const zones = [
-  { from: 0, trees: [-1, 0, 3, 4], canopy: .34, tint: [186, 218, 111] },
-  { from: .22, trees: [1, -1, 2], canopy: .72, tint: [103, 166, 123] },
-  { from: .43, trees: [5, 2, -1], canopy: .49, tint: [111, 195, 159] },
-  { from: .64, trees: [4, 0, 2], canopy: .31, tint: [204, 199, 107] },
-  { from: .84, trees: [3, 4, 0], canopy: .28, tint: [193, 210, 132] },
+  { from: 0, trees: [-1, 0, 3, 4], canopy: .42, grass: [[158, 220, 74], [139, 206, 60]], mood: [255, 246, 190, 0] },
+  { from: .22, trees: [1, -1, 2], canopy: .80, grass: [[112, 196, 86], [94, 180, 76]], mood: [120, 226, 214, .14] },
+  { from: .43, trees: [5, 2, -1], canopy: .52, grass: [[134, 214, 108], [114, 200, 96]], mood: [140, 220, 255, .12] },
+  { from: .64, trees: [4, 0, 2], canopy: .40, grass: [[214, 224, 82], [198, 211, 64]], mood: [255, 214, 120, .22] },
+  { from: .84, trees: [3, 4, 3], canopy: .56, grass: [[170, 216, 104], [152, 203, 88]], mood: [255, 168, 190, .24] },
 ]
 export const adventureMilestones = [.25, .50, .75, .90]
 let objectAtlas
@@ -25,9 +28,9 @@ export function preloadAdventureArt() {
   if (art.objects) return
   for (const [key, file] of Object.entries({
     objects: 'road-objects.svg', valley: 'valley.jpg', tree: 'tree.png', fuel: 'fuel-station.jpg', repair: 'repair-station.jpg',
-    trees: 'scenery-trees.png', props: 'scenery-props.png', cloud: 'scenery-cloud.png', treasure: 'treasure-chest.svg',
+    trees: 'scenery-trees.png', props: 'scenery-props.png', treasure: 'treasure-chest.svg',
     challenges: 'road-challenges.svg',
-    families: 'road-animal-families.svg', construction: 'construction-vehicles.svg',
+    animals: 'road-animals.svg', construction: 'construction-vehicles.svg', officer: 'road-officer.svg',
   })) {
     const image = new Image()
     image.decoding = 'async'
@@ -96,63 +99,119 @@ function blendToZone(progress, index) {
   return clamp((progress - zones[index].from + .035) / .07)
 }
 
+function mix(from, to, amount) {
+  return from.map((value, index) => value + (to[index] - value) * amount)
+}
+
+const rgb = (color, alpha = 1) => `rgba(${color.slice(0, 3).map(Math.round).join(',')},${alpha})`
+
+function landscapeAt(progress) {
+  const next = zones.findIndex(zone => zone.from > progress + .035)
+  const index = next < 0 ? zones.length - 1 : Math.max(0, next - 1)
+  const before = zones[Math.max(0, index - 1)]
+  const blend = index === 0 ? 1 : blendToZone(progress, index)
+  return {
+    light: mix(before.grass[0], zones[index].grass[0], blend),
+    dark: mix(before.grass[1], zones[index].grass[1], blend),
+    mood: mix(before.mood, zones[index].mood, blend),
+  }
+}
+
 function paintEnvironment(ctx, w, h, distance, finish, clock, gradients) {
   ctx.fillStyle = gradients.sky
   ctx.fillRect(0, 0, w, h)
   if (drawable(art.valley)) {
     const scale = Math.max(w * 1.09 / art.valley.naturalWidth, h * .63 / art.valley.naturalHeight)
     const width = art.valley.naturalWidth * scale
-    const height = art.valley.naturalHeight * scale
+    // Wide roads would crop the sky away, so the backdrop height is capped.
+    const height = Math.min(art.valley.naturalHeight * scale, h * .66)
     const left = (w - width) * (.5 + Math.sin(distance / 1380) * .27)
-    ctx.drawImage(art.valley, left, -h * .025, width, height)
+    // The painted meadow meets the ground plane at the horizon on every screen shape.
+    ctx.drawImage(art.valley, left, h * .405 - height * .68, width, height)
   }
-  if (drawable(art.cloud)) {
-    ctx.globalAlpha = .78
-    for (let i = 0; i < 3; i++) {
-      const x = ((.06 + i * .43 + clock * .000003 * (i + 1) + distance * .000021) % 1.35 - .23) * w
-      const y = h * [.035, .092, .055][i]
-      const width = Math.min(w * .22, h * .44) * (.78 + i * .12)
-      ctx.drawImage(art.cloud, x, y, width, width * art.cloud.naturalHeight / art.cloud.naturalWidth)
-    }
-    ctx.globalAlpha = 1
+  const { light, dark, mood } = landscapeAt(distance / finish)
+  if (mood[3] > .005) {
+    ctx.fillStyle = gradient(ctx, 0, h * .44, [0, rgb(mood, mood[3] * .55)], [1, rgb(mood, mood[3])])
+    ctx.fillRect(0, 0, w, h * .44)
   }
+  paintBalloons(ctx, w, h, clock)
   paintBirds(ctx, w, h, clock)
-  ctx.fillStyle = gradients.meadow
-  ctx.fillRect(0, h * .46, w, h * .54)
-  const progress = distance / finish
-  const next = zones.findIndex(zone => zone.from > progress + .035)
-  const index = next < 0 ? zones.length - 1 : Math.max(0, next - 1)
-  const blend = index === 0 ? 1 : blendToZone(progress, index)
-  const tint = zones[index].tint.map((channel, i) => Math.round(channel * blend + zones[Math.max(0, index - 1)].tint[i] * (1 - blend)))
-  const drift = Math.sin(distance / 1040) * .035
-  ctx.fillStyle = gradients.haze
-  ctx.fillRect(0, h * .27, w, h * .19)
-  for (const side of [-1, 1]) {
-    ctx.save()
-    if (side === 1) {
-      ctx.translate(w, 0)
-      ctx.scale(-1, 1)
-    }
-    ctx.fillStyle = '#79b68b'
-    ctx.beginPath()
-    ctx.moveTo(0, h * (.32 + drift * side))
-    ctx.bezierCurveTo(w * .15, h * .28, w * .31, h * .47, w * .53, h * .383)
-    ctx.lineTo(w * .53, h * .64)
-    ctx.lineTo(0, h * .64)
-    ctx.fill()
-    ctx.fillStyle = gradients.slope
-    ctx.beginPath()
-    ctx.moveTo(0, h * (.415 - drift * side))
-    ctx.bezierCurveTo(w * .14, h * .347, w * .28, h * .51, w * .49, h * .39)
-    ctx.lineTo(w * .49, h)
-    ctx.lineTo(0, h)
-    ctx.fill()
-    ctx.fillStyle = `rgba(${tint.join(',')},.26)`
-    ctx.fill()
-    ctx.restore()
+  paintGround(ctx, w, h, distance, light, dark)
+}
+
+function paintGround(ctx, w, h, distance, light, dark) {
+  ctx.fillStyle = gradient(ctx, h * .375, h * .45, [0, rgb(light, 0)], [1, rgb(light)])
+  ctx.fillRect(0, h * .375, w, h * .075)
+  ctx.fillStyle = rgb(light)
+  ctx.fillRect(0, h * .449, w, h * .551)
+  // Mown stripes travel with the road and make its speed readable.
+  const band = 46
+  for (let i = Math.floor(distance / band); i * band < distance + sight; i++) {
+    if (i % 2) continue
+    const far = projectRoad(distance, 1, Math.min(sight, (i + 1) * band - distance))
+    const near = projectRoad(distance, 1, Math.max(-19, i * band - distance))
+    ctx.fillStyle = rgb(dark, clamp(near.scale * 5))
+    ctx.fillRect(0, far.y * h, w, (near.y - far.y) * h)
   }
-  const river = blendToZone(progress, 2) * (1 - blendToZone(progress, 3))
-  if (river > 0) paintRiver(ctx, w, h, distance, clock, river)
+  ctx.lineCap = 'round'
+  for (let i = Math.floor(distance / 13); i * 13 < distance + sight * .72; i++) {
+    for (const side of [-1, 1]) {
+      const seed = i * 307 + side * 59
+      const point = projectRoad(distance, 1 + side * (1.9 + random(seed) * 4.4), i * 13 - distance)
+      const x = point.x * w
+      if (x < -20 || x > w + 20) continue
+      const y = point.y * h
+      const size = h * .034 * point.scale * (.7 + random(seed + 4) * .7)
+      if (size < 1.2) continue
+      if (random(seed + 12) > .62) {
+        const petal = ['#ffffff', '#ffe14d', '#ff9ec4', '#c9a6ff'][Math.floor(random(seed + 16) * 4)]
+        for (const [dx, dy] of [[-.7, -.2], [.1, -.55], [.75, 0]]) {
+          for (let k = 0; k < 5; k++) {
+            const angle = k * Math.PI * .4
+            ellipse(ctx, petal, x + (dx + Math.cos(angle) * .17) * size, y + (dy + Math.sin(angle) * .13) * size, size * .13, size * .10)
+          }
+          ellipse(ctx, petal === '#ffe14d' ? '#f08a24' : '#ffc93c', x + dx * size, y + dy * size, size * .09, size * .07)
+        }
+        continue
+      }
+      ctx.strokeStyle = random(seed + 8) > .5 ? rgb(mix(dark, [38, 120, 48], .45)) : rgb(mix(light, [255, 255, 190], .45))
+      ctx.lineWidth = Math.max(.8, size * .15)
+      ctx.beginPath()
+      for (const lean of [-.55, 0, .55]) {
+        ctx.moveTo(x + lean * size * .4, y)
+        ctx.quadraticCurveTo(x + lean * size * .5, y - size * .5, x + lean * size, y - size * (1 - Math.abs(lean) * .4))
+      }
+      ctx.stroke()
+    }
+  }
+}
+
+function paintBalloons(ctx, w, h, clock) {
+  for (const [start, y, radius, color, stripe, speed] of [
+    [.27, .125, .043, '#ff6b5e', '#ffd75e', 260000], [.71, .075, .030, '#8b6ff0', '#ffb3d9', 340000],
+  ]) {
+    const x = ((start + clock / speed) % 1.2 - .1) * w
+    const r = h * radius
+    const top = h * y + Math.sin(clock / 1900 + start * 9) * h * .006
+    ctx.strokeStyle = '#7a5a48'
+    ctx.lineWidth = Math.max(.7, r * .04)
+    ctx.beginPath()
+    for (const side of [-1, 1]) {
+      ctx.moveTo(x + side * r * .42, top + r * .9)
+      ctx.lineTo(x + side * r * .19, top + r * 1.62)
+    }
+    ctx.stroke()
+    shape(ctx, color, [[x - r * .72, top + r * .66], [x + r * .72, top + r * .66], [x + r * .22, top + r * 1.3], [x - r * .22, top + r * 1.3]])
+    ellipse(ctx, color, x, top, r, r)
+    ellipse(ctx, stripe, x, top, r * .56, r)
+    shape(ctx, stripe, [[x - r * .42, top + r * .66], [x + r * .42, top + r * .66], [x + r * .13, top + r * 1.3], [x - r * .13, top + r * 1.3]])
+    ellipse(ctx, color, x, top, r * .20, r)
+    ellipse(ctx, '#ffffff66', x - r * .45, top - r * .38, r * .17, r * .30, .5)
+    ctx.fillStyle = '#a8693c'
+    ctx.beginPath()
+    ctx.roundRect(x - r * .23, top + r * 1.58, r * .46, r * .34, r * .08)
+    ctx.fill()
+  }
 }
 
 function paintBirds(ctx, w, h, clock) {
@@ -172,30 +231,45 @@ function paintBirds(ctx, w, h, clock) {
   }
 }
 
-function paintRiver(ctx, w, h, distance, clock, alpha) {
-  const water = gradient(ctx, h * .36, h, [0, '#c3efe1'], [.55, '#65cbd7'], [1, '#3289ae'])
-  ctx.save()
-  ctx.globalAlpha = alpha * .83
-  ctx.translate(w, 0)
-  ctx.scale(-1, 1)
-  function ribbon(width) {
-    const bend = Math.sin(distance / 585) * w * .041
-    ctx.lineWidth = width
+// The stream follows the same world as the road, on the open right-hand bank.
+function paintRiver(ctx, w, h, distance, finish, clock) {
+  const from = finish * .42
+  const to = finish * .66
+  const near = Math.max(0, from - distance)
+  const far = Math.min(sight, to - distance)
+  if (far <= near) return
+  const ribbon = (color, inset) => {
+    const left = []
+    const right = []
+    for (let i = 0; i <= 26; i++) {
+      const offset = near + (far - near) * i / 26
+      const world = distance + offset
+      const middle = 4.75 + Math.sin(world / 118) * .28
+      const half = Math.max(0, .92 * clamp((world - from) / 130) * clamp((to - world) / 130) - inset)
+      const a = projectRoad(distance, middle - half, offset)
+      const b = projectRoad(distance, middle + half, offset)
+      left.push([a.x * w, a.y * h])
+      right.unshift([b.x * w, b.y * h])
+    }
+    shape(ctx, color, [...left, ...right])
+  }
+  ribbon('#e9d9a0', 0)
+  ribbon('#2fa9d6', .10)
+  ribbon('#58cdec', .22)
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = '#e6fcff'
+  for (let i = Math.floor((distance + near) / 24); i * 24 < distance + far; i++) {
+    const world = i * 24 + 12
+    if (world < from + 130 || world > to - 130 || world < distance) continue
+    const point = projectRoad(distance, 4.75 + Math.sin(world / 118) * .28 + (random(i * 71) - .5) * .9
+      + Math.sin(clock / 700 + i) * .05, world - distance)
+    const length = point.scale * w * .035
+    ctx.lineWidth = Math.max(.8, h * .006 * point.scale)
     ctx.beginPath()
-    ctx.moveTo(w * .40, h * .352)
-    ctx.bezierCurveTo(w * .46, h * .43, w * .22 + bend, h * .44, w * .205, h * .60)
-    ctx.bezierCurveTo(w * .18 - bend, h * .77, w * .001, h * .64, -w * .13, h)
+    ctx.moveTo(point.x * w - length, point.y * h)
+    ctx.lineTo(point.x * w + length, point.y * h)
     ctx.stroke()
   }
-  ctx.strokeStyle = '#b7d3a2'
-  ribbon(h * .069)
-  ctx.strokeStyle = water
-  ribbon(h * .052)
-  ctx.strokeStyle = '#d4fff4a8'
-  ctx.setLineDash([h * .051, h * .049])
-  ctx.lineDashOffset = -(distance * .29 + clock / 80)
-  ribbon(h * .004)
-  ctx.restore()
 }
 
 function strip(ctx, color, project, w, h, far, near, lane) {
@@ -213,18 +287,17 @@ function strip(ctx, color, project, w, h, far, near, lane) {
   shape(ctx, color, points)
 }
 
-function paintRoad(ctx, w, h, distance, project, asphalt, edgeShade) {
+function paintRoad(ctx, w, h, distance, project, asphalt) {
   const { x: horizon, y } = project(1, sight)
-  shape(ctx, '#9aafa0', [[w * (horizon - .015), h * (y - .022)], [w * (horizon + .015), h * (y - .022)],
+  shape(ctx, '#a9b3c9', [[w * (horizon - .015), h * (y - .010)], [w * (horizon + .015), h * (y - .010)],
     [w * (horizon + roadTop), h * y], [w * (horizon - roadTop), h * y]])
-  strip(ctx, '#537e56', project, w, h, sight, 0, 1.73)
-  strip(ctx, '#97ac78', project, w, h, sight, 0, 1.65)
-  strip(ctx, '#d6c49e', project, w, h, sight, 0, 1.59)
+  strip(ctx, '#3f8a3c55', project, w, h, sight, 0, 1.80)
+  strip(ctx, '#f3dfa6', project, w, h, sight, 0, 1.74)
   for (let i = Math.floor((distance + sight) / 25); i >= Math.floor(distance / 25); i--) {
-    strip(ctx, i % 2 ? '#cf996d' : '#f9e8bb', project, w, h, (i + 1) * 25 - distance, Math.max(0, i * 25 - distance), 1.555)
+    strip(ctx, i % 2 ? '#f2554f' : '#ffffff', project, w, h, (i + 1) * 25 - distance, Math.max(0, i * 25 - distance), 1.65)
   }
+  strip(ctx, '#474f6b', project, w, h, sight, 0, 1.535)
   strip(ctx, asphalt, project, w, h, sight, 0, 1.5)
-  strip(ctx, edgeShade, project, w, h, sight, 0, 1.5)
   // World-space flecks grow with the road instead of sliding as a flat screen texture.
   for (let i = Math.floor(distance / 18); i <= Math.floor((distance + sight) / 18); i++) {
     for (let j = 0; j < 6; j++) {
@@ -233,7 +306,7 @@ function paintRoad(ctx, w, h, distance, project, asphalt, edgeShade) {
       if (offset < 0 || offset > sight) continue
       const point = project(-.43 + random(seed + 7) * 2.86, offset)
       const size = h * (.00025 + point.scale * .0019)
-      ctx.fillStyle = j % 2 ? '#e1ebce29' : '#273d4a36'
+      ctx.fillStyle = j % 2 ? '#ffffff2b' : '#2f35552e'
       ctx.fillRect(w * point.x, h * point.y, size * 2.1, size)
     }
   }
@@ -246,8 +319,8 @@ function paintRoad(ctx, w, h, distance, project, asphalt, edgeShade) {
         const point = project(lane + edge, offset)
         return [point.x * w, point.y * h]
       }
-      shape(ctx, '#253f5166', [points(far, -.034), points(far, .04), points(near, .04), points(near, -.034)])
-      shape(ctx, '#fff4cf', [points(far, -.024), points(far, .025), points(near, .025), points(near, -.024)])
+      shape(ctx, '#3a416066', [points(far, -.031), points(far, .046), points(near, .046), points(near, -.031)])
+      shape(ctx, '#ffffff', [points(far, -.031), points(far, .031), points(near, .031), points(near, -.031)])
     }
   }
 }
@@ -290,11 +363,11 @@ function flowerPatch(ctx, x, y, size, seed, sway) {
   ctx.restore()
 }
 
-function roadsideFence(ctx, projectPoint, offset, step, side, h) {
+function roadsideFence(ctx, projectPoint, offset, step, side, heightAt) {
   const front = projectPoint(offset, side, 1.84)
   const back = projectPoint(offset + step, side, 1.84)
-  const high = h * (.008 + front.scale * .12)
-  const farHigh = h * (.008 + back.scale * .12)
+  const high = heightAt(front.scale)
+  const farHigh = heightAt(back.scale)
   for (const level of [.43, .79]) {
     const a = front.y - high * level
     const b = back.y - farHigh * level
@@ -348,7 +421,7 @@ function pennant(ctx, x, y, size, clock, seed) {
   const tip = Math.sin(clock / 205 + seed) * size * .10
   ctx.fillStyle = '#8a6344'
   ctx.fillRect(x - size * .025, y - size, size * .05, size)
-  const colors = ['#e48775', '#f0c764', '#79bac9', '#c8a2d9']
+  const colors = ['#ff6b5e', '#ffc93c', '#3fb8e8', '#a97bf0']
   shape(ctx, colors[Math.floor(random(seed) * colors.length)],
     [[x, y - size], [x + size * .57, y - size * .86 + tip], [x, y - size * .68]])
 }
@@ -360,12 +433,12 @@ function paintScenery(ctx, w, h, distance, finish, clock, entry, project) {
     const p = project(1 + side * edge, offset)
     return { x: p.x * w, y: p.y * h, scale: p.scale }
   }
-  function prop(offset, side, lateral, kind, variation = 1) {
+  // Very tall or very wide screens keep the lane measure close to the visible height.
+  const laneWidth = Math.max(h * 1.3, Math.min(h * 2.6, w)) * 2 / 3
+  const sizeAt = (scale, height) => (roadTop + (roadBottom - roadTop) * scale) * laneWidth * height
+  function prop(offset, side, lateral, height, variation = 1) {
     const anchor = pointAt(offset, side, lateral)
-    const verge = pointAt(offset, side, 1.66)
-    const clearance = Math.abs(anchor.x - verge.x)
-    const size = Math.min(h * roadsideHeight[kind] * (.055 + anchor.scale * .945) * variation, clearance * 1.83)
-    return { ...anchor, size }
+    return { ...anchor, size: sizeAt(anchor.scale, height) * variation }
   }
   for (let i = Math.floor((distance + sight) / step); i >= Math.floor((distance - 40) / step); i--) {
     for (const side of [-1, 1]) {
@@ -379,50 +452,58 @@ function paintScenery(ctx, w, h, distance, finish, clock, entry, project) {
       const zone = zones[zoneIndex]
       const choose = random(seed + 37)
       const lateral = 1.99 + random(seed + 26) * .47
-      const point = prop(offset, side, lateral, 'flower')
+      const point = prop(offset, side, lateral, roadsideHeight.flower)
       const alpha = clamp((sight - offset) / 112) * clamp((offset + 40) / 32)
-      const tree = choose < zone.canopy && i % 3 !== (side > 0 ? 0 : 1)
+      const riverbank = side > 0 && progress > .42 && progress < .66
+      const tree = !riverbank && choose < zone.canopy && i % 3 !== (side > 0 ? 0 : 1)
       const frame = Math.floor(random(seed + 82) * zone.trees.length)
       const previousSeed = seed - 812
       const prior = Math.floor(random(previousSeed + 82) * zone.trees.length)
       const variety = zone.trees[frame === prior ? (frame + 1) % zone.trees.length : frame]
       ctx.save()
       ctx.globalAlpha = alpha * (side > 0 && entry ? clamp((Math.abs(world - entry.distance) - 115) / 65) : 1)
+      // A second row gives the open meadow depth without crowding the verge.
+      if (random(seed + 311) < zone.canopy + .22) {
+        const kind = zone.trees[Math.floor(random(seed + 319) * zone.trees.length)]
+        const back = prop(offset, side, 5.7 + random(seed + 313) * 3.4, treeHeight[kind], .92 + random(seed + 317) * .18)
+        ellipse(ctx, '#2f6a3c40', back.x, back.y, back.size * .33, back.size * .055)
+        drawScenicSprite(ctx, kind < 0 ? art.tree : art.trees, kind, back.x, back.y, back.size)
+      }
       const fence = zoneIndex === 0 && (i + (side === 1 ? 3 : 0)) % 9 < 4
       if (mill) {
-        const anchor = prop(offset, side, 3.8, 'windmill')
-        ellipse(ctx, '#395a464f', anchor.x, anchor.y, anchor.size * .38, anchor.size * .063)
+        const anchor = prop(offset, side, 3.8, roadsideHeight.windmill)
+        ellipse(ctx, '#2f6a3c55', anchor.x, anchor.y, anchor.size * .38, anchor.size * .063)
         drawScenicSprite(ctx, art.props, 3, anchor.x, anchor.y, anchor.size)
         if (drawable(art.props)) windmillSails(ctx, anchor.x, anchor.y, anchor.size, clock)
-      } else if (fence) roadsideFence(ctx, pointAt, i * step - distance, step, side, h)
+      } else if (fence) roadsideFence(ctx, pointAt, i * step - distance, step, side, scale => sizeAt(scale, roadsideHeight.fence))
       else if (i % 19 === (side === 1 ? 4 : 11)) {
-        const sign = prop(offset, side, lateral + .16, 'sign')
+        const sign = prop(offset, side, lateral + .16, roadsideHeight.sign)
         ellipse(ctx, '#3e60434c', sign.x, sign.y, sign.size * .22, sign.size * .051)
         drawScenicSprite(ctx, art.props, 5, sign.x, sign.y, sign.size)
-      } else if (tree || zoneIndex >= 3 && choose > .88) {
+      } else if (tree || !riverbank && zoneIndex >= 3 && choose > .88) {
         const anchor = prop(offset, side, tree ? 3.05 + random(seed + 5) * .95 : 3.7,
-          tree ? 'tree' : 'cottage', .78 + random(seed + 5) * .45)
+          tree ? treeHeight[variety] : roadsideHeight.cottage, .92 + random(seed + 6) * .18)
         const { x, y, size } = anchor
-        ellipse(ctx, '#395a464b', x + side * size * .06, y, size * .34, size * .06, -.08)
+        ellipse(ctx, '#2f6a3c55', x + side * size * .06, y, size * .34, size * .06, -.08)
         if (tree) drawScenicSprite(ctx, variety < 0 ? art.tree : art.trees, variety, x, y, size)
         else drawScenicSprite(ctx, art.props, 2, x, y, size)
       } else {
         const size = point.size * .54
         if (choose < .52 || zoneIndex === 1 && choose < .75) {
-          const shrub = prop(offset, side, lateral + .23, 'shrub', .68 + random(seed + 15) * .48)
-          ellipse(ctx, '#49664751', shrub.x, shrub.y, shrub.size * .36, shrub.size * .075)
+          const shrub = prop(offset, side, lateral + .23, roadsideHeight.shrub, .80 + random(seed + 15) * .35)
+          ellipse(ctx, '#2f6a3c55', shrub.x, shrub.y, shrub.size * .36, shrub.size * .075)
           drawScenicSprite(ctx, art.props, i % 3 ? 0 : 1, shrub.x, shrub.y, shrub.size)
         } else if (choose > .79 && zoneIndex >= 3) {
-          if (i % 3) pennant(ctx, point.x, point.y, size * 2.4, clock, seed)
-          else drawScenicSprite(ctx, art.props, 4, point.x, point.y, size * 3)
+          if (i % 3) pennant(ctx, point.x, point.y, sizeAt(point.scale, roadsideHeight.pennant), clock, seed)
+          else drawScenicSprite(ctx, art.props, 4, point.x, point.y, sizeAt(point.scale, roadsideHeight.lamp))
         } else if (choose > .76 || zoneIndex === 2 && choose > .58) {
           ellipse(ctx, '#52664766', point.x, point.y, size * .61, size * .21)
           ellipse(ctx, '#8e9f8c', point.x, point.y - size * .12, size * .42, size * .31, -.24)
           ellipse(ctx, '#c3c7a9', point.x - size * .12, point.y - size * .22, size * .24, size * .087, -.24)
         } else {
-          flowerPatch(ctx, point.x, point.y, size * .62, seed, Math.sin(clock / 530 + i) * .10)
+          flowerPatch(ctx, point.x, point.y, size * .95, seed, Math.sin(clock / 530 + i) * .10)
           if (zoneIndex !== 1 && choose < .66) flowerPatch(ctx, point.x + side * size * .5, point.y,
-            size * .44, seed + 124, Math.sin(clock / 470 + i) * .09)
+            size * .72, seed + 124, Math.sin(clock / 470 + i) * .09)
         }
       }
       ctx.restore()
@@ -632,8 +713,8 @@ function paintGate(ctx, w, h, offset, label, project, clock = 0) {
   const y = left.y * h
   const x = left.x * w
   const span = (right.x - left.x) * w
-  const post = h * (.045 + left.scale * (finish ? .39 : .30))
-  const broad = Math.max(3, post * (finish ? .10 : .07))
+  const post = h * (.045 + left.scale * (finish ? .39 : .36))
+  const broad = Math.max(3, post * .10)
   const beam = post * .34
   ctx.save()
   ctx.globalAlpha = clamp((355 - offset) / 96) * clamp((offset + 10) / 21)
@@ -653,19 +734,26 @@ function paintGate(ctx, w, h, offset, label, project, clock = 0) {
         [point(a, far), point(b, far), point(b, far - 9), point(a, far - 9)])
     }
   }
-  ctx.fillStyle = finish ? gradient(ctx, y - post, y, [0, '#fff1b1'], [.55, '#eac16d'], [1, '#b66f48']) : '#fff0bf'
-  ctx.fillRect(x, y - post, broad, post)
-  ctx.fillRect(x + span - broad, y - post, broad, post)
+  // Candy-striped posts carry the banner at both ends of the race.
+  for (const left of [x, x + span - broad]) {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(left, y - post, broad, post)
+    for (let i = 0; i < 6; i++) shape(ctx, finish ? '#ffb629' : '#f2554f', [[left, y - post * i / 6], [left + broad, y - post * (i + .35) / 6],
+      [left + broad, y - post * (i + .85) / 6], [left, y - post * (i + .5) / 6]])
+    ctx.fillStyle = '#5b2f5033'
+    ctx.fillRect(left + broad * .72, y - post, broad * .28, post)
+  }
+  const top = y - post
+  ctx.fillStyle = finish ? '#1f7a5c' : '#b8323f'
+  ctx.beginPath()
+  ctx.roundRect(x - broad * .22, top - broad * .16, span + broad * .44, beam + broad * .5, broad)
+  ctx.fill()
+  ctx.fillStyle = finish ? gradient(ctx, top, top + beam, [0, '#4fdc9a'], [1, '#26a673'])
+    : gradient(ctx, top, top + beam, [0, '#ff8a6b'], [1, '#ef4a55'])
+  ctx.beginPath()
+  ctx.roundRect(x, top, span, beam, broad * .82)
+  ctx.fill()
   if (finish) {
-    const top = y - post
-    ctx.fillStyle = '#bf7f42'
-    ctx.beginPath()
-    ctx.roundRect(x - broad * .22, top - broad * .16, span + broad * .44, beam + broad * .35, broad)
-    ctx.fill()
-    ctx.fillStyle = gradient(ctx, top, top + beam, [0, '#52ae90'], [1, '#235766'])
-    ctx.beginPath()
-    ctx.roundRect(x, top, span, beam, broad * .82)
-    ctx.fill()
     ellipse(ctx, '#fff1ab', x + span * .5, top - broad * .15, broad * .76, broad * .76)
     shape(ctx, '#ad6c3d', Array.from({ length: 10 }, (_, i) => {
       const angle = i * Math.PI / 5 - Math.PI / 2
@@ -690,16 +778,13 @@ function paintGate(ctx, w, h, offset, label, project, clock = 0) {
         ellipse(ctx, '#ffffff67', bx - post * .029, by - post * .043, post * .02, post * .036)
       }
     }
-  } else {
-    ctx.fillStyle = '#366b70'
-    ctx.fillRect(x, y - post, span, beam)
   }
-  ctx.fillStyle = '#ffedb5'
+  ctx.fillStyle = '#ffffff'
   const column = Math.min(beam / 3, span * .065)
-  for (const side of [0, span - 3 * column]) for (let row = 0; row < 3; row++) for (let i = row % 2; i < 3; i += 2) {
+  for (const side of [column, span - 4 * column]) for (let row = 0; row < 3; row++) for (let i = row % 2; i < 3; i += 2) {
     ctx.fillRect(x + side + i * column, y - post + row * beam / 3, column, beam / 3)
   }
-  ctx.fillStyle = '#fff9e8'
+  ctx.fillStyle = '#ffffff'
   ctx.font = `900 ${post * .24}px system-ui`
   ctx.textAlign = 'center'
   ctx.fillText(label, x + span * .5, y - post * .74, span * .60)
@@ -715,15 +800,9 @@ export function createAdventurePainter(ctx) {
     if (w !== width || h !== height) {
       width = w
       height = h
-      const edge = ctx.createLinearGradient(0, 0, w, 0)
-      for (const [stop, color] of [[0, '#5675675e'], [.23, '#647b613a'], [.48, '#e0dfbc03'], [.66, '#ffffff05'], [1, '#434e523f']]) edge.addColorStop(stop, color)
       gradients = {
-        sky: gradient(ctx, 0, h * .5, [0, '#7fc5e7'], [.4, '#a9dce8'], [1, '#f5f5cf']),
-        meadow: gradient(ctx, h * .44, h, [0, '#96c870'], [.5, '#a8ce6b'], [1, '#659951']),
-        haze: gradient(ctx, h * .27, h * .46, [0, '#e1f4d800'], [.65, '#c6e9cd59'], [1, '#d4edc400']),
-        slope: gradient(ctx, h * .33, h, [0, '#b3d78d'], [.37, '#96c571'], [1, '#65994d']),
-        asphalt: gradient(ctx, h * roadHorizon, h, [0, '#aebeb0'], [.35, '#84969b'], [1, '#485e69']),
-        edge,
+        sky: gradient(ctx, 0, h * .5, [0, '#2f9bf0'], [.5, '#8fd6fb'], [1, '#dff5ff']),
+        asphalt: gradient(ctx, h * roadHorizon, h, [0, '#a9b3c9'], [.3, '#858fad'], [1, '#626b8c']),
       }
     }
     if (telemetry.tick !== lastTick) {
@@ -755,7 +834,8 @@ export function createAdventurePainter(ctx) {
     }
     const project = (lane, offset) => projectRoad(distance, lane, offset)
     paintEnvironment(ctx, w, h, distance, telemetry.finish, clock, gradients)
-    paintRoad(ctx, w, h, distance, project, gradients.asphalt, gradients.edge)
+    paintRiver(ctx, w, h, distance, telemetry.finish, clock)
+    paintRoad(ctx, w, h, distance, project, gradients.asphalt)
     if (telemetry.roadEvent?.works) paintWorkSurface(ctx, w, h, distance, project, telemetry.roadEvent.works.sections, shape)
     for (const pad of pads) paintSpeedPad(ctx, w, h, project, pad.lane, pad.distance - distance, telemetry.roadEvent.padLength, clock)
     paintStationEntry(ctx, w, h, distance, telemetry.entry, telemetry.phase, project)

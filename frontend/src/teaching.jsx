@@ -414,21 +414,22 @@ export default function TeachingWorkflow({ QuickRoom }) {
       <nav className="workspace-crumbs" aria-label="Đường dẫn buổi học">
         <a href="/">Trang chủ</a>
         {game && <a href={gamesPath} data-restore-scroll>Trò chơi</a>}
-        {(curriculum || manual) && <a href={studyPath({ game })}>Đổi nguồn</a>}
-        {bookCode && <a href={here({ book: null, unit: null, lesson: null, configure: null, pick: null, unitQuery: null, unitSort: null })}>Đổi giáo trình</a>}
-        {unit && <a href={here({ unit: null, lesson: null, configure: null, pick: null })} data-restore-scroll>Đổi chủ đề</a>}
-        {unit && <a href={'/lessons?' + new URLSearchParams({ view: 'curricula', book: bookCode, unit: unitCode,
-          ...(initialLesson && { lesson: initialLesson }) })}>Về chủ đề</a>}
-        {unit && !game && pickedGame && <a href={here({ pick: null })}>Đổi trò chơi</a>}
-        {lessonId && <a href={here({ saved: null, configure: null })} data-restore-scroll>Đổi bài học</a>}
+        {(curriculum || manual) && <a href={studyPath({ game })}>Bắt đầu buổi học</a>}
+        {bookCode && <a href={here({ book: null, unit: null, lesson: null, configure: null, pick: null, unitQuery: null, unitSort: null })}>Giáo trình</a>}
+        {unit && <a href={here({ unit: null, lesson: null, configure: null, pick: null })} data-restore-scroll>{labelOf(book.info)}</a>}
+        {unit && (!game && pickedGame ? <a href={here({ pick: null })}>{labelOf(unit)}</a> : <span>{labelOf(unit)}</span>)}
+        {lessonId && <a href={here({ saved: null, configure: null })} data-restore-scroll>Bài học của tôi</a>}
         <span aria-current="page">{heading}</span>
       </nav>
       <h1>{heading}</h1>
       {(game || unit && pickedGame) && !preview && <p className="catalog-current-game">
         <Icon name="check" size={17} />{vocabularyModes[game || pickedGame].title}
       </p>}
-      {book && <p>{labelOf(book.info)}</p>}
-    </div></header>
+      {book && !unit && <p>{labelOf(book.info)}</p>}
+    </div>
+    {unit && <a className="button quiet" href={'/lessons?' + new URLSearchParams({ view: 'curricula', book: bookCode, unit: unitCode,
+      ...(initialLesson && { lesson: initialLesson }) })}>Xem nội dung {labelOf(unit)}</a>}
+    </header>
     <StudyProgress stage={studyStage({ source, bookCode, unitCode, lessonId, game, pickedGame })} />
     {!curriculum && !manual && <div className="study-sources">
       <a className="panel workspace-game-card" href={studyPath({ game, source: 'curriculum' })} aria-label="Học theo giáo trình">

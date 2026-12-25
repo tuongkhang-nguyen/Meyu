@@ -111,7 +111,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     expect(await child.evaluate(() => window.wordsSpoken)).toEqual(['rainy'])
     await teacher.getByRole('button', { name: 'Vào chơi' }).click()
 
-    await expect(child.getByText('Vòng 1/3', { exact: true })).toBeVisible()
+    await expect(child.getByText('Câu 1/3', { exact: true })).toBeVisible()
     await tapPicture(child, api, picture.value, false)
     const avatarRow = child.getByRole('list', { name: 'Trạng thái chọn của lớp' })
     await expect(avatarRow.getByRole('img', { name: 'Thỏ đã chọn' })).toBeVisible()
@@ -130,7 +130,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
 
     for (const [number, card, friendCorrect] of [[2, cards[1], false], [3, cards[2], true]]) {
       await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
-      await expect(child.getByText('Vòng ' + number + '/3', { exact: true })).toBeVisible()
+      await expect(child.getByText('Câu ' + number + '/3', { exact: true })).toBeVisible()
       const reviewLabel = 'Ôn lại nhé!'
       for (const page of [teacher, child]) {
         await expect(page.getByText(reviewLabel, { exact: true })).toHaveCount(0)

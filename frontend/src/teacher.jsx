@@ -12,7 +12,7 @@ import { MysteryRound } from './mystery-picture.jsx'
 import { ClassReport, RelayReport } from './report.jsx'
 import { RoomGameHistory, RoomGamePicker } from './room-games.jsx'
 import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
-import { connectionMessages, fetchJson, isPlayerName, isUnconfirmedMutation, maxDisplayName, teachingBoardView } from './room.js'
+import { connectionMessages, fetchJson, isPlayerName, isUnconfirmedMutation, maxDisplayName, teachingBoardView, completeSentence } from './room.js'
 import { ScreenStatus, useScreenPolling } from './student-screen.jsx'
 import { BrandMark, BrandName } from './brand.jsx'
 import { useWebsiteBranding } from './website.jsx'
@@ -255,13 +255,13 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, connected
   return <section className="panel roster" aria-labelledby="roster-title" data-wheel={Boolean(wheel) || undefined}
     data-solo={capacity === 1 || undefined}>
     <div className="roster-heading">
-      <h2 id="roster-title"><Icon name="users" size={20} /> Các bé trong phòng</h2>
+      <h2 id="roster-title"><Icon name="users" size={20} /> {capacity === 1 ? 'Bé đang học' : 'Các bé trong phòng'}</h2>
       {connected && <span className="roster-count">{count}</span>}
     </div>
     {!connected && <p className="roster-sync ui-feedback" data-tone="warning" role="status"><Icon name="wait" size={16} />
       Danh sách đang chờ đồng bộ.</p>}
     {players.length === 0 ? connected && <div className="roster-empty"><Icon name="users" size={29} />
-      <p>Đang chờ các bé tham gia…</p></div> :
+      <p>{capacity === 1 ? 'Đang chờ bé tham gia…' : 'Đang chờ các bé tham gia…'}</p></div> :
       <ul aria-labelledby="roster-title" tabIndex={0} onFocus={event => { focusedControl.current = event.target }}
         onBlur={event => {
           const control = event.target
@@ -532,13 +532,16 @@ export function Teacher({ view, connected, connection, action, operation, action
   </button>
   const pronunciation = quick.speechText && <SpeakerButton key={quick.scope} text={quick.speechText}
     label="Phát âm nhanh" quickLabel="Phát âm nhanh" />
+  const shownPrompt = revealed ? completeSentence(view.prompt, view.revealedCard?.word) : view.prompt
   const sharedPrompt = room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM'
 
+  const solo = room.capacity === 1
+  const retryLabel = solo ? 'Cho bé thử lại' : 'Cho cả lớp thử lại'
   const retrySuggested = view.roundPassed === false
   const retryButton = <button type="button" className={'button ' + (retrySuggested ? 'secondary' : 'quiet')}
-    aria-label="Cho cả lớp thử lại" disabled={block} onClick={() => command('RETRY')}>
+    aria-label={retryLabel} disabled={block} onClick={() => command('RETRY')}>
     <Icon name="retry" size={18} /> {pendingCommand === 'RETRY' ? 'Đang mở lượt thử lại…'
-      : retrySuggested ? 'Thử lại' : 'Cho cả lớp thử lại'}
+      : retrySuggested ? 'Thử lại' : retryLabel}
   </button>
   const moreActions = !race && (!revealed || !retrySuggested) && <>
     {!revealed && <button type="button" className="button quiet danger-action" disabled={block} onClick={() => command('SKIP_ROUND')}>
@@ -554,7 +557,7 @@ export function Teacher({ view, connected, connection, action, operation, action
         <strong>{!connected ? 'Đang chờ đồng bộ đáp án…' : room.playerCount === 1
           ? `Bé ${allSubmitted ? 'đã' : 'chưa'} ${speaking ? 'báo nói xong' : spelling ? 'ghép xong' : 'chọn'}` : count}</strong>
         {!race && connected && !revealed && !room.teacherSpeaking && !speaking && remaining > 0 &&
-          <span>{`Còn ${remaining} bé ${spelling ? 'chưa ghép xong' : 'chưa chọn'} · Chờ thêm hoặc nhắc`}</span>}
+          <span>{solo ? 'Chờ thêm hoặc nhắc bé' : `Còn ${remaining} bé ${spelling ? 'chưa ghép xong' : 'chưa chọn'} · Chờ thêm hoặc nhắc`}</span>}
       </div>
       {connected && room.playerCount > 0 && <div className="round-meter" role="progressbar"
         aria-label={speaking ? 'Tiến độ luyện nói' : spelling ? 'Tiến độ ghép từ' : 'Tiến độ chọn đáp án'}
@@ -625,7 +628,8 @@ export function Teacher({ view, connected, connection, action, operation, action
     <dialog ref={stopDialog} className="close-room-dialog" aria-labelledby="stop-game-title">
       <form method="dialog">
         <h2 id="stop-game-title">Dừng trò chơi?</h2>
-        <p>Cả lớp sẽ về phòng chờ. Các bé vẫn giữ chỗ và dùng cùng link mời.</p>
+        <p>{solo ? 'Bé sẽ về phòng chờ, vẫn giữ chỗ và dùng cùng link mời.'
+          : 'Cả lớp sẽ về phòng chờ. Các bé vẫn giữ chỗ và dùng cùng link mời.'}</p>
         <div className="create-actions">
           <button className="button secondary" autoFocus>Chơi tiếp</button>
           <button type="button" className="button primary" disabled={!canStop} onClick={() => {
@@ -651,7 +655,9 @@ export function Teacher({ view, connected, connection, action, operation, action
     <dialog ref={revealDialog} className="close-room-dialog" aria-labelledby="reveal-title">
       <form method="dialog">
         <h2 id="reveal-title">Hiện đáp án ngay?</h2>
-        <p>{remaining > 0 ? `Còn ${remaining} bé chưa chọn. Các bé sẽ bỏ qua lượt này.`
+        <p>{adventure && remaining > 0 ? 'Bé chưa chọn đáp án. Nếu hiện bây giờ, câu này không được tính là bé tự làm đúng.'
+          : solo ? remaining > 0 ? 'Bé chưa chọn và sẽ bỏ qua lượt này.' : 'Đáp án sẽ hiện trên màn của bé.'
+          : remaining > 0 ? `Còn ${remaining} bé chưa chọn. Các bé sẽ bỏ qua lượt này.`
           : 'Đáp án sẽ hiện trên màn của cả lớp.'}</p>
         <div className="create-actions">
           <button className="button secondary" autoFocus>Chờ thêm</button>
@@ -682,12 +688,12 @@ export function Teacher({ view, connected, connection, action, operation, action
             <span className="teacher-emblem"><Icon name="check" size={28} /></span>
             <div>
               <h2>Đã hoàn thành bài</h2>
-              <p>Các bé vẫn ở trong phòng. Cô có thể chơi lại hoặc chọn trò tiếp theo.</p>
+              <p>{solo ? 'Bé' : 'Các bé'} vẫn ở trong phòng. Cô có thể chơi lại hoặc chọn trò tiếp theo.</p>
             </div>
           </section>
           {relay && <RelayBoard relay={relay} imageRoot={imageRoot} />}
           {view.report?.wheel ? <LuckyWheelSummary summary={view.report.wheel} />
-            : view.report && <ClassReport report={view.report} gameId={room.gameId} lessonName={lessonName} />}
+            : view.report && <ClassReport report={view.report} gameId={room.gameId} lessonName={lessonName} solo={solo} />}
           {relay && players.length > 0 && <RelayReport players={players} names={names} />}
         </> : <div className="teacher-grid">
           <section ref={teachingStage} className="panel teacher-main" aria-labelledby="teacher-stage-title" data-live-pointer={pointerOn || undefined}
@@ -702,8 +708,9 @@ export function Teacher({ view, connected, connection, action, operation, action
                 <span className="teacher-emblem"><Icon name={players.length ? 'users' : 'link'} size={25} /></span>
                 <div>
                   <h3>{players.length >= (room.mode === 'RELAY' ? 2 : 1) ? 'Sẵn sàng bắt đầu' : players.length ? 'Chờ thêm học sinh' : 'Gửi link qua Google Meet'}</h3>
-                  <p>{players.length ? 'Cô vẫn có thể mời thêm bé qua Meet.'
-                    : 'Dán link vào phần trò chuyện của Meet. Các bé chọn nhân vật để vào phòng.'}</p>
+                  <p>{players.length >= (room.capacity ?? 6) ? (solo ? 'Bé đã vào phòng.' : 'Phòng đã đủ bé.') + ' Cô bấm Bắt đầu khi sẵn sàng nhé!'
+                    : players.length ? 'Cô vẫn có thể mời thêm bé qua Meet.'
+                    : `Dán link vào phần trò chuyện của Meet. ${solo ? 'Bé' : 'Các bé'} chọn nhân vật để vào phòng.`}</p>
                   <Invite code={room.code} primary={players.length === 0} label="Sao chép link mời" />
                 </div>
               </div>
@@ -718,7 +725,7 @@ export function Teacher({ view, connected, connection, action, operation, action
               </div></TeacherRoundActions>
             </> : intro ? <>
               <div className="teacher-round-meta"><h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Giới thiệu từ</h2></div>
-              {board ?? <div data-pointer-board="board"><IntroCard card={intro} imageRoot={imageRoot} teacher /></div>}
+              {board ?? <div data-pointer-board="board"><IntroCard card={intro} imageRoot={imageRoot} teacher solo={solo} /></div>}
               <TeacherRoundActions><div className="teacher-actions intro-actions">
                 <button type="button" className="button primary" disabled={block} onClick={() => command('INTRO_NEXT')}>
                   {pendingCommand === 'INTRO_NEXT' ? 'Đang chuyển thẻ…' : intro.number === intro.total ? 'Vào chơi' : 'Thẻ tiếp theo'}
@@ -752,8 +759,8 @@ export function Teacher({ view, connected, connection, action, operation, action
                   game?.teacherPromptLabel ?? (game ? 'Từ tiếng Anh cần tìm' : 'Câu cô đọc qua Meet')
                 }</p>
                 <h2 className="prompt" id="teacher-stage-title" ref={stageTitle} lang="en"
-                  data-pointer-target={sharedPrompt ? room.showReadingPrompt !== false ? 'prompt' : undefined : revealed ? 'answer-word' : undefined} tabIndex={view.prompt.length > 120 ? 0 : -1}>{view.prompt}</h2>
-                <SpeakerButton text={view.prompt} label="Nghe thử câu đọc" pointerId={sharedPrompt ? 'teacher-prompt' : undefined} />
+                  data-pointer-target={sharedPrompt ? room.showReadingPrompt !== false ? 'prompt' : undefined : revealed ? 'answer-word' : undefined} tabIndex={view.prompt.length > 120 ? 0 : -1}>{shownPrompt}</h2>
+                <SpeakerButton text={shownPrompt} label="Nghe thử câu đọc" pointerId={sharedPrompt ? 'teacher-prompt' : undefined} />
               </div>
               {board ?? (room.mode === 'SENTENCE_FRAME' ? <SentenceRound key={round.attemptId} view={view} readOnly />
                 : <div data-pointer-board="board">
@@ -774,7 +781,7 @@ export function Teacher({ view, connected, connection, action, operation, action
             <RoomGamePicker room={room} lessonName={lessonName} finished action={action} blocked={block} pending={operation?.endpoint === 'game'} />
           </div> : adventure && !lobby && !intro
             ? <Suspense>
-              <AdventureControls view={view} command={command} blocked={block} />
+              <AdventureControls view={view} command={command} reveal={advanceRound} blocked={block} />
             </Suspense>
             : liveRound && relay
             ? <RelayTeacherControls view={view} blocked={block} pendingCommand={pendingCommand} command={command} />

@@ -2,6 +2,8 @@ import { useDraftMicroFeedback } from './draft-micro-feedback.js'
 import React, { Suspense, useEffect, useId, useReducer, useRef, useState } from 'react'
 import './teaching-workflow.css'
 import './draft-undo.css'
+import './lesson-editor.css'
+import { startCardDrag } from './card-drag.js'
 import { createDraftHistory, draftHistoryReducer } from './draft-undo.js'
 import { LoadingState, PendingLabel } from './loading-state.jsx'
 import { ErrorBoundary, lazyFeature } from './error-boundary.jsx'
@@ -24,6 +26,8 @@ import { WorkspaceCrumbs, useWorkspaceTitle } from './workspace-navigation.jsx'
 import { curriculumApi, gamesPath, studyPath } from './curriculum-data.js'
 import { ImagePicker } from './image-picker.jsx'
 import { CardImage } from './card-image.jsx'
+import { enhanceImage } from './image-enhance.js'
+import { needsEnhancing } from './image-enhance-plan.js'
 import { ImageQualityHint, useImageQualityPreview } from './image-quality.jsx'
 import { MysteryOptions, MysteryPreview, mysteryOptionsInvalid, mysterySettings } from './mystery-picture.jsx'
 import { LuckyWheelOptions, LuckyWheelRound, wheelBlocked, wheelSettings } from './lucky-wheel.jsx'
@@ -385,7 +389,12 @@ function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom, menuR
       choiceCount: fields.choiceCount ?? saved.choiceCount,
     })
   }
-  return <li className="panel catalog-card catalog-managed-lesson" data-expanded={open || undefined}>
+  const row = useRef(null)
+  const empty = lesson.cardCount === 0
+  useEffect(() => {
+    if (open) row.current.querySelector('.quick-room')?.scrollIntoView({ block: 'nearest' })
+  }, [open])
+  return <li ref={row} className="panel catalog-card catalog-managed-lesson" data-expanded={open || undefined}>
     <LessonCover lessonId={lesson.id} />
     <div className="lesson-list-copy">
       <a href={href} aria-label={'Mở bài ' + (lesson.name || 'chưa đặt tên')}><h2>{name}</h2></a>
@@ -393,8 +402,9 @@ function LibraryLesson({ lesson, busy, open, onToggle, onChange, openRoom, menuR
       <span className="lesson-mode-label"><Icon name={vocabularyModes[settings.mode].icon} size={16} /> {vocabularyModes[settings.mode].title}</span>
     </div>
     <div className="lesson-list-actions">
-      <button type="button" className="button secondary lesson-room-launch" disabled={busy} aria-expanded={open}
-        onClick={() => { if (!open) setSettings(opening()); onToggle() }}>Tạo phòng <Icon name="arrow" size={17} /></button>
+      {empty ? <a className="button secondary lesson-room-launch" href={href}>Soạn tiếp <Icon name="arrow" size={17} /></a>
+        : <button type="button" className="button secondary lesson-room-launch" disabled={busy} aria-expanded={open}
+          onClick={() => { if (!open) setSettings(opening()); onToggle() }}>Tạo phòng <Icon name="arrow" size={17} /></button>}
       <TeacherActionMenu key={menuRoute} label={'Thao tác bài ' + name} buttonClass="button quiet icon-only lesson-menu-trigger"
         popupClass="lesson-action-popup" triggerContent={<Icon name="more" />}>
         <a className="button quiet" href={href}>Mở bài</a>
@@ -526,7 +536,6 @@ function cardLabel(card, index) {
 
 function PictureEditor({ picture, change, transfer, issue, fieldId, label, disabled }) {
   const fileInput = useRef(null)
-  const libraryButton = useRef(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [picker, setPicker] = useState(false)
@@ -536,6 +545,13 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label, disab
   const [unconfirmedFile, setUnconfirmedFile] = useState(null)
   const uploadSrc = picture?.kind === 'UPLOAD' ? imageRoot + picture.value : undefined
   const previewQuality = useImageQualityPreview(uploadSrc)
+  const triggerId = fieldId + '-button'
+  const field = useRef(null)
+  const improving = useRef(null)
+  const [improvement, setImprovement] = useState(null)
+  const samePicture = other => Boolean(other) && picture?.kind === other.kind && picture.value === other.value
+  const busy = disabled || uploading
+  const lowQuality = uploadSrc && previewQuality.result
 
   useEffect(() => {
     if (!library) return
@@ -548,12 +564,60 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label, disab
     return () => controller.abort()
   }, [library, libraryAttempt])
 
+  useEffect(() => () => improving.current?.abort(), [])
+
+  // Wait for a pause in saving or uploading, and never replace a picture the teacher has changed since.
+  useEffect(() => {
+    if (busy || !improvement?.picture || improvement.applied) return
+    setImprovement({ ...improvement, applied: true })
+    if (samePicture(improvement.original)) change(improvement.picture)
+  }, [busy, improvement]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const uploadLatest = useRef(null)
+  uploadLatest.current = uploadFile
+  useEffect(() => {
+    const card = field.current?.closest('.lesson-card')
+    if (!card) return
+    const paste = event => {
+      const file = [...event.clipboardData?.files ?? []].find(item => item.type.startsWith('image/'))
+      if (!file) return
+      event.preventDefault()
+      uploadLatest.current(file)
+    }
+    card.addEventListener('paste', paste)
+    return () => card.removeEventListener('paste', paste)
+  }, [])
+
+  async function sendImage(file, signal) {
+    const body = new FormData()
+    body.append('image', file)
+    return fetchJson(endpoint + '/images', body, signal, undefined, { expected: result => result?.kind === 'UPLOAD' && typeof result.value === 'string' })
+  }
+
+  // The original is already on the card; a sharper copy replaces it when ready. Any failure keeps the original.
+  async function improve(original, asked = false) {
+    improving.current?.abort()
+    const controller = improving.current = new AbortController()
+    setImprovement({ original, pending: true })
+    let sharper = null
+    try {
+      const file = await enhanceImage(imageRoot + original.value, controller.signal)
+      if (file) sharper = await sendImage(file, controller.signal)
+    } catch {
+      // Sharpening is optional.
+    }
+    if (controller.signal.aborted) return
+    setImprovement(sharper ? { original, picture: sharper } : asked ? { original, failed: true } : null)
+  }
+
   function closeLibrary() {
     setLibrary(false)
-    libraryButton.current?.focus()
+    document.getElementById(triggerId)?.focus()
   }
 
   function pick(next) {
+    improving.current?.abort()
+    setImprovement(null)
     setUnconfirmedFile(null)
     setError('')
     setPicker(false)
@@ -561,17 +625,15 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label, disab
     change(next)
   }
 
-  async function upload(event) {
-    const file = event.target.files[0]
-    event.target.value = ''
+  async function uploadFile(file) {
     if (!file || unconfirmedFile || uploading || disabled) return
     setUploading(true)
     setError('')
     transfer(1)
     try {
-      const body = new FormData()
-      body.append('image', file)
-      pick(await fetchJson(endpoint + '/images', body, undefined, undefined, { expected: result => result?.kind === 'UPLOAD' && typeof result.value === 'string' }))
+      const uploaded = await sendImage(file)
+      pick(uploaded)
+      void improve(uploaded)
     } catch (failure) {
       if (isUnconfirmedMutation(failure)) setUnconfirmedFile(file)
       setError(label + '. ' + actionErrorMessage(failure))
@@ -581,35 +643,50 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label, disab
     }
   }
 
-  return <div className="card-picture-field" id={fieldId} tabIndex={-1} aria-invalid={Boolean(issue)}
-    aria-describedby={issue ? fieldId + '-error' : undefined}>
-    <span className="field-label">Hình minh họa</span>
-    <div className="picture-editor">
-      <div className="picture-thumbnail">
-        {uploadSrc ? <CardImage className="choice-image" src={uploadSrc} alt="Hình minh họa của thẻ" renderPolicy="balanced" onSourceStatus={previewQuality.onSourceStatus} />
-          : <Picture picture={picture} imageRoot={imageRoot} label="Hình minh họa của thẻ" />}
-      </div>
-      <div className="picture-actions">
-        <button type="button" className="button secondary" aria-expanded={picker} disabled={disabled || uploading}
+  return <>
+    <div ref={field} className="card-picture-field" id={fieldId} tabIndex={-1} aria-invalid={Boolean(issue)}
+      aria-describedby={issue ? fieldId + '-error' : undefined}>
+      <TeacherActionMenu label={(picture ? 'Đổi hình của ' : 'Thêm hình cho ') + label} align="start" buttonId={triggerId} popupClass="card-menu-popup"
+        buttonClass="picture-thumbnail" triggerContent={<>
+          {uploadSrc ? <CardImage className="choice-image" src={uploadSrc} alt="Hình minh họa của thẻ" renderPolicy="balanced" onSourceStatus={previewQuality.onSourceStatus} />
+            : picture ? <Picture picture={picture} imageRoot={imageRoot} /> : <span className="picture-empty">Thêm hình</span>}
+          <span className="picture-edit-mark" aria-hidden="true"><Icon name="edit" size={12} /></span>
+        </>}>
+        <button type="button" className="button quiet" aria-expanded={picker} disabled={disabled || uploading}
           onClick={() => { setLibrary(false); setPicker(!picker) }}>{picture ? 'Đổi hình có sẵn' : 'Chọn hình có sẵn'}</button>
-        <button ref={libraryButton} type="button" className="button secondary" aria-expanded={library} disabled={disabled || uploading}
+        <button type="button" className="button quiet" aria-expanded={library} disabled={disabled || uploading}
           onClick={() => { setCatalog({}); setPicker(false); setLibrary(!library) }}>
           <Icon name="image" /> Chọn từ kho ảnh
         </button>
-        <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp"
-          aria-label="Chọn tệp ảnh" disabled={disabled || uploading} onChange={upload} />
-        <button type="button" className="button secondary" disabled={disabled || uploading || Boolean(unconfirmedFile)} onClick={() => fileInput.current.click()}>
-          <PendingLabel pending={uploading} label="Đang tải ảnh…">Tải ảnh lên</PendingLabel>
-        </button>
-        {picture && <button type="button" className="button quiet" disabled={disabled || uploading} onClick={() => pick(null)}>Gỡ hình</button>}
-      </div>
+        <button type="button" className="button quiet" disabled={disabled || uploading || Boolean(unconfirmedFile)} onClick={() => fileInput.current.click()}>Tải ảnh lên</button>
+        {improvement?.applied && samePicture(improvement.picture) && <button type="button" className="button quiet" disabled={busy}
+          onClick={() => change(improvement.original)}>Dùng ảnh gốc</button>}
+        {improvement?.applied && samePicture(improvement.original) && <button type="button" className="button quiet" disabled={busy}
+          onClick={() => change(improvement.picture)}>Dùng ảnh đã làm nét</button>}
+        {!improvement && lowQuality && needsEnhancing(lowQuality.width, lowQuality.height) && <button type="button" className="button quiet" disabled={busy}
+          onClick={() => improve(picture, true)}>Làm nét ảnh</button>}
+        {picture && <button type="button" className="button quiet danger-action" disabled={disabled || uploading} onClick={() => pick(null)}>Gỡ hình</button>}
+        <small className="picture-paste-hint">Hoặc bấm vào thẻ rồi dán ảnh (Ctrl/⌘ + V)</small>
+      </TeacherActionMenu>
+      <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp"
+        aria-label="Chọn tệp ảnh" disabled={disabled || uploading} onChange={event => {
+          const file = event.target.files[0]
+          event.target.value = ''
+          uploadFile(file)
+        }} />
     </div>
-    <ImageQualityHint result={uploadSrc ? previewQuality.result : null} missing={!picture?.kind || picture.kind === 'PLACEHOLDER'} />
+    <div className="card-picture-panel">
+      {uploading && <p className="card-uploading" role="status">Đang tải ảnh…</p>}
+      {improvement && samePicture(improvement.original) && improvement.pending && <p className="card-improving" role="status">Đang làm nét ảnh… Cô cứ soạn tiếp nhé.</p>}
+      {improvement?.applied && samePicture(improvement.picture) && <p className="card-improving" role="status">Đã tự làm nét ảnh.</p>}
+      {improvement?.failed && samePicture(improvement.original) && <p className="card-improving" role="status">Trình duyệt này chưa làm nét được ảnh, nên giữ ảnh gốc.</p>}
+      {lowQuality && !improvement?.pending && <ImageQualityHint result={lowQuality} />}
     {library && <ImagePicker {...catalog} busy={disabled || uploading}
       onRetry={() => { setCatalog({}); retryLibrary(value => value + 1) }}
       value={picture?.kind === 'UPLOAD' ? catalog.assets?.find(asset => asset.id === picture.value)?.key : undefined}
-      onUse={asset => { closeLibrary(); pick({ kind: 'UPLOAD', value: asset.id }) }} onCancel={closeLibrary} />}
+      onUse={asset => { closeLibrary(); const next = { kind: 'UPLOAD', value: asset.id }; pick(next); void improve(next) }} onCancel={closeLibrary} />}
     {picker && <div className="picture-palette" role="group" aria-label="Hình có sẵn">
+      <button type="button" className="button quiet picture-palette-close" onClick={() => { setPicker(false); document.getElementById(triggerId)?.focus() }}>Đóng</button>
       {pictures.map(({ label, picture: option }) => <button key={option.value} type="button" className="button secondary"
         disabled={disabled || uploading} aria-label={'Chọn hình ' + label} aria-pressed={picture?.value === option.value && picture?.kind === option.kind}
         onClick={() => pick(option)}><Picture picture={option} imageRoot={imageRoot} /></button>)}
@@ -618,18 +695,20 @@ function PictureEditor({ picture, change, transfer, issue, fieldId, label, disab
       {unconfirmedFile && <> Cô có thể kiểm tra “{unconfirmedFile.name}” trong kho ảnh và chọn ảnh đã có.</>}
     </p>}
     <FieldError error={issue} id={fieldId + '-error'} />
-  </div>
+    </div>
+  </>
 }
 
 function CardEditor({ card, index, total, mode, orderingSentence, change, move, remove, transfer, issue, disabled }) {
-  const detail = useRef(null)
-  const meaningIssue = issue(index, 'meaning')
+  const [sentenceOpen, setSentenceOpen] = useState(false)
   const promptIssue = issue(index, 'readPrompt')
-  const needsDetail = Boolean(meaningIssue || promptIssue)
   const sentenceFrame = mode === 'SENTENCE_FRAME' && !orderingSentence
-  useEffect(() => {
-    if (needsDetail) detail.current.open = true
-  }, [needsDetail])
+  // Sentence games need this field on every card, so it stays visible there.
+  const sentenceRequired = mode === 'SENTENCE_FRAME'
+  const sentenceShown = sentenceOpen || sentenceRequired || Boolean(promptIssue)
+  const sentenceId = 'card-' + card.key + '-sentence'
+  const handleId = 'card-' + card.key + '-handle'
+  const place = index + 1
   const missing = [
     !card.word.trim() && 'Thiếu từ tiếng Anh',
     mode === 'MEANING_WORD' && !card.meaning.trim() && 'Thiếu nghĩa tiếng Việt',
@@ -637,8 +716,8 @@ function CardEditor({ card, index, total, mode, orderingSentence, change, move, 
     mode !== 'SENTENCE_FRAME' && mode !== 'MEANING_WORD' && !card.picture && 'Thiếu hình',
   ].filter(Boolean)
   const fields = [
-    ['word', 'Từ hoặc cụm từ tiếng Anh', 100, 'rainy'],
-    ['meaning', 'Nghĩa tiếng Việt', 160, 'Có mưa'],
+    ['word', 'Từ hoặc cụm từ tiếng Anh', 100, 'Từ tiếng Anh'],
+    ['meaning', 'Nghĩa tiếng Việt', 160, 'Nghĩa tiếng Việt'],
     ['readPrompt', orderingSentence ? 'Câu tiếng Anh' : sentenceFrame ? 'Câu có chỗ trống ___' : 'Câu đọc qua Meet', 240,
       sentenceFrame ? 'I see a ___.' : 'It is rainy today.'],
   ]
@@ -647,7 +726,7 @@ function CardEditor({ card, index, total, mode, orderingSentence, change, move, 
     const inputId = 'card-' + card.key + '-' + field
     const optional = field !== 'word' && !(sentenceFrame && field === 'readPrompt')
     return <div className={'card-text-field ' + field} key={field}>
-      <label htmlFor={inputId}>{label}{optional && <span className="optional"> (tùy chọn)</span>}</label>
+      <label htmlFor={inputId} className={field === 'readPrompt' ? undefined : 'editor-sr-only'}>{label}{optional && <span className="optional"> (tùy chọn)</span>}</label>
       <input id={inputId} lang={field === 'meaning' ? 'vi' : 'en'} maxLength={maxLength}
         placeholder={placeholder} value={card[field]} disabled={disabled} aria-invalid={Boolean(problem)}
         aria-describedby={problem ? inputId + '-error' : undefined}
@@ -657,52 +736,104 @@ function CardEditor({ card, index, total, mode, orderingSentence, change, move, 
   }
 
   return <li className="lesson-card" data-draft-card={card.key}>
-    <div className="lesson-card-heading">
-      <h3>Thẻ {index + 1}</h3>
-      <div className="card-order">
-        <button type="button" className="button secondary" aria-label={'Đưa thẻ ' + (index + 1) + ' lên'}
-          disabled={disabled || index === 0} onClick={() => move(card.key, -1)}><Icon name="up" /></button>
-        <button type="button" className="button secondary" aria-label={'Đưa thẻ ' + (index + 1) + ' xuống'}
-          disabled={disabled || index === total - 1} onClick={() => move(card.key, 1)}><Icon name="down" /></button>
-        <button type="button" className="button quiet" aria-label={'Xóa thẻ ' + (index + 1)}
-          disabled={disabled} onClick={remove}><Icon name="close" /></button>
-      </div>
-    </div>
-    <div className="card-summary">
-      <div>{textField(fields[0])}
-        {missing.length > 0 && <p className="card-missing"><Icon name="wait" size={16} />{missing.join(' · ')}</p>}
-      </div>
+    <h3 className="editor-sr-only">Thẻ {place}</h3>
+    <div className="card-row">
+      <button type="button" id={handleId} className="card-handle" disabled={disabled || total < 2} title="Kéo để đổi thứ tự"
+        aria-label={'Kéo thẻ ' + place + ' để đổi thứ tự, hoặc dùng phím mũi tên lên xuống'}
+        onPointerDown={event => startCardDrag(event, offset => move(card.key, offset))}
+        onKeyDown={event => {
+          const offset = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+          if (!offset) return
+          event.preventDefault()
+          if (index + offset < 0 || index + offset >= total) return
+          move(card.key, offset)
+          requestAnimationFrame(() => document.getElementById(handleId)?.focus())
+        }}>
+        <svg viewBox="0 0 12 20" aria-hidden="true">{[4, 10, 16].flatMap(y => [3, 9].map(x => <circle key={x + '-' + y} cx={x} cy={y} r="1.7" />))}</svg>
+        <span>{place}</span>
+      </button>
       <PictureEditor picture={card.picture} change={picture => change('picture', picture)} transfer={transfer} disabled={disabled}
         label={cardLabel(card, index)}
         issue={issue(index, 'picture')} fieldId={'card-' + card.key + '-picture'} />
+      {textField(fields[0])}
+      {textField(fields[1])}
+      {!sentenceRequired && <button type="button" className="button quiet card-sentence-toggle" aria-expanded={sentenceShown} aria-controls={sentenceId}
+        data-filled={Boolean(card.readPrompt) || undefined}
+        aria-label={(card.readPrompt ? 'Câu đọc' : 'Thêm câu') + ' của thẻ ' + place} title={card.readPrompt ? 'Câu đọc' : 'Thêm câu'}
+        onClick={() => setSentenceOpen(!sentenceShown)}>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z" /></svg>
+        <span>{card.readPrompt ? 'Câu đọc ✓' : 'Thêm câu'}</span>
+      </button>}
+      <TeacherActionMenu label={'Tùy chọn thẻ ' + place} buttonClass="button quiet card-more" popupClass="card-menu-popup" triggerContent={<Icon name="more" />}>
+        <button type="button" className="button quiet" aria-label={'Đưa thẻ ' + place + ' lên'}
+          disabled={disabled || index === 0} onClick={() => move(card.key, -1)}><Icon name="up" /> Đưa lên</button>
+        <button type="button" className="button quiet" aria-label={'Đưa thẻ ' + place + ' xuống'}
+          disabled={disabled || index === total - 1} onClick={() => move(card.key, 1)}><Icon name="down" /> Đưa xuống</button>
+        <button type="button" className="button quiet danger-action" aria-label={'Xóa thẻ ' + place}
+          disabled={disabled} onClick={remove}><Icon name="close" /> Xóa thẻ</button>
+      </TeacherActionMenu>
+      {missing.length > 0 && <p className="card-missing"><Icon name="wait" size={16} />{missing.join(' · ')}</p>}
+      <div id={sentenceId} className="card-sentence" hidden={!sentenceShown}>{textField(fields[2])}</div>
     </div>
-    <details ref={detail} className="card-extra">
-      <summary>Nghĩa và câu đọc</summary>
-      <div className="card-fields">{fields.slice(1).map(textField)}</div>
-    </details>
   </li>
 }
 
-function GameSettings({ mode, setMode, sentenceKind, setSentenceKind, sentenceModes, choiceCount, setChoiceCount, checks, letterChecks, letters, setLetters, allowDefaultImages, cards, wheel, setWheel }) {
+function GameSettings({ mode, setMode, sentenceKind, setSentenceKind, sentenceModes, choiceCount, setChoiceCount, checks, letterChecks, letters, setLetters, allowDefaultImages, cards, wheel, setWheel, noteFilled, noteInvalid, children }) {
+  const [choosing, setChoosing] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
+  const chooser = useRef(null)
+  const noteShown = noteOpen || noteInvalid
+  const { missing: currentMissing } = gameState(mode)
   const fixedCount = vocabularyModes[mode].fixedChoiceCount
-  return <section className="panel vocabulary-panel">
-    <fieldset>
-      <legend>Thư viện trò chơi</legend>
+
+  function gameState(code) {
+    const readiness = gameReadiness(code, choiceCount,
+      code === 'MISSING_LETTERS' ? letterChecks : checks, code === mode ? letters : undefined, allowDefaultImages)
+    const missing = code === 'SENTENCE_FRAME' && mode === code
+      ? sentenceModes && !(sentenceCount(sentenceModes, sentenceKind) > 0) ? ['Chưa có câu phù hợp với chế độ này.'] : []
+      : readiness.missing
+    return { missing, requirements: code === 'RELAY' ? [...missing, messageFor('RELAY_NEEDS_PLAYERS')] : missing }
+  }
+
+  return <section className="panel vocabulary-panel lesson-game-panel">
+    <div className="lesson-game-bar">
+      <div className="lesson-game-current">
+        <span className="step-icon mint"><Icon name={vocabularyModes[mode].icon} size={22} /></span>
+        <p><small>Trò chơi</small><strong>{vocabularyModes[mode].title}</strong></p>
+      </div>
+      {mode !== 'MISSING_LETTERS' && fixedCount == null && !(mode === 'SENTENCE_FRAME' && sentenceKind === 'ORDER') && <fieldset className="choice-segments">
+        <legend className="editor-sr-only">Số đáp án mỗi câu</legend>
+        {[2, 3].map(count => <label key={count}>
+          <input type="radio" name="choice-count" checked={choiceCount === count}
+            disabled={checks.count < minimumCards(mode, count)} onChange={() => setChoiceCount(count)} />
+          <span>{count} đáp án</span>
+        </label>)}
+      </fieldset>}
+      <button ref={chooser} type="button" className="button secondary" aria-expanded={choosing} aria-controls="lesson-game-list"
+        onClick={() => setChoosing(!choosing)}>{choosing ? 'Đóng' : 'Đổi trò'}</button>
+      <button type="button" className="button quiet" aria-expanded={noteShown} aria-controls="lesson-note-panel"
+        onClick={() => setNoteOpen(!noteShown)}>{noteFilled ? 'Ghi chú ✓' : 'Ghi chú'}</button>
+    </div>
+    {!choosing && currentMissing.length > 0 && <p className="game-missing lesson-game-missing"><Icon name="wait" size={16} /> {currentMissing.join(' · ')}</p>}
+    <div id="lesson-note-panel" className="lesson-note-panel" hidden={!noteShown}>{children}</div>
+    <fieldset id="lesson-game-list" className="lesson-game-list" hidden={!choosing}>
+      <legend>Chọn trò chơi</legend>
       <div className="game-groups">
         {lessonGameGroups.map(group => <section key={group.id} className="game-group" data-group={group.id} aria-labelledby={group.label ? 'game-group-' + group.id : undefined}>
           {group.label && <h2 id={'game-group-' + group.id}>{group.label}</h2>}
           <div className="game-grid">{group.modes.map(code => {
             const game = vocabularyModes[code]
-            const readiness = gameReadiness(code, choiceCount,
-              code === 'MISSING_LETTERS' ? letterChecks : checks, code === mode ? letters : undefined, allowDefaultImages)
-            const missing = code === 'SENTENCE_FRAME' && mode === code
-              ? sentenceModes && !(sentenceCount(sentenceModes, sentenceKind) > 0) ? ['Chưa có câu phù hợp với chế độ này.'] : []
-              : readiness.missing
-            const requirements = code === 'RELAY' ? [...missing, messageFor('RELAY_NEEDS_PLAYERS')] : missing
+            const { missing, requirements } = gameState(code)
             const description = 'game-help-' + code
             const issues = requirements.length ? 'game-requirement-' + code : null
             return <label key={code} className="game-choice" data-ready={!missing.length}>
               <input type="radio" name="game" checked={mode === code} onChange={() => setMode(code)}
+                onClick={event => {
+                  // Arrow keys move between games without closing the list; a real click has made its choice.
+                  if (!event.detail) return
+                  setChoosing(false)
+                  requestAnimationFrame(() => chooser.current?.focus())
+                }}
                 aria-label={game.title} aria-describedby={issues ? description + ' ' + issues : description} />
               <span className="step-icon"><Icon name={game.icon} size={23} /></span>
               <strong>{game.title}</strong>
@@ -719,15 +850,7 @@ function GameSettings({ mode, setMode, sentenceKind, setSentenceKind, sentenceMo
     {mode === 'GUESS_PICTURE' && <p>{checks.count - checks.pictures.length} từ có ảnh để chơi.
       {checks.pictures.length > 0 && ` Bỏ qua ${checks.pictures.length} từ thiếu ảnh.`}</p>}
     {mode === 'LUCKY_WHEEL' && <LuckyWheelOptions cards={cards} value={wheel} onChange={setWheel} />}
-    {mode === 'MISSING_LETTERS' ? <LetterOptions value={letters} onChange={setLetters} max={checks.count} />
-      : fixedCount == null && !(mode === 'SENTENCE_FRAME' && sentenceKind === 'ORDER') && <fieldset className="choice-settings">
-      <legend>Phương án mỗi vòng</legend>
-      {[2, 3].map(count => <label key={count}>
-        <input type="radio" name="choice-count" checked={choiceCount === count}
-          disabled={checks.count < minimumCards(mode, count)} onChange={() => setChoiceCount(count)} />
-        {count} phương án
-      </label>)}
-    </fieldset>}
+    {mode === 'MISSING_LETTERS' && <LetterOptions value={letters} onChange={setLetters} max={checks.count} />}
   </section>
 }
 
@@ -1029,15 +1152,22 @@ function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
     {nameDialog}
     {validationPopup}
     {conflictNotice}
-    <div className="page-heading lesson-editor-heading">
-      <div><WorkspaceCrumbs current="Soạn bài" parents={onReturn ? [] : [{ href: lessonLibraryPath(), label: 'Thư viện bài học' }]} /><h1>Soạn bài</h1></div>
-      <a className="button quiet" href={lessonLibraryPath()} data-restore-scroll onClick={onReturn ? event => {
+    <nav className="workspace-crumbs lesson-editor-crumbs" aria-label="Đường dẫn">
+      <a href={lessonLibraryPath()} data-restore-scroll onClick={onReturn ? event => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
         event.preventDefault(); onReturn()
-      } : undefined}>Về thư viện</a>
-    </div>
+      } : undefined}>← Bài học của tôi</a>
+      <h1 aria-current="page">Soạn bài</h1>
+    </nav>
     <div className="vocabulary-form">
       <div className="editor-toolbar">
+        <div className="lesson-name-field">
+          <label htmlFor="lesson-name" className="editor-sr-only">Tên bài</label>
+          <input id="lesson-name" value={name} maxLength={100} placeholder="Đặt tên bài"
+            aria-invalid={Boolean(issue(null, 'name'))} aria-describedby={issue(null, 'name') ? 'name-error' : undefined}
+            onChange={event => { setName(event.target.value); edited() }} />
+          <FieldError error={issue(null, 'name')} id="name-error" />
+        </div>
         <div className="draft-history-start">
           <ReadinessChecklist checks={checks} minimum={minimum} lessonName={name}
             ready={Boolean(name.trim()) && missing.length === 0} sentenceFrame={mode === 'SENTENCE_FRAME' && !ordering} dirty={dirty} saving={saving} />
@@ -1072,22 +1202,6 @@ function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
         </span>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      <section className="panel vocabulary-panel lesson-details">
-        <div>
-          <label htmlFor="lesson-name">Tên bài</label>
-          <input id="lesson-name" value={name} maxLength={100} placeholder="Weather"
-            aria-invalid={Boolean(issue(null, 'name'))} aria-describedby={issue(null, 'name') ? 'name-error' : undefined}
-            onChange={event => { setName(event.target.value); edited() }} />
-          <FieldError error={issue(null, 'name')} id="name-error" />
-        </div>
-        <div>
-          <label htmlFor="lesson-note">Chủ đề hoặc ghi chú <span className="optional">(tùy chọn)</span></label>
-          <textarea id="lesson-note" value={note} maxLength={500} rows={2} placeholder="Ví dụ Ôn từ chỉ thời tiết"
-            aria-invalid={Boolean(issue(null, 'note'))} aria-describedby={issue(null, 'note') ? 'note-error' : undefined}
-            onChange={event => { setNote(event.target.value); edited() }} />
-          <FieldError error={issue(null, 'note')} id="note-error" />
-        </div>
-      </section>
       <GameSettings mode={mode} sentenceKind={sentenceKind} sentenceModes={sentenceModes}
         setSentenceKind={kind => { setPickedSentenceKind(kind); edited() }} choiceCount={choiceCount} checks={checks} allowDefaultImages={allowDefaultImages} letterChecks={mode === 'MISSING_LETTERS' ? letterChecks : checks}
         cards={cards} wheel={roomOptions.wheel} setWheel={wheel => { setRoomOverrides(current => ({ ...current, wheel })); edited() }}
@@ -1105,16 +1219,24 @@ function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
             rememberLessonGame(lessonId, { ...lessonGamePreference(lessonId), choiceCount: value })
           }
           edited()
-        }} />
+        }}
+        noteFilled={Boolean(note.trim())} noteInvalid={Boolean(issue(null, 'note'))}>
+        <label htmlFor="lesson-note">Chủ đề hoặc ghi chú <span className="optional">(tùy chọn)</span></label>
+        <textarea id="lesson-note" value={note} maxLength={500} rows={2} placeholder="Ví dụ Ôn từ chỉ thời tiết"
+          aria-invalid={Boolean(issue(null, 'note'))} aria-describedby={issue(null, 'note') ? 'note-error' : undefined}
+          onChange={event => { setNote(event.target.value); edited() }} />
+        <FieldError error={issue(null, 'note')} id="note-error" />
+      </GameSettings>
       <section className="panel vocabulary-panel lesson-card-panel">
         <div className="lesson-section-heading">
           <h2>Thẻ từ vựng</h2><span>{cards.length} thẻ</span>
-        </div>
-        <div className="lesson-import-methods">
-          <section><h3>Gõ hoặc dán nhiều từ</h3><QuickVocabulary cards={cards} appendCards={appendCards} disabled={blocked} /></section>
-          <section><h3>Nhập từ tệp</h3><ExcelImport cards={cards} disabled={blocked} onImport={appendCards} /></section>
+          <QuickVocabulary cards={cards} appendCards={appendCards} disabled={blocked} />
+          <ExcelImport cards={cards} disabled={blocked} onImport={appendCards} />
         </div>
         {issue(null, 'cards') && <p className="field-error" tabIndex={-1}>{messageFor(issue(null, 'cards').code)}</p>}
+        {cards.length > 0 && <div className="card-row card-columns" aria-hidden="true">
+          <span /><span>Hình</span><span>Từ tiếng Anh</span><span>Nghĩa tiếng Việt</span>
+        </div>}
         <ol className="lesson-cards">{cards.map((card, index) =>
           <CardEditor key={card.key} card={card} index={index} total={cards.length} mode={mode} orderingSentence={ordering} issue={issue}
             change={(field, value) => changeCard(card.key, field, value)}
@@ -1129,6 +1251,7 @@ function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
 }
 
 function QuickVocabulary({ cards, appendCards, disabled }) {
+  const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [result, setResult] = useState(null)
 
@@ -1144,9 +1267,12 @@ function QuickVocabulary({ cards, appendCards, disabled }) {
   }
 
   const preview = quickWords(text, cards.map(card => card.word))
-  return <details className="quick-vocabulary">
-    <summary><Icon name="plus" /> Nhập nhanh từ vựng</summary>
-    <form onSubmit={insert}>
+  return <>
+    <button type="button" className="button secondary" aria-expanded={open} aria-controls="quick-vocabulary" onClick={() => {
+      setOpen(!open)
+      if (!open) requestAnimationFrame(() => document.getElementById('quick-vocabulary-input')?.focus())
+    }}>Dán nhiều từ</button>
+    <form id="quick-vocabulary" className="quick-vocabulary" hidden={!open} onSubmit={insert}>
       <label htmlFor="quick-vocabulary-input">Mỗi dòng một từ hoặc cụm từ tiếng Anh</label>
       <textarea id="quick-vocabulary-input" lang="en" value={text} disabled={disabled} rows={4} placeholder={'red\nlight blue\nyellow'}
         onChange={event => { setText(event.target.value); setResult(null) }} />
@@ -1161,7 +1287,7 @@ function QuickVocabulary({ cards, appendCards, disabled }) {
         {result.overCapacity > 0 && <p>Đã bỏ qua {result.overCapacity} dòng vì bài chỉ chứa tối đa {maxLessonCards} thẻ.</p>}
       </div>}
     </form>
-  </details>
+  </>
 }
 
 function LessonPreview({ preview, title, back, openRoom, busy, roomBlocked, dirty, error }) {

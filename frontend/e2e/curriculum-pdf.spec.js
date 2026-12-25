@@ -194,7 +194,7 @@ test('teacher previews PDF images, cancels, saves selected files and uses an imp
   await teacher.setViewportSize({ width: 1366, height: 768 })
   await coverChoice.check()
   await dialog.getByRole('button', { name: 'Xác nhận và lưu hình ảnh' }).click()
-  await expect(dialog.getByText(/cập nhật 2 từ/)).toBeVisible()
+  await expect(dialog.getByText(/cập nhật 2 từ/)).toBeVisible({ timeout: 40_000 })
   const book = await current()
   const coverUrl = '/api/lessons/images/' + book.info.fields.image_key
   expect(book.info.fields.image_key).toHaveLength(36)

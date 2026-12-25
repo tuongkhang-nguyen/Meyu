@@ -209,7 +209,7 @@ export function AdventureScene({ avatar, telemetry, reduceMotion, connected, onL
         src={`${adventureArt}${entry.type === 'REPAIR' ? 'repair' : 'fuel'}-station.jpg`} />}
     <h2 id={heading} ref={titleRef} tabIndex={-1}><span aria-live="polite">{title}</span></h2>
     <div className="adventure-road-kart" ref={kart}>
-      <AdventureKart avatar={avatar} />
+      <AdventureKart avatar={avatar} rear />
     </div>
     {telemetry.startCue && <RaceCountdown cue={telemetry.startCue.value} elapsedMs={telemetry.startCue.elapsedMs} />}
     {serviceAlert && <div className="adventure-service-alert">

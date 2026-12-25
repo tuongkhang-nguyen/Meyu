@@ -262,18 +262,20 @@
 .wr-live-question :is(.wr-race-panel-content, .wr-summary) { grid-area: question; }
 .wr-live[data-race-teacher] .wr-live-question { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'heading' 'question'; }
 .wr-race-coach.quest-mascot[data-mascot-role='inline'] {
-  grid-area: coach; align-self: center; justify-content: center; flex-direction: column;
-  --mascot-height: clamp(6.25rem, 15dvh, 8.75rem);
-  gap: .16rem; text-align: center;
+  grid-area: coach; align-self: end; justify-content: flex-start; flex-direction: column-reverse;
+  --mascot-height: clamp(6.25rem, 62dvh - 15.9rem, 18rem);
+  /* Room for a two-line bubble keeps the panel still when the feedback changes. */
+  min-height: calc(var(--mascot-height) + 4.4rem);
+  gap: .4rem; text-align: center;
 }
 .wr-race-coach strong {
   position: relative; display: block; border: 1px solid #cbdcc3; border-radius: .85rem;
   background: #eff6e8; color: #204638; padding: .43rem .61rem;
-  font-size: clamp(.86rem, 1.35vw, 1.04rem); font-weight: 900; line-height: 1.18;
+  font-size: clamp(.9rem, 1.5vw, 1.25rem); font-weight: 900; line-height: 1.18;
 }
 .wr-race-coach strong::before {
-  content: ''; position: absolute; top: -.29rem; left: calc(50% - .28rem);
-  width: .53rem; aspect-ratio: 1; rotate: 45deg; background: #eff6e8; border: solid #cbdcc3; border-width: 1px 0 0 1px;
+  content: ''; position: absolute; bottom: -.29rem; left: calc(50% - .28rem);
+  width: .53rem; aspect-ratio: 1; rotate: 45deg; background: #eff6e8; border: solid #cbdcc3; border-width: 0 1px 1px 0;
 }
 .wr-race-panel-content {
   min-width: 0; display: grid; align-items: center; gap: .42rem .72rem;
@@ -343,9 +345,9 @@
   .wr-live-question { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'heading' 'coach' 'question'; }
   .wr-race-coach.quest-mascot[data-mascot-role='inline'] {
     --mascot-height: clamp(3.1rem, 13vw, 5.25rem);
-    flex-direction: row; justify-content: flex-start; text-align: start; gap: .36rem;
+    min-height: 0; flex-direction: row; justify-content: flex-start; text-align: start; gap: .36rem;
   }
-  .wr-race-coach strong::before { top: calc(50% - .23rem); left: -.28rem; border-width: 0 0 1px 1px; }
+  .wr-race-coach strong::before { top: calc(50% - .23rem); bottom: auto; left: -.28rem; border-width: 0 0 1px 1px; }
   .wr-live .wr-scene { height: clamp(11rem, 34dvh, 25rem); }
 }
 @media (max-width: 390px) {
@@ -372,4 +374,15 @@
   .wr-brand h1 { white-space: normal; overflow-wrap: anywhere; }
   .wr-hud { flex-wrap: wrap; }
   .wr-progress-block { flex-shrink: 1; }
+}
+
+/* Laptop pupils: larger answers use the space below the track. */
+@media (min-width: 640px) and (min-height: 560px) {
+  .room-frame .wr-live:not([data-race-teacher], .adventure-race) .wr-answers button {
+    justify-content: center; text-align: center; min-height: clamp(4.5rem, 15dvh, 9rem);
+    font-size: clamp(1.25rem, min(3vw, 4.4dvh), 2.4rem);
+  }
+  .room-frame .wr-live:not([data-race-teacher], .adventure-race) .wr-answers :is(img, svg):not([data-student-answer-cue] svg, .student-answer-mark svg) { height: clamp(3.6rem, 12dvh, 7.5rem); }
+  .room-frame .wr-live:not([data-race-teacher], .adventure-race) .wr-answers .choice-picture { font-size: clamp(2.4rem, 9dvh, 5.5rem); }
+  .room-frame .wr-live:not([data-race-teacher], .adventure-race) .wr-clue-picture :is(img, svg) { height: clamp(4.5rem, 14dvh, 9rem); }
 }

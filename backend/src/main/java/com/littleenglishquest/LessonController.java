@@ -194,7 +194,7 @@ class LessonController {
         return created(rooms.create(teacher, new RoomService.GameSetup(deck, draft.name(), Boolean.TRUE.equals(body.introduceWords()),
             null, deck.mode() == GameDeck.Mode.WORD_RACE ? body.choiceCount() : null, body.raceQuestions(), body.autoReveal()),
             teacherName, oneToOne || deck.mode() == GameDeck.Mode.WORD_RACE,
-            !site.reduceMotion(), site.look()));
+            !site.reduceMotion(), site.look(), site.sound()));
     }
 
     @PostMapping("/images")

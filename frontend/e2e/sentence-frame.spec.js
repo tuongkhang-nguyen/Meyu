@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pickGame } from './editor.js'
 import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 test('the lesson editor validates one blank and the room fills it on reveal', async ({ page: teacher, browser, baseURL }) => {
@@ -12,7 +13,7 @@ test('the lesson editor validates one blank and the room fills it on reveal', as
   })
   expect(saved.status()).toBe(201)
   await teacher.goto(baseURL + '/lessons/' + (await saved.json()).id)
-  await teacher.getByRole('radio', { name: 'Điền câu' }).check()
+  await pickGame(teacher, 'Điền câu')
   await teacher.getByRole('button', { name: 'Xem trước' }).click()
   const validation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
   await expect(validation).toContainText('Câu cần đúng một chỗ trống gồm ba dấu gạch dưới (___).')

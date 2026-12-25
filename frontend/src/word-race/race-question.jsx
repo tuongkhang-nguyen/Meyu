@@ -14,7 +14,7 @@ export const raceInstructions = {
   SENTENCE_FRAME: 'Con chọn từ còn thiếu nhé!',
 }
 
-export function RaceQuestion({ type, round, imageRoot, listeningUrl, teacherPrompt, selected, answer, revealed, revealedText, choose, blocked, choiceLocked, onListeningChange }) {
+export function RaceQuestion({ type, round, imageRoot, listeningUrl, teacherPrompt, selected, answer, revealed, revealedText, choose, blocked, choiceLocked, chosenMark = true, onListeningChange }) {
   const { hear, muted } = useGameAudio()
   const audio = useRef(null)
   const speaking = useRef(false)
@@ -56,6 +56,7 @@ export function RaceQuestion({ type, round, imageRoot, listeningUrl, teacherProm
       cancelSpeech()
       speaking.current = false
     }
+    if (current.error) current.load()
     if (current.readyState) current.currentTime = 0
     setAudioFailed(false)
     void current.play().catch(error => {
@@ -94,6 +95,7 @@ export function RaceQuestion({ type, round, imageRoot, listeningUrl, teacherProm
     <div className="wr-answers" data-pointer-board="board:options" role="group" aria-label="Phương án trả lời" style={{ '--wr-option-count': round.options.length }}>
       {round.options.map((option, index) => {
       const cue = answerCue(revealed, selected === option, answer === option)
+      const mark = cue?.kind === 'chosen' && !chosenMark ? null : cue
       return <button key={option} type="button" lang={listening ? 'vi' : 'en'}
         data-pointer-target={'option:' + option} data-pointer-art={listening || undefined} aria-pressed={selected === option}
         aria-label={listening ? 'Hình ' + (index + 1) : undefined} aria-description={cue?.description}
@@ -101,8 +103,8 @@ export function RaceQuestion({ type, round, imageRoot, listeningUrl, teacherProm
         data-correct={revealed && answer === option || undefined}
         onClick={() => { if (choose && !blocked && !choiceLocked && !revealed) choose(option) }}>
         {listening ? <Picture picture={round.pictures[option]} imageRoot={imageRoot} label={'Hình ' + (index + 1)} />
-          : <><span aria-hidden="true" data-student-answer-cue={cue?.kind}>{cue ? <Icon name={cue.icon} size={16} /> : 'ABCD'[index]}</span>{round.labels?.[option] ?? (type === 'TRUE_FALSE' ? option === 'true' ? 'True' : 'False' : option)}</>}
-        {listening && cue && <span className="student-answer-mark" data-cue={cue.kind} aria-hidden="true"><Icon name={cue.icon} size={18} /></span>}
+          : <><span aria-hidden="true" data-student-answer-cue={mark?.kind}>{mark ? <Icon name={mark.icon} size={16} /> : 'ABCD'[index]}</span>{round.labels?.[option] ?? (type === 'TRUE_FALSE' ? option === 'true' ? 'True' : 'False' : option)}</>}
+        {listening && mark && <span className="student-answer-mark" data-cue={mark.kind} aria-hidden="true"><Icon name={mark.icon} size={18} /></span>}
       </button>})}
     </div>
     {revealed && revealedText && <div className="wr-race-reveal" data-pointer-target="answer-word">

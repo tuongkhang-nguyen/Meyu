@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pickGame } from './editor.js'
 import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
 
 test('a two-card lesson plays both matching and mismatched pictures', async ({ page: teacher, browser, baseURL }) => {
@@ -13,11 +14,11 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
   })
   expect(response.status()).toBe(201)
   await teacher.goto(baseURL + '/lessons/' + (await response.json()).id + '?choices=3')
-  await expect(teacher.getByRole('radio', { name: '3 phương án' })).toBeChecked()
-  await expect(teacher.getByRole('radio', { name: '3 phương án' })).toBeDisabled()
+  await expect(teacher.getByRole('radio', { name: '3 đáp án' })).toBeChecked()
+  await expect(teacher.getByRole('radio', { name: '3 đáp án' })).toBeDisabled()
   await expect(teacher.getByRole('button', { name: 'Tạo phòng', exact: true })).toBeDisabled()
-  await teacher.getByRole('radio', { name: 'Đúng/Sai nhanh' }).check()
-  await expect(teacher.getByRole('radio', { name: '2 phương án' })).toHaveCount(0)
+  await pickGame(teacher, 'Đúng/Sai nhanh')
+  await expect(teacher.getByRole('radio', { name: '2 đáp án' })).toHaveCount(0)
   await teacher.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
   await nameTeacher(teacher)
   const invite = await inviteLink(teacher)
@@ -30,7 +31,7 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
     await teacher.getByRole('button', { name: 'Bắt đầu' }).click()
     const answers = []
     for (const [index, card] of cards.entries()) {
-      await expect(child.getByText(`Vòng ${index + 1}/2`, { exact: true })).toBeVisible()
+      await expect(child.getByText(`Câu ${index + 1}/2`, { exact: true })).toBeVisible()
       const snapshot = await (await child.request.get(api)).json()
       expect(snapshot).not.toHaveProperty('answer')
       expect(snapshot).not.toHaveProperty('answerWord')

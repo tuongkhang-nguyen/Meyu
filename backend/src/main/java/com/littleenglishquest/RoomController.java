@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -24,11 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 class RoomController {
     @GetMapping("/rooms/{code}/word-race/audio/{gameId}/{attemptId}")
-    ResponseEntity<byte[]> raceAudio(HttpServletRequest request, @PathVariable String code, @PathVariable UUID gameId,
+    ResponseEntity<Resource> raceAudio(HttpServletRequest request, @PathVariable String code, @PathVariable UUID gameId,
                                      @PathVariable UUID attemptId) {
         String word = rooms.raceListeningWord(code, TeacherSessions.sessionId(request), gameId, attemptId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav"))
-            .body(RaceSpeech.wave(word));
+            .body(new ByteArrayResource(RaceSpeech.wave(word))); // Safari needs byte-range responses for media.
     }
 
     record CreateRequest(String accessCode, GameDeck.Mode mode, List<GameDeck.Entry> entries, String teacherName,
@@ -116,7 +118,7 @@ class RoomController {
         var game = GameDeck.prepare(body.mode(), body.entries());
         var site = website.get();
         return created(rooms.create(sessionId, new RoomService.GameSetup(game, null, Boolean.TRUE.equals(body.introduceWords()),
-            null, null, null, body.autoReveal()), body.teacherName(), false, !site.reduceMotion(), site.look()));
+            null, null, null, body.autoReveal()), body.teacherName(), false, !site.reduceMotion(), site.look(), site.sound()));
     }
 
     @GetMapping("/rooms/{code}")

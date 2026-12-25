@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pickGame, backToLibrary } from './editor.js'
 
 test('the editor explains missing content and the library remembers the display mode', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 720 })
@@ -27,10 +28,10 @@ test('the editor explains missing content and the library remembers the display 
   const meaning = page.locator('#card-1-meaning')
   await expect(meaning).toBeFocused()
   await meaning.fill('Quả lê')
-  await page.getByRole('radio', { name: 'Đọc nghĩa, chọn từ' }).check()
+  await pickGame(page, 'Đọc nghĩa, chọn từ')
   await page.getByRole('button', { name: 'Lưu bài', exact: true }).click()
   await expect(page.locator('.saved-status')).toHaveText('Đã lưu · Sẵn sàng tạo phòng')
-  await page.getByRole('link', { name: 'Về thư viện' }).click()
+  await backToLibrary(page)
   const item = page.locator('.lesson-list-item').filter({ has: page.getByRole('link', { name: 'Mở bài ' + name }) })
   await expect(item.locator('.lesson-mode-label')).toContainText('Đọc nghĩa, chọn từ')
   await expect(item.locator('.lesson-cover')).toContainText('🍎')

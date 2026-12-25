@@ -52,7 +52,7 @@
 .close-room-dialog[open],
 :where(.teacher-actions-popup, .lesson-action-popup):popover-open,
 :where(details.lesson-menu, details.teacher-menu)[open] > :is(.lesson-menu-actions, .teacher-menu-items),
-:where(.study-advanced-options, .card-extra, .quick-vocabulary)[open] > :not(summary) {
+:where(.study-advanced-options)[open] > :not(summary) {
   animation: var(--micro-enter-name) var(--micro-enter) var(--micro-ease);
 }
 .close-room-dialog[open]::backdrop { animation: var(--micro-backdrop-name) var(--micro-enter) ease-out; }

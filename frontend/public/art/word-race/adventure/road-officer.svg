@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="navy" x2="0" y2="1"><stop stop-color="#4a7be0"/><stop offset="1" stop-color="#23408f"/></linearGradient>
+    <linearGradient id="shirt" x2="0" y2="1"><stop stop-color="#a9d8ff"/><stop offset="1" stop-color="#6fb1f2"/></linearGradient>
+    <linearGradient id="vest" x2="0" y2="1"><stop stop-color="#f2ff5c"/><stop offset="1" stop-color="#c5e81f"/></linearGradient>
+    <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#ffe0c2"/><stop offset="1" stop-color="#fcc39b"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff3a0"/><stop offset="1" stop-color="#ffb629"/></linearGradient>
+    <linearGradient id="stop" x2="0" y2="1"><stop stop-color="#ff6a5e"/><stop offset="1" stop-color="#e02a3c"/></linearGradient>
+  </defs>
+  <!-- Body, 320 x 460. Feet stand on y=446; shoulders pivot at (112,226) and (208,226). -->
+  <g stroke="#1d2b5c" stroke-width="5">
+    <path d="M121 286h78l5 138h-37l-7-102-7 102h-37Z" fill="url(#navy)"/>
+    <path d="M114 422h40v24h-52q-4-18 12-24Zm52 0h40q16 6 12 24h-52Z" fill="#2a3050"/>
+    <path d="M112 212q48-18 96 0 10 38 2 84-50 14-100 0-8-46 2-84Z" fill="url(#shirt)"/>
+    <path d="M118 210q12-6 22-7l20 26 20-26q10 1 22 7 9 36 3 78-45 12-90 0-6-42 3-78Z" fill="url(#vest)"/>
+    <path d="m146 204 14 18 14-18" fill="#fff"/>
+    <path d="m154 222 6-5 6 5 4 26-10 11-10-11Z" fill="#23408f" stroke-width="4"/>
+    <path d="M115 268q45 10 90 0" fill="none" stroke="#fff" stroke-width="12"/>
+    <path d="M115 261q45 10 90 0M115 275q45 10 90 0" fill="none" stroke="#9fb3c8" stroke-width="2.5"/>
+    <path d="M113 288q47 12 94 0l1 13q-48 12-96 0Z" fill="#2a3050"/>
+    <rect x="149" y="291" width="22" height="16" rx="4" fill="url(#gold)" stroke-width="4"/>
+    <path d="m187 226 3.5 7 7.5 1-5.5 5.5 1.5 7.5-7-3.5-7 3.5 1.5-7.5-5.5-5.5 7.5-1Z" fill="url(#gold)" stroke="#a86a10" stroke-width="2.5"/>
+    <ellipse cx="103" cy="158" rx="11" ry="14" fill="url(#skin)"/><ellipse cx="217" cy="158" rx="11" ry="14" fill="url(#skin)"/>
+    <path d="M106 142q0-38 54-38t54 38v16q0 48-54 48t-54-48Z" fill="url(#skin)"/>
+    <path d="M106 146q2-14 10-20h88q8 6 10 20l-8-9H114Z" fill="#5b3a2a" stroke="none"/>
+  </g>
+  <g>
+    <ellipse cx="139" cy="162" rx="7.5" ry="10" fill="#25305a"/><ellipse cx="181" cy="162" rx="7.5" ry="10" fill="#25305a"/>
+    <circle cx="142" cy="158" r="3" fill="#fff"/><circle cx="184" cy="158" r="3" fill="#fff"/>
+    <ellipse cx="124" cy="179" rx="9" ry="6" fill="#ff9c8f" opacity=".7"/><ellipse cx="196" cy="179" rx="9" ry="6" fill="#ff9c8f" opacity=".7"/>
+    <path d="M146 180q14 15 28 0Z" fill="#fff" stroke="#a34a44" stroke-width="4"/>
+    <path d="M131 146q8-5 15-1m28 0q7-4 15 1" fill="none" stroke="#5b3a2a" stroke-width="4.5"/>
+  </g>
+  <g stroke="#1d2b5c" stroke-width="5">
+    <path d="M98 104q-12-30 18-38 44-14 88 0 30 8 18 38-62 14-124 0Z" fill="url(#navy)"/>
+    <path d="M104 101q56-13 112 0l-1 22q-55-12-110 0Z" fill="#1d2b5c"/>
+    <path d="M102 123q58-20 116 0 4 6-4 10-54-14-108 0-8-4-4-10Z" fill="#2e4aa8"/>
+    <path d="M114 78q18-9 40-11" fill="none" stroke="#9fc2ff" stroke-width="5"/>
+    <path d="m160 66 19 7q1 26-19 36-20-10-19-36Z" fill="url(#gold)" stroke="#a86a10" stroke-width="4"/>
+    <path d="m160 75 3.5 7 7.5 1-5.5 5.5 1.5 7.5-7-3.5-7 3.5 1.5-7.5-5.5-5.5 7.5-1Z" fill="#fff"/>
+  </g>
+  <!-- Raised sign arm: pivot (112,226) inside its own tile. The word is drawn by the scene so it never mirrors. -->
+  <g transform="translate(320 0)" stroke="#1d2b5c" stroke-width="5">
+    <path d="M57 176 52 90" stroke="#1d2b5c" stroke-width="15" fill="none"/><path d="M57 176 52 90" stroke="#ffe9b8" stroke-width="7" fill="none"/>
+    <path d="M124 218q10 14-2 24-14 8-26-4L58 186l19-15Z" fill="url(#shirt)"/>
+    <path d="m54 188 22-18 7 10-21 18Z" fill="url(#vest)" stroke-width="4"/>
+    <path d="M42 156q2-12 15-12 15 0 18 12l3 14q-4 14-18 14-14 1-18-10Z" fill="#fff"/>
+    <path d="M45 163h16m-15 9h15" fill="none" stroke="#9fb3c8" stroke-width="3"/>
+    <path d="M31 20h38l27 27v38l-27 27H31L4 85V47Z" fill="#fff"/>
+    <path d="M34 28h32l22 22v32l-22 22H34L12 82V50Z" fill="url(#stop)" stroke="none"/>
+  </g>
+  <!-- Open palm arm: pivot (208,226). -->
+  <g transform="translate(640 0)" stroke="#1d2b5c" stroke-width="5">
+    <path d="M196 218q-10 14 2 24 14 8 26-4l36-46-19-15Z" fill="url(#shirt)"/>
+    <path d="m264 194-22-18-7 10 21 18Z" fill="url(#vest)" stroke-width="4"/>
+    <path d="M243 176q-6-10-14-15-7-6-2-11 6-4 14 4l5 5-3-29q0-8 6-8t7 8l2 19 1-25q1-8 7-8t6 8v25l5-21q2-7 8-6 5 2 4 9l-4 23 6-9q4-5 9-2 4 3 1 9-9 16-15 30-8 16-27 13-10-2-16-19Z" fill="#fff"/>
+  </g>
+</svg>

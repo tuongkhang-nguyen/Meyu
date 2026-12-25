@@ -114,8 +114,13 @@ class RoomService {
         return create(sessionId, new GameSetup(game, lessonName, introduceWords), teacherName, oneToOne, prefer3d, appearance);
     }
 
+    RoomView create(String sessionId, GameSetup game, String teacherName, boolean oneToOne, boolean prefer3d,
+                    WebsiteSettings.Look appearance) {
+        return create(sessionId, game, teacherName, oneToOne, prefer3d, appearance, WebsiteSettings.Sound.defaults());
+    }
+
     synchronized RoomView create(String sessionId, GameSetup game, String teacherName, boolean oneToOne, boolean prefer3d,
-                                 WebsiteSettings.Look appearance) {
+                                 WebsiteSettings.Look appearance, WebsiteSettings.Sound sound) {
         requirePlayableMode(game.deck().mode());
         if (rooms.size() >= MAX_RETAINED_ROOMS || rooms.values().stream()
                 .filter(room -> room.isTeacher(sessionId)).count() >= MAX_ACTIVE_ROOMS_PER_TEACHER) {
@@ -129,7 +134,7 @@ class RoomService {
                 code.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
             }
             room = new Room(code.toString(), sessionId, clock.instant().plus(lifetime), game, name,
-                clock, previewTime, oneToOne ? 1 : CAPACITY, prefer3d, appearance);
+                clock, previewTime, oneToOne ? 1 : CAPACITY, prefer3d, appearance, sound);
         } while (rooms.putIfAbsent(room.code, room) != null);
         return snapshot(room.code, sessionId);
     }
@@ -1128,6 +1133,7 @@ class RoomService {
         final int capacity;
         final boolean prefer3d;
         final WebsiteSettings.Look appearance;
+        final WebsiteSettings.Sound sound;
         int totalRounds;
         boolean introduceWords;
         UUID gameId;
@@ -1160,7 +1166,7 @@ class RoomService {
 
         Room(String code, String teacher, Instant expiresAt, GameSetup game, String teacherName,
              Clock clock, Duration previewTime, int capacity, boolean prefer3d,
-             WebsiteSettings.Look appearance) {
+             WebsiteSettings.Look appearance, WebsiteSettings.Sound sound) {
             this.code = code;
             this.teacher = teacher;
             this.expiresAt = expiresAt;
@@ -1170,6 +1176,7 @@ class RoomService {
             this.capacity = capacity;
             this.prefer3d = prefer3d;
             this.appearance = appearance;
+            this.sound = sound;
             this.teacherName = teacherName;
             prepareGame(game);
         }
@@ -2197,7 +2204,7 @@ class RoomService {
             if (state != CLOSED && !teacher && participant == null) {
                 var info = new RoomView.RoomInfo(code, gameId, state, revision, 0, mode, 0,
                     teacherName, 0, players.size(), false, null, expiresAt, false, false, 0,
-                    capacity, prefer3d, appearance, null, null, false, null, null, null);
+                    capacity, prefer3d, appearance, sound, null, null, false, null, null, null);
                 boolean finished = state == FINISHED;
                 return new RoomView.Guest(info, finished ? List.of() : AVATARS, players.size() >= capacity,
                     finished ? "ROOM_FINISHED" : removedPlayers.contains(sessionId) ? "PLAYER_REMOVED" : null);
@@ -2213,7 +2220,7 @@ class RoomService {
                 : null;
             RoomView.RoomInfo info = new RoomView.RoomInfo(code, gameId, state, revision, passedRounds.size(), mode, totalRounds,
                 teacherName, submitted, players.size(), showReadingPrompt, timing,
-                expiresAt, canExtend(), pauseExpiresAt != null, pauseVersion, capacity, prefer3d, appearance,
+                expiresAt, canExtend(), pauseExpiresAt != null, pauseVersion, capacity, prefer3d, appearance, sound,
                 game == null ? null : game.lettersSettings(), game == null ? null : game.sourceCards().size(),
                 game != null && game.usesDefaultImages(), teacher && game != null ? game.mysterySettings() : null,
                 curriculum == null ? null : lessonName, state != CLOSED && game != null && mode == GameDeck.Mode.WORD_RACE ? raceView(teacher) : null);

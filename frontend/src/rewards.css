@@ -292,3 +292,10 @@
 .reward-combo[data-visible][data-tier=super] .reward-combo-count { color: #754000; text-shadow: 0 1px #fff6c0, 0 0 8px #ffbc27; }
 @media (prefers-reduced-motion: reduce) { .reward-progress > span { transition: none; } }
 [data-reduce-motion] .reward-progress > span { transition: none; }
+
+/* Actions move to their own line when the sidebar is too narrow for the pupil's status. */
+.roster:not([data-wheel]) li { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.roster:not([data-wheel]) .roster-player { flex: 1 1 11.5rem; }
+.roster:not([data-wheel]) .roster-row-actions { margin-inline-start: auto; }
+.roster:not([data-wheel]) li > :not(.roster-player, .roster-row-actions) { flex: 1 1 100%; }
+.roster:not([data-wheel]) .roster-publish { flex: 0 1 auto; }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pickGame } from './editor.js'
 import { inviteLink, nameChild, openTeacherMenu, expectGameplayInViewport } from './room-entry.js'
 
 const pictures = [['apple', '🍎'], ['ice-cream', '🍦'], ['banana', '🍌']]
@@ -42,7 +43,7 @@ test('touch edits are immediate and the teacher grades, explains and replays in 
     const board = child.getByRole('region', { name: 'Điền chữ còn thiếu' })
     const tiles = board.locator('.letter-bank')
     const tile = letter => tiles.getByRole('button', { name: letter, exact: true })
-    await expect(child.locator('.gameplay-progress').getByText('Vòng 1/2')).toBeVisible()
+    await expect(child.locator('.gameplay-progress').getByText('Câu 1/2')).toBeVisible()
     await expect(board.locator('.letter-picture')).toBeVisible()
     await expectGameplayInViewport(child)
     const first = await snapshot()
@@ -137,7 +138,7 @@ test('touch edits are immediate and the teacher grades, explains and replays in 
     await expect(teacher.locator('.roster .letter-result')).toContainText('APPLE')
     await expect(tiles.getByRole('button')).toHaveCount(0)
     await child.reload()
-    await expect(child.locator('.gameplay-progress').getByText('Vòng 1/2')).toBeVisible()
+    await expect(child.locator('.gameplay-progress').getByText('Câu 1/2')).toBeVisible()
     await expect(board.locator('[data-grade="wrong"]')).toHaveText(wrong)
     await expect(board.locator('[data-grade="wrong"]')).toHaveCSS('animation-name', 'none')
     const lifecycle = await child.context().newCDPSession(child)
@@ -146,7 +147,7 @@ test('touch edits are immediate and the teacher grades, explains and replays in 
     await teacher.getByRole('button', { name: 'Câu tiếp theo', exact: true }).click()
     await lifecycle.send('Page.setWebLifecycleState', { state: 'active' })
     await child.bringToFront()
-    await expect(child.locator('.gameplay-progress').getByText('Vòng 2/2')).toBeVisible()
+    await expect(child.locator('.gameplay-progress').getByText('Câu 2/2')).toBeVisible()
     expect(sockets).toBe(resumedSocketCount)
     const next = await snapshot()
     expect(next.round.letters.cells[3]).toBe('-')
@@ -166,7 +167,7 @@ test('touch edits are immediate and the teacher grades, explains and replays in 
       expect((teacherSnapshot.pastGames ?? []).map(game => game.gameId)).toEqual(completed)
       completed.push(finished.room.gameId)
       await teacher.getByRole('button', { name: 'Chơi lại', exact: true }).click()
-      await expect(child.locator('.gameplay-progress').getByText('Vòng 1/2')).toBeVisible()
+      await expect(child.locator('.gameplay-progress').getByText('Câu 1/2')).toBeVisible()
       const reopened = await snapshot()
       expect(reopened.room.gameId).not.toBe(finished.room.gameId)
       expect(reopened.room.lettersSettings).toEqual(finished.room.lettersSettings)
@@ -188,7 +189,7 @@ test('touch edits are immediate and the teacher grades, explains and replays in 
         })
         await expect(board).not.toHaveAttribute('data-reveal-motion')
         await teacher.getByRole('button', { name: 'Câu tiếp theo', exact: true }).click()
-        await expect(child.locator('.gameplay-progress').getByText('Vòng 2/2')).toBeVisible()
+        await expect(child.locator('.gameplay-progress').getByText('Câu 2/2')).toBeVisible()
         await (await openTeacherMenu(teacher, 'Thêm')).getByRole('button', { name: 'Bỏ qua câu', exact: true }).click()
         await expect(child.getByRole('heading', { name: 'Cả lớp đã học xong!' })).toBeVisible()
       }
@@ -203,13 +204,13 @@ test('the game library previews Hard without a picture and respects reduced moti
   await page.setViewportSize({ width: 360, height: 740 })
   const lesson = await makeLesson(page, baseURL, 'Xem trước ghép chữ')
   await page.goto('/lessons/' + lesson.id)
-  await page.getByRole('radio', { name: 'Điền chữ còn thiếu' }).check()
+  await pickGame(page, 'Điền chữ còn thiếu')
   await page.getByLabel('Mức độ').selectOption('HARD')
   await page.getByLabel('Số câu hỏi').selectOption('1')
   await page.getByLabel('Hiện hình hỗ trợ').uncheck()
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click()
   const board = page.getByRole('region', { name: 'Điền chữ còn thiếu' })
-  await expect(board.getByText('Vòng 1/1')).toBeVisible()
+  await expect(board.getByText('Câu 1/1')).toBeVisible()
   await expect(board.locator('.letter-picture')).toHaveCount(0)
   const buttons = board.locator('.letter-blank')
   const missing = await buttons.count()

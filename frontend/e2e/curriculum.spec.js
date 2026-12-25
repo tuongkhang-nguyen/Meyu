@@ -190,7 +190,7 @@ test('teacher manages curriculum content and switches games with the pupil still
 
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
     const board = child.getByRole('region', { name: 'Điền chữ còn thiếu' })
-    await expect(child.locator('.gameplay-progress').getByText('Vòng 1/1')).toBeVisible()
+    await expect(child.locator('.gameplay-progress').getByText('Câu 1/1')).toBeVisible()
     const initial = await snapshot()
     expect(initial.round.letters.answer).toBeUndefined()
     expect(JSON.stringify(initial)).not.toContain('curriculum_code')
@@ -221,7 +221,7 @@ test('teacher manages curriculum content and switches games with the pupil still
     expect(next.players.map(player => player.id)).toEqual(before.players.map(player => player.id))
     expect(next.room.gameId).not.toBe(before.room.gameId)
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
-    await expect(child.locator('.gameplay-progress').getByText('Vòng 1/1')).toBeVisible()
+    await expect(child.locator('.gameplay-progress').getByText('Câu 1/1')).toBeVisible()
     expect((await snapshot()).round.letters.cells).toHaveLength(3)
     await expect(child).toHaveURL(invite)
   } finally {

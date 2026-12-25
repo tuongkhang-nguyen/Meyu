@@ -73,6 +73,8 @@ const iconPaths = {
   image: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="m4 17 5-5 4 4 3-3 4 4" /><circle cx="15.5" cy="9" r="1.3" /></>,
   edit: <path d="m14 5 5 5M4 20l4-1 12-12-4-4L4 15Z" />,
   leave: <path d="M11 4H4v16h7m2-12 4 4-4 4m-4-4h12" />,
+  palette: <><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.5.3-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10Z" /><circle cx="7.5" cy="12" r="1" /><circle cx="10" cy="7.5" r="1" /><circle cx="15" cy="8" r="1" /></>,
+  archive: <><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9m-9 4h4" /></>,
   wait: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
   speaker: <><path d="M11 4 5 9H2v6h3l6 5z" /><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" /></>,
 }

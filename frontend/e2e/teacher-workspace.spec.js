@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pictureAction } from './editor.js'
 import { inviteLink, nameChild } from './room-entry.js'
 
 const row = (fields, lessons = []) => ({ fields, lessons })
@@ -200,7 +201,7 @@ test('wide covers keep Unit menus clickable and teachers can save lessons withou
     { word: 'umbrella', picture: { kind: 'UPLOAD', value: asset.id }, readPrompt: 'Touch the umbrella.' },
   ] })
   await expect(page).toHaveURL(new RegExp('/lessons/' + lesson.id + '$'))
-  await page.getByRole('button', { name: 'Chọn từ kho ảnh' }).click()
+  await pictureAction(page.locator('.lesson-card').first(), 'Chọn từ kho ảnh')
   const library = page.getByRole('group', { name: 'Kho ảnh' })
   await library.getByLabel('Tìm ảnh').fill('Khởi động')
   await library.getByRole('button', { name: 'Khởi động', exact: true }).click()

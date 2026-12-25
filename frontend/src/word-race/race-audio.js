@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { connectMusic } from '../audio-effects.js'
 import { watchSpeechActivity } from '../speech.js'
-import { gameMusicEnabled } from '../website-preferences.js'
 
 export const greenValleyMusic = '/audio/word-race/green-valley.mp3'
 const levels = { countdown: .35, answering: .12, driving: .30, nitro: .40, finish: .35, summary: .10 }
@@ -106,7 +105,7 @@ export function useRaceMusic({ enabled, phase, teacherSpeaking, listening, sourc
   const settings = useRef({ phase, teacherSpeaking, listening })
   const [requested, setRequested] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
-  const allowed = enabled && gameMusicEnabled()
+  const allowed = enabled
 
   useLayoutEffect(() => {
     settings.current = { phase, teacherSpeaking, listening }

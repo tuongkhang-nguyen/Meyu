@@ -1,7 +1,9 @@
 import React, { memo, Suspense, useEffect, useState } from 'react'
 import { QuestMascot } from './mascot.jsx'
 import { mascotArtworkFor } from './mascot.js'
+import { createFeedbackLines } from './mascot-dialogue.js'
 import { RewardMedal } from './reward-art.jsx'
+import { ThemeBoardCorners } from './theme-motifs.jsx'
 import './teaching-classroom.css'
 
 const dialogues = {
@@ -102,12 +104,13 @@ export function classroomReaction(view, retry = false, pendingChoice = null, whe
   return ['FARM', 'LISTEN_PICTURE', 'FIND_OBJECTS'].includes(room.mode) ? 'listening' : 'thinking'
 }
 
-export function TeachingClassroom({ header, children, preview = false }) {
+export function TeachingClassroom({ header, children, preview = false, theme }) {
   return <div className="teaching-classroom" data-classroom-preview={preview || undefined}>
     {header}
     <div className="teaching-board" data-pointer-board="board">
       {children}
     </div>
+    {theme && <ThemeBoardCorners theme={theme} />}
   </div>
 }
 
@@ -135,24 +138,31 @@ function useVisibleClassroom() {
   return visible
 }
 
-function ClassroomDialogue({ message, tip }) {
-  const [copy, setCopy] = useState({ message, tip })
-  if (copy.message !== message || copy.tip !== tip) {
-    setCopy({ message, tip, previous: { message: copy.message, tip: copy.tip } })
+const feedbackLine = createFeedbackLines()
+const warmExpressions = ['happy', 'thumbs-up', 'encouraging', 'excited', 'celebrating', 'heart']
+
+function DialogueLine({ cheer, message }) {
+  return <strong>{cheer && <><span lang="en">{cheer}</span>{' '}</>}{message}</strong>
+}
+
+function ClassroomDialogue({ cheer, message, tip }) {
+  const [copy, setCopy] = useState({ cheer, message, tip })
+  if (copy.cheer !== cheer || copy.message !== message || copy.tip !== tip) {
+    setCopy({ cheer, message, tip, previous: { cheer: copy.cheer, message: copy.message, tip: copy.tip } })
   }
   return <div className="classroom-dialogue" role="status">
     {copy.previous && <div className="classroom-dialogue-copy classroom-dialogue-out" aria-hidden="true">
-      <strong>{copy.previous.message}</strong>
+      <DialogueLine cheer={copy.previous.cheer} message={copy.previous.message} />
       {copy.previous.tip && <small>{copy.previous.tip}</small>}
     </div>}
-    <div className="classroom-dialogue-copy" key={message}>
-      <strong>{message}</strong>
+    <div className="classroom-dialogue-copy" key={(cheer ?? '') + message}>
+      <DialogueLine cheer={cheer} message={message} />
       {tip && <small>{tip}</small>}
     </div>
   </div>
 }
 
-export const ClassroomSidekick = memo(function ClassroomSidekick({ reaction, event, rewardAnchor, animate = false, warm = false, step, dialogue }) {
+export const ClassroomSidekick = memo(function ClassroomSidekick({ reaction, event, rewardAnchor, animate = false, warm = false, step, dialogue, name, word }) {
   const visible = useVisibleClassroom()
   const active = ['paused', 'disconnected'].includes(reaction) ? null : event
   const specificFeedback = reaction === 'wheel-finished' || (
@@ -161,12 +171,13 @@ export const ClassroomSidekick = memo(function ClassroomSidekick({ reaction, eve
   )
   const state = specificFeedback ? reaction : active?.kind ?? reaction
   const [expression, message, tip] = ((!active || active.kind === 'effort') && dialogue) || dialogues[state] || dialogues.welcome
-  const praise = state === 'combo' && active?.milestone ? 'Tuyệt vời! Combo ×' + active.milestone + '!'
-    : message
+  const standard = dialogues[state]?.[1]
+  const line = message && message !== standard ? null
+    : feedbackLine(state, state === 'teacher' ? active?.id : step ?? active?.id, { name, word, combo: active?.milestone })
   useEffect(() => {
     if (!warm || !visible) return
     const timer = setTimeout(() => {
-      for (const key of ['thumbs-up', 'encouraging']) {
+      for (const key of warmExpressions) {
         const image = new Image()
         image.decoding = 'async'
         image.fetchPriority = 'low'
@@ -177,7 +188,7 @@ export const ClassroomSidekick = memo(function ClassroomSidekick({ reaction, eve
   }, [warm, visible])
   return <aside className="classroom-sidekick" aria-label="Cô đồng hành" data-reaction={state}
     data-tab-hidden={!visible || undefined} data-celebrating={Boolean(active && animate) || undefined}>
-    <ClassroomDialogue key={step} message={praise} tip={tip} />
+    <ClassroomDialogue key={step} cheer={line?.cheer} message={line?.text ?? message ?? standard} tip={tip} />
     <div className="classroom-character">
       <MascotRenderer state={state} expression={active?.combo >= 10 ? 'celebrating' : active?.combo >= 5 ? 'excited' : expression}
         motion={active ? animate ? active.combo >= 5 ? 'celebrate' : reactionMotion[state] ?? 'bounce' : 'none' : expression === 'welcome' ? 'sway' : 'none'}

@@ -1,0 +1,19 @@
+name: meyu-mt12a
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: meyu_mt12a_dev
+      POSTGRES_USER: meyu_mt12a
+      POSTGRES_PASSWORD: ${MT12A_PG_PASSWORD:?Set a local development password}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - mt12a_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "meyu_mt12a", "-d", "meyu_mt12a_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  mt12a_data:

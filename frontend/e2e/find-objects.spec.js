@@ -7,7 +7,7 @@ test('Find the Objects keeps authoritative scenes and independent pupil attempts
   const [an, bao] = kids
   const headers = { Origin: baseURL }
   const row = (fields, lessons = []) => ({ fields, lessons })
-  const success = /Giỏi quá! Con chọn đúng rồi!/
+  const success = /(Great job|Well done|Excellent|Amazing|Fantastic)(, .+)?! (Con|Đúng rồi)/
   const incorrect = /Cùng cô ghi nhớ từ/
   const longWord = 'a very long multi-word vocabulary phrase'
   const wordCode = word => word.replaceAll(' ', '-')
@@ -133,11 +133,7 @@ test('Find the Objects keeps authoritative scenes and independent pupil attempts
     expect(listening.scene.objects.every(item => !item.word && !item.vocabularyId)).toBe(true)
     expect(listening.scene).toEqual((await find(bao)).scene)
     const wrong = first.scene.objects.find(item => item.id !== first.target).id
-    const audioToggle = an.getByRole('button', { name: 'Âm thanh' })
-    await expect(audioToggle).toHaveAttribute('aria-pressed', 'true')
-    await audioToggle.click()
-    await expect(audioToggle).toHaveAttribute('aria-pressed', 'false')
-    await expect(an.getByRole('button', { name: 'Nghe lại' })).toHaveCount(0)
+    await expect(an.getByRole('button', { name: 'Âm thanh', exact: true })).toHaveCount(0)
 
     await an.emulateMedia({ reducedMotion: 'reduce' })
     let deliver

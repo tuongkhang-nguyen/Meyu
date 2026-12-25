@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { backToLibrary } from './editor.js'
 
 const id = 'ab123456-0000-4000-8000-000000000017'
 const lessons = Array.from({ length: 30 }, (_, index) => ({ id: index === 29 ? id : `ab123456-0000-4000-8001-${String(index).padStart(12, '0')}`, name: `Navigation ${index + 1}`, cardCount: 3 }))
@@ -24,7 +25,7 @@ test('search, active navigation, contextual title and explicit return preserve t
   await target.click()
   await expect(nav(page).getByRole('link', { name: 'Bài học của tôi' })).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveTitle(/Soạn bài: Navigation 30/)
-  await page.getByRole('link', { name: 'Về thư viện', exact: true }).click()
+  await backToLibrary(page)
   await expect(page).toHaveURL(listUrl)
   await expect(search).toHaveValue('Navigation')
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(Math.max(0, scroll - 180))

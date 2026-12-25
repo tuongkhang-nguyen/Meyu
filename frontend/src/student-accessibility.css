@@ -36,19 +36,18 @@
   line-height: 1.25;
 }
 [data-student-accessibility] .child-room-content .adventure-question .wr-answers button {
-  min-block-size: max(var(--student-target), clamp(3rem, 8dvh, 4.65rem));
-  font-size: clamp(1rem, 2.1cqw, 1.38rem);
+  min-block-size: max(var(--student-target), clamp(3.2rem, 11dvh, 5.6rem));
+  font-size: clamp(1.1rem, 2.7cqw, 1.8rem);
 }
 [data-student-accessibility] .child-room-content .adventure-question [data-kind='TRUE_FALSE'] .wr-answers button {
   min-block-size: clamp(3.6rem, 9.5dvh, 5.6rem);
 }
 [data-student-accessibility] .child-room-content .adventure-steering .button:not(:disabled) {
-  background: linear-gradient(#285641, #183e2d);
-  border-color: #183e2d;
-  color: #fffbea;
+  background: linear-gradient(180deg, #ffe066, #ffb81f);
+  color: #5a2c00;
 }
 [data-student-accessibility] .child-room-content .adventure-steering .button:not(:disabled):hover {
-  background: #183e2d;
+  background: linear-gradient(180deg, #ffe987, #ffc53d);
 }
 [data-student-accessibility] .child-room-content .wr-race-panel-content[data-kind='MISSING_LETTERS'] .wr-answers button {
   font-size: clamp(1.15rem, 2.2vw, 1.5rem);
@@ -96,7 +95,7 @@
 .wr-answers button > [data-student-answer-cue] { background: var(--brand-strong); color: var(--white); }
 .wr-answers button > [data-student-answer-cue='right'] { background: var(--success); }
 .wr-answers button > [data-student-answer-cue='wrong'] { background: var(--danger); }
-.wr-answers button > [data-student-answer-cue] svg { width: 75%; height: 75%; }
+.wr-answers button > [data-student-answer-cue] svg { width: 1.1rem; height: 1.1rem; }
 [data-student-accessibility] .classroom-sidekick :is(.classroom-character-art, .classroom-star-slot),
 [data-student-accessibility] :is(.reward-particles, .student-completion-confetti, .letter-sparks, .find-celebration) {
   pointer-events: none;

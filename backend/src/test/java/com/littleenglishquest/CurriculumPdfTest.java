@@ -63,6 +63,47 @@ class CurriculumPdfTest {
     }
 
     @Test
+    void savesASharperCopyOnlyWhenItMatchesTheReviewedPictureAndKeepsTheOriginal() throws Exception {
+        var images = new LessonImages(root.toString());
+        var session = setup(images);
+        var scanned = preview(session, "unit1", 3, 3);
+        var candidate = session.crop("teacher", "demo", scanned.id(),
+            new CurriculumPdfImports.CropPick("toy-one", new CurriculumPdf.Crop(3, .15, .16, .32, .32)));
+        var pick = new CurriculumPdfImports.Pick("toy-one", candidate.id());
+        var chosen = new CurriculumPdfImports.Pick("toy-one", candidate.id(), null, true);
+        var reviewed = ImageIO.read(new ByteArrayInputStream(session.image("teacher", "demo", scanned.id(), candidate.id())));
+        int width = 1000, height = Math.round(1000f * reviewed.getHeight() / reviewed.getWidth());
+        if (height > 1000) { width = Math.round(1000f * reviewed.getWidth() / reviewed.getHeight()); height = 1000; }
+        byte[] sharper = blankPng(width, height);
+
+        assertEquals("PDF_CANDIDATE", assertThrows(RoomError.class, () -> session.commit("teacher", "demo", scanned.id(),
+            new CurriculumPdfImports.Confirm(scanned.revision(), false, List.of(chosen)))).code);
+        for (byte[] wrong : List.of(blankPng(width, height / 2), blankPng(20, 20), blankPng(1200, 1200), new byte[] {1, 2, 3}))
+            assertEquals("PDF_CANDIDATE", assertThrows(RoomError.class, () ->
+                session.enhance("teacher", "demo", scanned.id(), pick, wrong)).code);
+        assertEquals("PDF_SESSION", assertThrows(RoomError.class, () ->
+            session.enhance("other", "demo", scanned.id(), pick, sharper)).code);
+
+        session.enhance("teacher", "demo", scanned.id(), pick, sharper);
+        var saved = session.commit("teacher", "demo", scanned.id(),
+            new CurriculumPdfImports.Confirm(scanned.revision(), false, List.of(chosen)));
+        var row = saved.book().rows("Vocabulary").getFirst();
+        assertEquals("0.15", row.get("crop_x"));
+        var stored = ImageIO.read(root.resolve("images").resolve(row.get("image_key") + ".png").toFile());
+        assertEquals(width, stored.getWidth());
+        var original = java.util.regex.Pattern.compile("\"originalId\"\\s*:\\s*\"([^\"]+)\"")
+            .matcher(java.nio.file.Files.readString(root.resolve("curriculum-images.json")));
+        assertTrue(original.find());
+        assertTrue(LessonImages.exists(root.resolve("images"), java.util.UUID.fromString(original.group(1))));
+    }
+
+    private static byte[] blankPng(int width, int height) throws Exception {
+        var output = new java.io.ByteArrayOutputStream();
+        ImageIO.write(new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB), "PNG", output);
+        return output.toByteArray();
+    }
+
+    @Test
     void bindsPreviewAndManualCropToOwnerAndRevisionAndKeepsImagesAfterRestart() throws Exception {
         var images = new LessonImages(root.toString());
         var session = setup(images);

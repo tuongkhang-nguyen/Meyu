@@ -99,7 +99,7 @@ for (const mode of ['PICTURE_WORD', 'MEANING_WORD']) {
         const visited = new Set()
         for (const correct of [true, false]) {
           await expect(answerCards(child).first()).toBeEnabled()
-          await checkArtwork(child, '/mascots/happy.png')
+          await checkArtwork(child, '/mascots/happy.webp')
           const before = await centered(child, choiceCount)
           before.forEach(item => visited.add(item.text))
           const { round, answer } = await (await child.request.get(baseURL + api)).json()
@@ -123,7 +123,7 @@ for (const mode of ['PICTURE_WORD', 'MEANING_WORD']) {
           await expect(answerCards(child).filter({ hasText: word })).toHaveClass(/tile-right/)
           const revealed = await centered(child, choiceCount)
           expect(revealed.map(item => item.text)).toEqual(before.map(item => item.text))
-          await checkArtwork(child, correct ? '/mascots/proud.png' : '/mascots/encouraging.png')
+          await checkArtwork(child, correct ? '/mascots/proud.webp' : '/mascots/encouraging.webp')
           expect(await child.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
           if (correct) await child.screenshot({ path: testInfo.outputPath('revealed.png') })
           if (correct) await button(teacher, 'Câu tiếp theo').click()

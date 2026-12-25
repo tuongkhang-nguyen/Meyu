@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { acceptSnapshot, attemptKey, isPlayerName, messageFor, roomReportText, roomRoute, teachingBoardView } from '../src/room.js'
+import { acceptSnapshot, attemptKey, completeSentence, isPlayerName, messageFor, roomReportText, roomRoute, teachingBoardView } from '../src/room.js'
 
 test('room errors tell the teacher what to try next', () => {
   assert.match(messageFor('ORIGIN_DENIED'), /mở lại link trên địa chỉ web của lớp/)
@@ -68,4 +68,21 @@ test('the plain-text report includes first answers and meanings of difficult wor
   const text = roomReportText({ report, lessonName: 'Colors', nameFor: player => player.name || 'Bạn Vịt' })
   assert.equal(text, 'Tổng kết · Colors\nAn · 2/3 từ đúng ngay lần đầu · 4/4 câu đã tham gia · Từ nhầm: red (Màu đỏ)\n' +
     'Bạn Vịt · 3/3 từ đúng ngay lần đầu · 3/4 câu đã tham gia\nTừ khó của cả lớp: red (Màu đỏ)')
+})
+
+test('a one-to-one report names the words to review without class wording', () => {
+  const report = { totalWords: 1, totalRounds: 1,
+    players: [{ name: 'An', firstCorrect: 0, participatedRounds: 1, mistakes: [{ word: 'red' }] }],
+    hardWords: [{ term: { word: 'red' }, mistakenPlayers: 1 }] }
+  const text = roomReportText({ report, lessonName: 'Colors', nameFor: player => player.name, solo: true })
+  assert.match(text, /\nTừ cần ôn: red$/)
+  assert.doesNotMatch(text, /cả lớp/)
+})
+
+test('a revealed example sentence is completed only when it has one blank', () => {
+  assert.equal(completeSentence('A ___ can swim.', 'duck'), 'A duck can swim.')
+  assert.equal(completeSentence('It costs ____.', '$&5'), 'It costs $&5.')
+  assert.equal(completeSentence('A ___ and a ___.', 'duck'), 'A ___ and a ___.')
+  assert.equal(completeSentence('A ___ can swim.', undefined), 'A ___ can swim.')
+  assert.equal(completeSentence(null, 'duck'), null)
 })

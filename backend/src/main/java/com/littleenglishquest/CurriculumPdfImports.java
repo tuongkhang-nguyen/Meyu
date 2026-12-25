@@ -39,6 +39,9 @@ class CurriculumPdfImports implements AutoCloseable {
     private static final long MAX_SESSION_IMAGE_BYTES = 32L * 1024 * 1024;
     private static final long MAX_BACKGROUND_PIXELS = 32_000_000;
     private static final long MAX_BACKGROUND_BYTES = 12 * 1024 * 1024;
+    static final int MAX_ENHANCED_IMAGE = 4 * 1024 * 1024;
+    private static final long MAX_ENHANCED_BYTES = 16 * 1024 * 1024;
+    private static final int MAX_ENHANCED_SIDE = 1000;
     private final CurriculumStore curricula;
     private final Clock clock;
     private final Semaphore analyzer = new Semaphore(1);
@@ -63,8 +66,11 @@ class CurriculumPdfImports implements AutoCloseable {
     }
     record Progress(int pagesRead, int totalPages) {}
     private record AnalysisJob(String owner, String code, UUID id, AtomicReference<Progress> progress) {}
-    record Pick(String vocabulary, UUID candidate, UUID version) {
+    record Pick(String vocabulary, UUID candidate, UUID version, Boolean enhanced) {
+        Pick(String vocabulary, UUID candidate, UUID version) { this(vocabulary, candidate, version, null); }
         Pick(String vocabulary, UUID candidate) { this(vocabulary, candidate, null); }
+        boolean useEnhanced() { return Boolean.TRUE.equals(enhanced); }
+        Pick source() { return new Pick(vocabulary, candidate, version); }
     }
     record Confirm(long revision, boolean replace, List<Pick> picks, boolean useCover) {
         Confirm(long revision, boolean replace, List<Pick> picks) { this(revision, replace, picks, false); }
@@ -83,7 +89,12 @@ class CurriculumPdfImports implements AutoCloseable {
     private record Upload(Path file, String fingerprint, String generation) {}
     private record Terms(List<CurriculumPdf.Term> vocabulary, List<CurriculumPdf.Unit> units) {}
     private record Session(String owner, String code, Upload pdf, Instant expiresAt, Scope scope,
-                           Preview preview, Map<UUID, byte[]> images, Map<UUID, Manual> manual, Map<CandidateRef, Prepared> backgrounds, byte[] cover) {}
+                           Preview preview, Map<UUID, byte[]> images, Map<UUID, Manual> manual, Map<CandidateRef, Prepared> backgrounds, byte[] cover, Map<Pick, byte[]> enhanced) {
+        Session(String owner, String code, Upload pdf, Instant expiresAt, Scope scope, Preview preview, Map<UUID, byte[]> images,
+                Map<UUID, Manual> manual, Map<CandidateRef, Prepared> backgrounds, byte[] cover) {
+            this(owner, code, pdf, expiresAt, scope, preview, images, manual, backgrounds, cover, new ConcurrentHashMap<>());
+        }
+    }
 
     private final DataMaintenance maintenance;
 
@@ -403,6 +414,7 @@ class CurriculumPdfImports implements AutoCloseable {
                 if (png == null || retained + png.length > 8 * 1024 * 1024) throw bad("PDF_LIMIT");
                 if (previous != null) {
                     session.manual().remove(previous.getKey());
+                    session.enhanced().keySet().removeIf(item -> item.candidate().equals(previous.getKey()));
                     session.backgrounds().remove(new CandidateRef(pick.vocabulary(), previous.getKey()));
                 }
                 UUID candidate = UUID.randomUUID();
@@ -428,6 +440,48 @@ class CurriculumPdfImports implements AutoCloseable {
         return session.cover();
     }
 
+    /** Keeps a sharper copy, made in the teacher's browser, of one candidate until the import is saved. */
+    void enhance(String owner, String code, UUID id, Pick pick, byte[] png) {
+        if (png.length > MAX_ENHANCED_IMAGE) throw bad("PDF_LIMIT");
+        var upload = require(owner, code, id).pdf();
+        synchronized (upload) {
+            var session = requirePreview(owner, code, id);
+            var match = session.preview().matches().stream().filter(item -> item.term().code().equals(pick.vocabulary())).findFirst().orElse(null);
+            var source = pickImage(session, match, pick.source(), true);
+            if (source == null) throw bad("PDF_CANDIDATE");
+            byte[] stored = sameShape(source.bytes(), png);
+            var previous = session.enhanced().get(pick.source());
+            long retained = session.enhanced().values().stream().mapToLong(bytes -> bytes.length).sum() - (previous == null ? 0 : previous.length);
+            if (retained + stored.length > MAX_ENHANCED_BYTES) throw bad("PDF_LIMIT");
+            session.enhanced().put(pick.source(), stored);
+        }
+    }
+
+    // Only a larger version with the same proportions may stand in for a reviewed picture.
+    private static byte[] sameShape(byte[] source, byte[] enhanced) {
+        int[] before = size(source), after = size(enhanced);
+        if (before == null || after == null || Math.max(after[0], after[1]) > MAX_ENHANCED_SIDE || after[0] < before[0] || after[1] < before[1]
+            || Math.abs((double) after[0] / before[0] - (double) after[1] / before[1]) > .05 * after[0] / before[0]) throw bad("PDF_CANDIDATE");
+        try (var input = new ByteArrayInputStream(enhanced); var output = new ByteArrayOutputStream()) {
+            var image = ImageIO.read(input);
+            if (image == null || !ImageIO.write(image, "PNG", output)) throw bad("PDF_CANDIDATE");
+            image.flush();
+            return output.toByteArray();
+        } catch (IOException | IllegalArgumentException failure) { throw bad("PDF_CANDIDATE"); }
+    }
+
+    private static int[] size(byte[] bytes) {
+        try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            var readers = ImageIO.getImageReadersByFormatName("png");
+            if (!readers.hasNext()) return null;
+            var reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                return new int[] { reader.getWidth(0), reader.getHeight(0) };
+            } finally { reader.dispose(); }
+        } catch (IOException | RuntimeException failure) { return null; }
+    }
+
     CurriculumStore.PdfSaved commit(String owner, String code, UUID id, Confirm request) {
         var upload = require(owner, code, id).pdf();
         synchronized (upload) {
@@ -443,6 +497,12 @@ class CurriculumPdfImports implements AutoCloseable {
             var selections = new LinkedHashMap<String, CurriculumStore.PdfImage>();
             for (var pick : request.picks()) {
                 var image = pickImage(session, pick == null ? null : rows.get(pick.vocabulary()), pick, request.replace());
+                if (image != null && pick.useEnhanced()) {
+                    byte[] enhanced = session.enhanced().get(pick.source());
+                    // The reviewed picture stays in the library as the original.
+                    image = enhanced == null ? null : new CurriculumStore.PdfImage(enhanced, image.region(),
+                        image.original() == null ? image.bytes() : image.original());
+                }
                 if (image == null || selections.putIfAbsent(pick.vocabulary(), image) != null) throw bad("PDF_CANDIDATE");
             }
             var saved = curricula.savePdfImages(code, preview.revision(), selections, request.replace(), preview.matches().size(), upload.fingerprint(), cover);

@@ -73,7 +73,7 @@ test('a draft survives resize and the toolbar does not cover short editing scree
 test('settings use document scrolling on short screens and keep the footer reachable', async ({ page, baseURL }) => {
   await unlock(page, baseURL)
   await page.goto('/website-settings')
-  await page.getByRole('tab', { name: 'Tổng quan' }).click()
+  await page.getByRole('tab', { name: 'Thương hiệu' }).click()
   const name = page.getByLabel('Tên website', { exact: true })
   const save = page.getByRole('button', { name: 'Lưu thay đổi', exact: true })
   for (const [width, height] of [[320, 568], [740, 360], [1024, 576], [1280, 720]]) {

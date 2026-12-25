@@ -176,7 +176,7 @@ class CurriculumController {
         }
         return created(rooms.create(teacher, new RoomService.GameSetup(game.deck().withMysterySettings(body.mystery()).withFindSettings(body.findObjects())
             .withWheelSettings(body.wheel()), game.lessonName(), game.introduceWords(), body.selection(), body.choiceCount(),
-            body.raceQuestions(), body.autoReveal()), body.teacherName(), body.oneToOne() || body.mode() == GameDeck.Mode.WORD_RACE, !site.reduceMotion(), site.look()));
+            body.raceQuestions(), body.autoReveal()), body.teacherName(), body.oneToOne() || body.mode() == GameDeck.Mode.WORD_RACE, !site.reduceMotion(), site.look(), site.sound()));
     }
 
     private String requireMutation(HttpServletRequest request) {

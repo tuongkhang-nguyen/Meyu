@@ -5,7 +5,7 @@ import { Animal, avatarCategories, avatarName, Icon, participantName } from './a
 import { AudioProvider } from './audio.jsx'
 import { RewardStrip } from './rewards.jsx'
 import { classroomReaction, TeachingClassroom } from './teaching-classroom.jsx'
-import { rewardMotion } from './website-preferences.js'
+import { RoomSoundProvider, useSoundSettings } from './sound-settings.js'
 import { ChildResults } from './child-results.jsx'
 import { sentenceKind, SentenceRound } from './sentence-round.jsx'
 import { MissingLettersBoard } from './missing-letters.jsx'
@@ -29,7 +29,7 @@ import { workspaceLinks, workspaceRoute } from './navigation-routes.js'
 import { BrandIdentity, BrandMark } from './brand.jsx'
 import { useWebsiteBranding, WebsiteBrandingProvider } from './website.jsx'
 import { themeArt } from './themes.js'
-import { ThemeMotifs } from './theme-motifs.jsx'
+import { ThemeMotifs, ThemeWaitingRoom } from './theme-motifs.jsx'
 import { RaceGameplay } from './word-race/race-gameplay.jsx'
 import './word-race/adventure.css'
 import '@fontsource-variable/nunito'
@@ -79,7 +79,7 @@ function Home() {
           <h1>{branding.welcome}</h1>
           <p className="hero-description">Mỗi bài học, một niềm vui.</p>
           <div className="home-actions">
-            <a style={{ color: "white" }} className="button primary hero-button" href={studyPath()}><Icon name="arrow" /> Bắt đầu buổi học</a>
+            <a className="button primary hero-button" href={studyPath()}><Icon name="arrow" /> Bắt đầu buổi học</a>
           </div>
         </div>
         <div className="hero-illustration">
@@ -268,8 +268,8 @@ function StudentWaitingRoom({ view, preview, connected, rewardProps, children })
   const dialogue = !connected ? ['listening', 'Mình chờ một chút nhé!', 'MeYu đang kết nối lại với cô giáo.'] : returning ? returningDialogue : phase === 'joined' ? joinedDialogue : phase === 'welcome' ? greeting : waitingDialogue
   const theme = view.room.appearance?.theme
   return <div className="student-waiting">
-    <ThemeMotifs theme={theme} placement="waiting" />
-    <RewardStrip {...rewardProps} waiting reaction="welcome" dialogue={dialogue} />
+    <ThemeWaitingRoom theme={theme} />
+    <RewardStrip {...rewardProps} waiting warm={!preview} name={view.name} reaction={connected ? 'welcome' : 'disconnected'} dialogue={dialogue} />
     {children}
   </div>
 }
@@ -282,6 +282,7 @@ function classmateIds(view) {
 function Child({ view, action, connected, pending, pendingChoice, liveReveal, liveFinish, liveDesk, liveMystery, liveReward, previewPanel, steerAdventure, compact = false }) {
   const { room, round } = view
   const reducedMotion = useReducedMotion(room.appearance?.reduceMotion)
+  const { rewardMotion } = useSoundSettings()
   const preview = previewPanel != null
   const [editPanel, setEditPanel] = useState(null)
   const [finishedPage, setFinishedPage] = useState(null)
@@ -333,7 +334,7 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   if (room.state === 'FINISHED') {
     const openPage = waiting => setFinishedPage({ gameId: room.gameId, waiting })
     stage = panel === 'WAITING' ? <ChildLobby view={view} connected={connected} showResults={() => openPage(false)} />
-      : <ChildResults view={view} animate={liveFinish && !returned && !reducedMotion && rewardMotion() !== 'off'} onLobby={() => openPage(true)} />
+      : <ChildResults view={view} animate={liveFinish && !returned && !reducedMotion && rewardMotion !== 'OFF'} onLobby={() => openPage(true)} />
   } else if (room.state === 'LOBBY') {
     stage = <ChildLobby view={view} connected={connected} action={action} disabled={!connected || pending} panel={panel}
       setPanel={value => setEditPanel(value ? { gameId: room.gameId, value } : null)} />
@@ -388,7 +389,7 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
     : view.relay ? view.relay.stage === 'PLACED' : room.state === 'ROUND_REVEALED'
   const progress = view.intro ? { label: 'Thẻ', number: view.intro.number, total: view.intro.total, completed: view.intro.number }
     : round && room.state.startsWith('ROUND_') ? {
-      label: round.wheel || view.relay ? 'Lượt' : round.mystery || round.findObjects ? 'Câu' : 'Vòng',
+      label: round.wheel || view.relay ? 'Lượt' : 'Câu',
       number: round.number, total: room.totalRounds, completed: round.number - (completedRound ? 0 : 1),
     } : null
   const orderProgress = sentenceProgress?.attempt === attempt ? sentenceProgress?.progress : view.selection ? "submitted" : null
@@ -403,10 +404,11 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   return <>
     {waiting ? <StudentWaitingRoom {...{ view, preview, connected, rewardProps }}>{stage}</StudentWaitingRoom>
       : <>
-        <TeachingClassroom preview={preview}
+        <TeachingClassroom preview={preview} theme={room.appearance?.theme ?? 'DEFAULT'}
           header={<RewardStrip {...rewardProps} progress={progress} finished={room.state === 'FINISHED'}
-            step={view.intro?.stepId ?? round?.attemptId ?? room.state}
-            dialogue={!connected ? undefined : findReviewWord ? ['encouraging', 'Không sao đâu!', 'Cùng cô ghi nhớ từ ' + findReviewWord + ' nhé!'] : sentenceTip ? ['sentence-reading', sentenceTip] : undefined}
+            step={view.intro?.stepId ?? round?.attemptId ?? room.gameId + room.state}
+            name={view.name} word={view.answerWord ?? find?.prompt}
+            dialogue={!connected ? undefined : findReviewWord ? ['encouraging', null, 'Cùng cô ghi nhớ từ ' + findReviewWord + ' nhé!'] : sentenceTip ? ['sentence-reading', sentenceTip] : undefined}
             reaction={!connected ? 'disconnected' : classroomReaction(view, Boolean(attempt && retryAttempt === attempt), pendingChoice, wheelMotion)}
             warm={!preview && (room.state === 'INTRO' || room.state === 'ROUND_OPEN')} />}>
           {stage}
@@ -575,7 +577,7 @@ function Room({ route }) {
   }, [roomTitle, branding.name])
 
   if (teacherPage && view?.role === 'teacher' && !notice) {
-    return <main className="teacher-page" data-room-state={view.room.state} data-website-palette={palette} data-room-theme={appearance?.theme}
+    return <RoomSoundProvider value={view.room.sound}><main className="teacher-page" data-room-state={view.room.state} data-website-palette={palette} data-room-theme={appearance?.theme}
       data-reduce-motion={appearance?.reduceMotion || undefined}>
       <ErrorBoundary><Suspense fallback={<LoadingState variant="page">Đang tải phòng học…</LoadingState>}>
         <Teacher view={view} connected={connected && !awaitingCheck} connection={awaitingCheck ? 'checking' : connection} action={action} expiryMinutes={expiryMinutes}
@@ -583,10 +585,10 @@ function Room({ route }) {
           sendPointer={sendPointer} renderBoard={renderTeacherBoard} rewardRequests={rewardRequests}
           pointerEnabled={pointerEnabled} setPointerEnabled={setPointerEnabled} />
       </Suspense></ErrorBoundary>
-    </main>
+    </main></RoomSoundProvider>
   }
 
-  return <div className="room-frame" data-student-accessibility={!teacherPage || undefined} data-room-state={view?.role === 'child' ? view.room.state : undefined} data-website-palette={palette} data-room-theme={appearance?.theme}
+  return <RoomSoundProvider value={view?.room.sound}><div className="room-frame" data-student-accessibility={!teacherPage || undefined} data-room-state={view?.role === 'child' ? view.room.state : undefined} data-website-palette={palette} data-room-theme={appearance?.theme}
     data-reduce-motion={appearance?.reduceMotion || undefined}>
     <Header avatar={view?.avatar} name={view?.name} child={!teacherPage} showName={view?.room.state !== 'LOBBY'}
       theme={teacherPage ? undefined : appearance?.theme} />
@@ -612,7 +614,7 @@ function Room({ route }) {
         </ErrorBoundary>
       </>}
     </main>
-  </div>
+  </div></RoomSoundProvider>
 }
 
 function App() {

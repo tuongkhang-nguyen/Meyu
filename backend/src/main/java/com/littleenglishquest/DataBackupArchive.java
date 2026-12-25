@@ -276,7 +276,7 @@ final class DataBackupArchive {
         }
     }
 
-    private <T> T read(Path file, Class<T> type) throws IOException {
+    <T> T read(Path file, Class<T> type) throws IOException {
         if (Files.size(file) > MAX_DOCUMENT) throw tooLarge();
         try {
             try (var input = Files.newInputStream(file, NOFOLLOW_LINKS); var parser = json.createParser(input)) {

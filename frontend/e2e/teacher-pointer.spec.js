@@ -225,8 +225,8 @@ test('the shared listening board updates without screen polling and points to th
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     await expect(board.locator('.answer-card-copy strong')).toHaveText(await child.locator('.answer-card-copy strong').textContent())
     await teacher.getByRole('button', { name: 'Câu tiếp theo', exact: true }).click()
-    await expect(board.locator('.round-progress')).toContainText('Vòng 2')
-    await expect(child.locator('.round-progress')).toContainText('Vòng 2')
+    await expect(board.locator('.round-progress')).toContainText('Câu 2')
+    await expect(child.locator('.round-progress')).toContainText('Câu 2')
     await expect.poll(() => keys(teacherOptions)).toEqual(await keys(childOptions))
     expect(screenReads).toBe(0)
   } finally {

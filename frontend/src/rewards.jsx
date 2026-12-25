@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { playRewardChime } from './audio-effects.js'
 import { speechBusy } from './speech.js'
-import { findSoundEnabled, rewardMotion, wheelSoundEnabled } from './website-preferences.js'
+import { useSoundSettings } from './sound-settings.js'
 import { ClassroomSidekick } from './teaching-classroom.jsx'
 import { counterPoint, RewardMedal } from './reward-art.jsx'
 import { rewardMotionTiming, rewardTiming } from './reward-timing.js'
@@ -27,8 +27,9 @@ function GameplayProgress({ progress }) {
 }
 
 export function RewardStrip({ rewards, event, waiting = false, finished = false, mode: gameMode,
-  quiet = false, reduceMotion = false, reaction, warm = false, step, dialogue, progress }) {
+  quiet = false, reduceMotion = false, reaction, warm = false, step, dialogue, progress, name, word }) {
   const reduced = useReducedMotion(reduceMotion)
+  const { effects, rewardMotion: motion } = useSoundSettings()
   const gameCounter = useRef(null)
   const sessionCounter = useRef(null)
   const rewardAnchor = useRef(null)
@@ -40,14 +41,13 @@ export function RewardStrip({ rewards, event, waiting = false, finished = false,
   const [visual, setVisual] = useState(null)
 
   useEffect(() => {
-    if (reaction && !quiet && rewardMotion() === 'full') void loadCelebration()
-  }, [Boolean(reaction), quiet])
+    if (reaction && !quiet && motion === 'FULL') void loadCelebration()
+  }, [Boolean(reaction), quiet, motion])
 
   useLayoutEffect(() => {
     if (!event || !reaction || seen.current === event.id) return
-    const motion = rewardMotion()
-    const count = !reduced && motion !== 'off'
-    const full = !reduced && motion === 'full'
+    const count = !reduced && motion !== 'OFF'
+    const full = !reduced && motion === 'FULL'
     const timers = []
     const animations = new Map()
     const plannedFlights = full ? Math.min(4, event.stars) : 0
@@ -98,8 +98,7 @@ export function RewardStrip({ rewards, event, waiting = false, finished = false,
       }
       schedule(() => {
         const nativeFeedback = ['FIND_OBJECTS', 'LUCKY_WHEEL'].includes(gameMode) && !['teacher', 'complete'].includes(event.kind)
-        if (!quiet && !nativeFeedback && (gameMode !== 'FIND_OBJECTS' || findSoundEnabled()) &&
-            wheelSoundEnabled() && !document.hidden && !speechBusy()) stopChime = playRewardChime(event.kind, event.milestone)
+        if (!quiet && !nativeFeedback && effects && !document.hidden && !speechBusy()) stopChime = playRewardChime(event.kind, event.milestone)
       }, timing.arrival)
       schedule(settle, timing.duration)
     })
@@ -115,13 +114,13 @@ export function RewardStrip({ rewards, event, waiting = false, finished = false,
       window.removeEventListener('resize', onMove)
       window.removeEventListener('scroll', onMove, true)
     }
-  }, [event, waiting, quiet, reduced, gameMode, Boolean(reaction)])
+  }, [event, waiting, quiet, reduced, gameMode, Boolean(reaction), effects, motion])
 
-  if (!rewards && !progress) return reaction ? <ClassroomSidekick reaction={reaction} warm={warm} step={step} dialogue={dialogue} /> : null
+  if (!rewards && !progress) return reaction ? <ClassroomSidekick reaction={reaction} warm={warm} step={step} dialogue={dialogue} name={name} word={word} /> : null
   const shown = field => {
     if (!event || !reaction || rewards[field] !== event.to[field]) return rewards[field]
     if (roll?.id === event.id) return roll[field]
-    return seen.current !== event.id && rewardMotion() !== 'off' && !reduced ? event.before[field] : rewards[field]
+    return seen.current !== event.id && motion !== 'OFF' && !reduced ? event.before[field] : rewards[field]
   }
   const active = visual?.id === event?.id && visual ? event : null
   const displayCombo = combo >= 2 ? combo : lastCombo
@@ -152,7 +151,7 @@ export function RewardStrip({ rewards, event, waiting = false, finished = false,
         </span>}
       </div>
     </div>
-    {reaction && <ClassroomSidekick reaction={reaction} event={active} rewardAnchor={rewardAnchor} animate={visual?.full} warm={warm} step={step} dialogue={dialogue} />}
+    {reaction && <ClassroomSidekick reaction={reaction} event={active} rewardAnchor={rewardAnchor} animate={visual?.full} warm={warm} step={step} dialogue={dialogue} name={name} word={word} />}
     {active && visual.origin && <Suspense fallback={null}><RewardParticles event={active} visual={visual} /></Suspense>}
   </>
 }

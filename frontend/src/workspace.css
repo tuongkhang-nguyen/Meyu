@@ -69,9 +69,10 @@
   position: absolute;
   inset: 0;
   width: 100%; height: 100%;
-  object-fit: contain;
-  opacity: .23;
+  object-fit: cover;
+  opacity: .8;
 }
+.workspace-home .home-theme-art ~ .home-mascot-book { display: none; }
 .workspace-home .home-mascot { position: relative; justify-content: center; gap: .35rem; }
 .workspace-home .home-mascot > .quest-mascot-frame { width: calc(var(--mascot-height) * .64); }
 .workspace-home .home-mascot .mascot-bubble {
@@ -310,4 +311,17 @@
 @media (max-width: 470px) {
   .workspace-crumbs { gap: 0 .3rem; }
   .workspace-crumbs a { min-height: 40px; }
+}
+
+/* Keep the teacher menu to one row beside Meet and one compact row on a phone. */
+@media (max-width: 760px) {
+  .workspace-header { flex-wrap: nowrap; }
+  .workspace-nav { display: flex; flex-wrap: nowrap; justify-content: flex-end; width: auto; margin-inline-start: auto; gap: 0; }
+  .workspace-nav a { padding-inline: .42rem; font-size: .82rem; white-space: nowrap; }
+}
+@media (max-width: 600px) {
+  .workspace-header { flex-wrap: wrap; }
+  .workspace-nav { display: grid; grid-template-columns: 1.25fr 1fr 1.1fr 1fr .8fr; width: 100%; margin: 0; }
+  .workspace-nav a:first-child { grid-column: auto; }
+  .workspace-nav a { justify-content: center; padding-inline: .15rem; font-size: .8rem; line-height: 1.2; white-space: normal; overflow-wrap: normal; }
 }

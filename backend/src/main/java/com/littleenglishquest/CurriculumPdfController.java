@@ -75,6 +75,17 @@ class CurriculumPdfController {
         return imports.backgrounds(mutation(request), code, id, body);
     }
 
+    @PostMapping("/{id}/enhanced")
+    Map<String, Boolean> enhanced(HttpServletRequest request, @PathVariable String code, @PathVariable UUID id,
+                                  @RequestParam String vocabulary, @RequestParam UUID candidate, @RequestParam(required = false) UUID version,
+                                  @RequestParam("image") org.springframework.web.multipart.MultipartFile image) throws IOException {
+        String owner = mutation(request);
+        if (image.getSize() > CurriculumPdfImports.MAX_ENHANCED_IMAGE)
+            throw new RoomError(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "PDF_LIMIT");
+        imports.enhance(owner, code, id, new CurriculumPdfImports.Pick(vocabulary, candidate, version), image.getBytes());
+        return Map.of("saved", true);
+    }
+
     @PostMapping("/{id}/crop")
     CurriculumPdfImports.Cropped crop(HttpServletRequest request, @PathVariable String code, @PathVariable UUID id,
                                  @RequestBody CurriculumPdfImports.CropPick body) {

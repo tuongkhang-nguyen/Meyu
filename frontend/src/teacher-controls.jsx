@@ -11,7 +11,7 @@ export function TeacherRoundActions({ children }) {
   return target === undefined ? children : target && createPortal(children, target)
 }
 
-export function TeacherActionMenu({ label, buttonId, buttonClass, popupClass, triggerContent, children }) {
+export function TeacherActionMenu({ label, buttonId, buttonClass, popupClass, align = 'end', triggerContent, children }) {
   const menuId = useId()
   const scope = useContext(ActionScope)
   const [open, setOpen] = useState(false)
@@ -30,7 +30,7 @@ export function TeacherActionMenu({ label, buttonId, buttonClass, popupClass, tr
     const viewportHeight = document.documentElement.clientHeight
     const below = viewportHeight - anchor.bottom
     const useBelow = below >= height + edge || below >= anchor.top
-    menu.style.left = Math.max(edge, Math.min(anchor.right - width, viewportWidth - width - edge)) + 'px'
+    menu.style.left = Math.max(edge, Math.min(align === 'start' ? anchor.left : anchor.right - width, viewportWidth - width - edge)) + 'px'
     menu.style.top = Math.max(edge, Math.min(useBelow ? anchor.bottom + 5 : anchor.top - height - 5,
       viewportHeight - height - edge)) + 'px'
   }

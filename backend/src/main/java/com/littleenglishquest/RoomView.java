@@ -11,7 +11,7 @@ interface RoomView {
     record RoomInfo(String code, UUID gameId, State state, long revision, int stars, GameDeck.Mode mode, int totalRounds,
                     String teacherName, int submittedCount, int playerCount, boolean showReadingPrompt,
                     RoundTiming timing, Instant expiresAt, boolean canExtend, boolean teacherSpeaking, long pauseVersion,
-                    int capacity, boolean prefer3d, WebsiteSettings.Look appearance, MissingLetters.Settings lettersSettings,
+                    int capacity, boolean prefer3d, WebsiteSettings.Look appearance, WebsiteSettings.Sound sound, MissingLetters.Settings lettersSettings,
                     Integer sourceCardCount, boolean usingDefaultImages, MysteryGame.Settings mysterySettings,
                     String curriculumTitle, Race race) {}
     record Race(UUID pupilId, String questionType, double progress, List<String> masteredQuestions,

@@ -117,7 +117,7 @@ export function QuestMascot({ expression = 'default', size = 'medium', message, 
   variant, thumbnail = false, artSide = 'start', children }) {
   if (!visible) return null
   const originalArtwork = mascotArtworkFor(expression)
-  const artwork = thumbnail ? { ...originalArtwork, src: originalArtwork.src.replace('/mascots/', '/mascots/rewards/') } : originalArtwork
+  const artwork = thumbnail ? { ...originalArtwork, src: originalArtwork.src.replace('/mascots/', '/mascots/rewards/').replace('.webp', '.png') } : originalArtwork
   const bubble = speechBubble && <MascotSpeechBubble message={message} tail={variant === 'reaction' ? 'top' : artSide} />
   return <div className={`quest-mascot ${className}`.trim()} data-size={size} data-align={align}
     data-mascot-role={variant} data-art-side={artSide}>

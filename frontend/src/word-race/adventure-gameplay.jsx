@@ -1,14 +1,16 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { SpeakerButton, useGameAudio } from '../audio.jsx'
-import { playLocalEffect, playTone } from '../audio-effects.js'
+import { loadLocalEffect, playLocalEffect, playTone } from '../audio-effects.js'
 import { QuestMascot } from '../mascot.jsx'
 import { AdventureIcon } from './adventure-icons.jsx'
 import { AdventureKart } from './adventure-kart.jsx'
 import { AdventureScene } from './adventure-scene.jsx'
 import { adventureArt, adventureMilestones, preloadAdventureArt, projectRoad } from './adventure-world.js'
 import { useRaceMusic } from './race-audio.js'
+import { useSoundSettings } from '../sound-settings.js'
 import { RaceQuestion, raceInstructions } from './race-question.jsx'
 import { raceTypes } from './race-options.jsx'
+import { createFeedbackLines } from '../mascot-dialogue.js'
 import { useReducedMotion } from '../use-reduced-motion.js'
 
 function Meter({ icon, label, value, warning }) {
@@ -35,9 +37,9 @@ function ServiceArt({ repair, avatar, animation, complete, progress, mood }) {
       <path className="adventure-hose-surge" d="M121 140C109 198 137 229 188 222S240 201 276 230" pathLength="100" />
       <path d="m121 140-3 10m147 76 11 4" fill="none" stroke="#ffc977" strokeWidth="4.5" strokeLinecap="round" />
     </svg>}
-    <div className="adventure-service-kart"><AdventureKart avatar={avatar} />{repair && <span className="adventure-service-dust" />}</div>
+    <div className="adventure-service-kart"><AdventureKart avatar={avatar} rear />{repair && <span className="adventure-service-dust" />}</div>
     {mood && <QuestMascot className="adventure-station-coach" variant="inline" expression={mood[0]} animation="none" speechBubble={false} alt="">
-      <strong role="status" lang="en">{mood[1]}</strong>
+      <strong role="status"><span lang="en">{mood[1]}</span>{mood[2] && ' ' + mood[2]}</strong>
     </QuestMascot>}
     {animateService && <div key={animation} className="adventure-service-fx">
       {repair && <><div className="adventure-service-wheel" /><div className="adventure-service-wrench"><AdventureIcon name="condition" /></div></>}
@@ -45,6 +47,8 @@ function ServiceArt({ repair, avatar, animation, complete, progress, mood }) {
     </div>}
   </div>
 }
+
+const feedbackLine = createFeedbackLines()
 
 function StationQuestion({ view, choose, blocked, pendingChoice, onListeningChange }) {
   const { room, round } = view
@@ -88,7 +92,7 @@ function StationQuestion({ view, choose, blocked, pendingChoice, onListeningChan
     answer={view.answer} revealedText={room.race.revealedText}
     teacherPrompt={teacher && type === 'LISTEN_PICTURE' ? view.prompt : undefined}
     listeningUrl={choose && type === 'LISTEN_PICTURE' ? `/api/rooms/${room.code}/word-race/audio/${room.gameId}/${round.attemptId}` : undefined}
-    blocked={blocked} />
+    blocked={blocked} chosenMark={false} />
 }
 
 function ServiceStation({ view, adventure, avatar, choose, blocked, pendingChoice, onListeningChange, titleRef, heading, connected, minimalMotion }) {
@@ -104,6 +108,9 @@ function ServiceStation({ view, adventure, avatar, choose, blocked, pendingChoic
   const mood = complete ? ['celebrating', 'Ready to go!'] : revealed && pupil?.correct === true
     ? ['thumbs-up', round?.review && !adventure.hint ? 'You remembered it!' : 'Great job!'] : revealed && pupil?.correct === false
       ? ['encouraging', 'Let’s try together!'] : ['happy', repair ? "Let's fix our car!" : "Let's fill up the tank!"]
+  const feedback = complete ? 'station-complete' : !revealed || pupil?.correct == null ? null
+    : !pupil.correct ? 'station-incorrect' : round?.review && !adventure.hint ? 'station-remembered' : 'station-correct'
+  const line = feedback && feedbackLine(feedback, complete ? room.gameId + adventure.completedStations : round?.attemptId, { name: pupil?.name })
   const [serviceAnimation, setServiceAnimation] = useState(null)
   const previous = useRef(null)
   useEffect(() => {
@@ -119,7 +126,7 @@ function ServiceStation({ view, adventure, avatar, choose, blocked, pendingChoic
         <h2 id={heading} ref={titleRef} tabIndex={-1}>{repair ? 'Xưởng sửa xe' : 'Trạm tiếp nhiên liệu'}</h2>
         <span>Trạm {complete ? adventure.completedStations : adventure.completedStations + 1}/{adventure.stations}</span>
       </div>
-      <ServiceArt {...{ repair, avatar, complete, progress }} mood={teacher ? null : mood}
+      <ServiceArt {...{ repair, avatar, complete, progress }} mood={teacher ? null : line ? [mood[0], line.cheer, line.text] : mood}
         animation={serviceAnimation === adventure.stationAnswered ? serviceAnimation : null} />
       <Meter icon={repair ? 'condition' : 'fuel'} label={resource} value={Math.round(100 * progress)} />
     </div>
@@ -138,7 +145,7 @@ function ServiceStation({ view, adventure, avatar, choose, blocked, pendingChoic
   </section>
 }
 
-export function AdventureControls({ view, command, blocked }) {
+export function AdventureControls({ view, command, reveal, blocked }) {
   const { room, round } = view
   const { telemetry, completedStations, stations, stationSize, stationAnswered, hint } = room.race.adventure
   const { phase, paused, waiting, lane } = telemetry
@@ -150,7 +157,8 @@ export function AdventureControls({ view, command, blocked }) {
     {Boolean(review?.pending || review?.reviewed) && <small>Cần ôn {review.pending} · Đã ôn {review.reviewed}</small>}
     {round ? <>
       {!revealed ? <>
-        <button className="button primary" type="button" disabled={blocked} onClick={() => command('REVEAL')}>Công bố đáp án</button>
+        {!hasAnswer && <small role="status">Bé chưa chọn đáp án</small>}
+        <button className={'button ' + (hasAnswer ? 'primary' : 'secondary')} type="button" disabled={blocked} onClick={reveal}>Công bố đáp án</button>
         <button className="button secondary" type="button" disabled={blocked || hint} onClick={() => command('RACE_HINT')}>Gợi ý</button>
         {round.review ? <button className="button secondary" type="button" disabled={blocked}
           onClick={() => command('SKIP_ROUND')}>Bỏ qua ôn tập</button>
@@ -211,6 +219,8 @@ function SmartReviewSummary({ review }) {
   </div>
 }
 
+const countdownClip = '/audio/word-race/sfx/countdown.mp3'
+
 export function AdventureGameplay({ view, connected, choose, steer, pendingChoice, titleRef, liveFinish, onLobby, studentViewport }) {
   const { room, round } = view
   const { adventure } = room.race
@@ -221,6 +231,7 @@ export function AdventureGameplay({ view, connected, choose, steer, pendingChoic
   const id = useId()
   const heading = teacher ? 'teacher-stage-title' : id
   const { muted } = useGameAudio()
+  const { music: musicEnabled } = useSoundSettings()
   const [listening, setListening] = useState(false)
   const [effect, setEffect] = useState(null)
   const [roadPickups, setRoadPickups] = useState([])
@@ -242,17 +253,18 @@ export function AdventureGameplay({ view, connected, choose, steer, pendingChoic
   const percent = Math.floor(room.race.progress * 100)
   const musicPhase = summary ? 'summary' : phase === 'COUNTDOWN' ? 'countdown' : phase === 'FINISHING' ? 'finish'
     : station || paused || waiting ? 'answering' : telemetry.nitro ? 'nitro' : 'driving'
-  const music = useRaceMusic({ enabled: Boolean(choose) && !teacher && !muted, phase: musicPhase,
+  const music = useRaceMusic({ enabled: Boolean(choose) && !teacher && !muted && musicEnabled, phase: musicPhase,
     teacherSpeaking: room.teacherSpeaking, listening })
   const countdownSound = music.allowed && connected && phase === 'COUNTDOWN' && !paused && !waiting && !room.teacherSpeaking
   const pickupSound = music.allowed && Boolean(steer) && connected && !paused && !waiting && !room.teacherSpeaking && !listening
   const treasureOpening = telemetry.roadEvent?.opening
   const effects = [effect, ...roadPickups].filter(item => item && (item.eventId == null || item.eventId === telemetry.roadEvent?.id))
   useEffect(preloadAdventureArt, [])
+  useEffect(() => { if (music.allowed) loadLocalEffect(countdownClip).catch(() => {}) }, [music.allowed])
   useEffect(() => {
     if (countdownSound && phaseMs < 500 && !countdownPlayed.current) {
       countdownPlayed.current = true
-      return playLocalEffect('/audio/word-race/sfx/countdown.mp3', .12)
+      return playLocalEffect(countdownClip, .12)
     }
   }, [countdownSound])
   useEffect(() => {

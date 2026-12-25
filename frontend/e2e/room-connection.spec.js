@@ -75,7 +75,7 @@ test('switching between two windows keeps a healthy room socket', async ({ brows
     }
     await openTeacherMenu(teacher, 'Thêm')
     await button(teacher, 'Bỏ qua câu').click()
-    await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    await expect(child.getByText('Câu 2/3', { exact: true })).toBeVisible()
     expect({ sockets, snapshots }).toEqual(initial)
   })
 })
@@ -107,7 +107,7 @@ test('returning to a stale hidden tab probes the open socket once', async ({ bro
     const initial = { sockets, snapshots }
     await openTeacherMenu(teacher, 'Thêm')
     await button(teacher, 'Bỏ qua câu').click()
-    await expect(child.getByText('Vòng 1/3', { exact: true })).toBeVisible()
+    await expect(child.getByText('Câu 1/3', { exact: true })).toBeVisible()
     const before = syncs
     hold = false
     await child.evaluate(() => {
@@ -119,7 +119,7 @@ test('returning to a stale hidden tab probes the open socket once', async ({ bro
       window.dispatchEvent(new Event('focus'))
       Date.now = realNow
     })
-    await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    await expect(child.getByText('Câu 2/3', { exact: true })).toBeVisible()
     expect(syncs - before).toBe(1)
     expect({ sockets, snapshots }).toEqual(initial)
   })
@@ -183,7 +183,7 @@ test('an attempt rejected on a silent socket fetches the current round over REST
     const updated = await (await refresh).json()
     expect(updated.round.number).toBe(2)
     expect(updated.selection).toBeUndefined()
-    await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    await expect(child.getByText('Câu 2/3', { exact: true })).toBeVisible()
     await expect(child.getByText('Cô vừa sang lượt mới. Mình tiếp tục ở màn hiện tại nhé!', { exact: true })).toBeVisible()
     await expect(child.locator('.connection[data-connection="checking"]')).toHaveText('MeYu đang kết nối lại với cô giáo.')
     silent = false
@@ -269,7 +269,7 @@ test('slow heartbeat stays usable and a resumed tab checks the latest attempt', 
     await socket.send('Page.setWebLifecycleState', { state: 'active' })
     // CDP resumes the renderer without giving the window focus.
     await child.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(child.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    await expect(child.getByText('Câu 2/3', { exact: true })).toBeVisible()
     expect({ snapshots, sockets }).toEqual({ snapshots: 0, sockets: 0 })
   })
 })

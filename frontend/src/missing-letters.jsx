@@ -124,7 +124,7 @@ export function MissingLettersBoard({ view, connected = true, pending, choose, r
   }
 
   return <section className="child-page play-board letter-board" data-reveal-motion={revealMotion} aria-label="Điền chữ còn thiếu">
-    <div className="round-progress"><span>Vòng {round.number}/{room.totalRounds}</span>
+    <div className="round-progress"><span>Câu {round.number}/{room.totalRounds}</span>
       {!view.rewards && <Stars count={room.stars} total={room.totalRounds} />}</div>
     {room.teacherSpeaking && <TeacherSpeakingCue />}
     {(round.cluePicture || room.lettersSettings?.showPicture) &&

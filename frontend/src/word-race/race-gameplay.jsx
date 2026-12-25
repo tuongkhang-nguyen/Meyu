@@ -3,8 +3,10 @@ import { QuestMascot } from '../mascot.jsx'
 import { RewardMedal } from '../reward-art.jsx'
 import { RaceQuestion, raceInstructions } from './race-question.jsx'
 import { raceTypes } from './race-options.jsx'
+import { createFeedbackLines } from '../mascot-dialogue.js'
 import { RaceScene } from './race-scene.jsx'
 import { raceMusicPhase, useRaceMusic } from './race-audio.js'
+import { useSoundSettings } from '../sound-settings.js'
 import { useGameAudio } from '../audio.jsx'
 import './word-race.css'
 
@@ -33,6 +35,8 @@ export function useRaceCountdown(timing) {
   return left > 1540 ? 3 : left > 770 ? 2 : left > 0 ? 1 : null
 }
 
+const feedbackLine = createFeedbackLines()
+
 const messages = {
   start: ['excited', 'Ready, set, go!'],
   answering: ['happy', 'Con tìm nhiên liệu cho xe nhé!'],
@@ -50,6 +54,7 @@ export function RaceGameplay({ view, connected, choose, pendingChoice, liveRevea
   const titleId = useId()
   const teacher = view.role === 'teacher'
   const { muted } = useGameAudio()
+  const { music: musicEnabled } = useSoundSettings()
   const [motionPhase, setMotionPhase] = useState('idle')
   const [listening, setListening] = useState(false)
   const pupil = teacher ? (view.players.find(player => player.id === race.pupilId) ?? view.players[0]) : view
@@ -67,7 +72,7 @@ export function RaceGameplay({ view, connected, choose, pendingChoice, liveRevea
   const childCue = useRaceCountdown(!teacher && choose && round?.number === 1 ? room.timing : null)
   const countdown = teacher ? teacherCue : childCue
   useRaceMusic({
-    enabled: !teacher && Boolean(choose) && !muted,
+    enabled: !teacher && Boolean(choose) && !muted && musicEnabled,
     phase: raceMusicPhase(motionPhase, countdown, finished || motionPhase === 'finished'),
     teacherSpeaking: room.teacherSpeaking,
     listening,
@@ -81,6 +86,8 @@ export function RaceGameplay({ view, connected, choose, pendingChoice, liveRevea
   const type = race.questionType
   const dialogue = !connected ? 'Mình chờ kết nối lại nhé!' : room.teacherSpeaking ? 'Cô đang nói, con nghe nhé!'
     : mood === 'answering' ? raceInstructions[type] ?? reaction : reaction
+  const line = connected && !room.teacherSpeaking
+    ? feedbackLine('race-' + mood, finished ? room.gameId : round?.attemptId, { name: pupil?.name }) : null
   const coachAnimation = { start: 'bounce', correct: 'bounce', incorrect: 'fade', nitro: 'bounce', complete: 'celebrate' }[mood]
   const heading = teacher ? 'teacher-stage-title' : titleId
 
@@ -112,7 +119,7 @@ export function RaceGameplay({ view, connected, choose, pendingChoice, liveRevea
         </div>
         {!teacher && <QuestMascot variant="inline" className="wr-race-coach" expression={expression} animation={coachAnimation}
           animationKey={coachAnimation && (countdown ?? round?.attemptId ?? room.state)} speechBubble={false} alt="">
-          <strong role="status">{dialogue}</strong>
+          <strong role="status">{line ? <><span lang="en">{line.cheer}</span> {line.text}</> : dialogue}</strong>
         </QuestMascot>}
         {finished ? <dl className="wr-summary">
           <div><dt>Quãng đường</dt><dd>{percent}%</dd></div>

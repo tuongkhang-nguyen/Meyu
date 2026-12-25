@@ -93,14 +93,14 @@ test('logo falls back from custom to local to text, then restores custom on reco
   } }))
   let localAvailable = true
   let customAvailable = false
-  await page.route('**/art/brand/meyu-icon.svg', route => localAvailable ? route.fallback() : route.abort('failed'))
+  await page.route('**/art/brand/meyu-icon.webp', route => localAvailable ? route.fallback() : route.abort('failed'))
   await page.route('**/api/website-settings/logo?*', route => customAvailable ? route.fulfill({
     contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="green"/></svg>',
   }) : route.abort('failed'))
   await page.goto('/')
   const brand = page.locator('header .brand-mark')
   await expect(page.locator('header .brand-name')).toHaveText('Lớp của cô')
-  await expect(brand.locator('img')).toHaveAttribute('src', '/art/brand/meyu-icon.svg')
+  await expect(brand.locator('img')).toHaveAttribute('src', '/art/brand/meyu-icon.webp')
   localAvailable = false
   await page.reload()
   await expect(brand.locator('.brand-mark-fallback')).toHaveText('M')

@@ -9,7 +9,8 @@ const endpoint = '/api/website-settings'
 export const websiteManageUrl = endpoint + '/manage'
 export const lessonGames = lessonGameGroups.flatMap(group => group.modes)
 export const teachingGames = [...lessonGames, 'FIND_OBJECTS']
-export const defaultBranding = { name: BRAND_NAME, welcome: 'Cô dạy sáng tạo, bé học say mê', logoUrl: null, palette: 'GARDEN', theme: 'DEFAULT', reduceMotion: false }
+export const defaultSound = { effects: true, music: true, rewardMotion: 'FULL' }
+export const defaultBranding = { name: BRAND_NAME, welcome: 'Cô dạy sáng tạo, bé học say mê', logoUrl: null, palette: 'GARDEN', theme: 'DEFAULT', reduceMotion: false, sound: defaultSound }
 const Branding = createContext(defaultBranding)
 
 export function WebsiteBrandingProvider({ children }) {
@@ -34,8 +35,8 @@ export function WebsiteBrandingProvider({ children }) {
     document.documentElement.dataset.websitePalette = inRoom ? 'GARDEN' : branding.palette
     document.documentElement.toggleAttribute('data-reduce-motion', !inRoom && Boolean(branding.reduceMotion))
   }, [pathname, branding.palette, branding.reduceMotion])
-  function applySettings({ branding: { name, welcome, logoId, palette }, theme, reduceMotion }) {
-    setBranding({ name, welcome, logoUrl: logoId ? endpoint + '/logo?v=' + logoId : null, palette, theme, reduceMotion })
+  function applySettings({ branding: { name, welcome, logoId, palette }, theme, reduceMotion, sound }) {
+    setBranding({ name, welcome, logoUrl: logoId ? endpoint + '/logo?v=' + logoId : null, palette, theme, reduceMotion, sound })
   }
   return <Branding.Provider value={{ ...branding, applySettings }}>
     {children}

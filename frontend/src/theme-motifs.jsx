@@ -1,5 +1,5 @@
 import React from 'react'
-import { Icon, Star } from './art.jsx'
+import { themes } from './themes.js'
 
 const motifs = {
   TET: ['apricot', 'envelope', 'cloud'],
@@ -21,8 +21,32 @@ export function ThemeEmblem({ theme, fallback }) {
 
 export function ThemeMotifs({ theme, placement }) {
   const icons = motifs[theme]
-  if (!icons && placement !== 'waiting') return null
+  if (!icons) return null
   return <div className={'theme-motifs theme-motifs-' + placement} aria-hidden="true">
-    {icons ? icons.map(id => <Motif key={id} id={id} size={44} />) : <><Icon name="book" /><Icon name="edit" /><Star /></>}
+    {icons.map(id => <Motif key={id} id={id} size={44} />)}
+  </div>
+}
+
+export function RoomArt({ theme, part, viewBox, className }) {
+  const room = (themes[theme] ?? themes.DEFAULT).room
+  return <svg className={className} viewBox={viewBox} aria-hidden="true" focusable="false">
+    <use href={'/art/theme-rooms.svg#' + room + '-' + part} />
+  </svg>
+}
+
+export function ThemeWaitingRoom({ theme }) {
+  return <div className="theme-room" aria-hidden="true">
+    <span className="theme-room-garland" />
+    <RoomArt theme={theme} part="wall" viewBox="0 0 160 150" className="theme-room-wall" />
+    <RoomArt theme={theme} part="left" viewBox="0 0 150 170" className="theme-room-left" />
+    <RoomArt theme={theme} part="right" viewBox="0 0 150 170" className="theme-room-right" />
+  </div>
+}
+
+/* Two ornaments sit on the upper corners of the board frame, outside the question area. */
+export function ThemeBoardCorners({ theme }) {
+  return <div className="theme-board-corners" aria-hidden="true">
+    <RoomArt theme={theme} part="corner" viewBox="0 0 72 72" />
+    <RoomArt theme={theme} part="corner" viewBox="0 0 72 72" />
   </div>
 }

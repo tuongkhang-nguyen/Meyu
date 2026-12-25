@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pictureAction, backToLibrary } from './editor.js'
 import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
 
 const right = 'Đúng rồi!'
@@ -50,7 +51,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await teacher.goto(baseURL + '/lessons')
     await teacher.getByRole('button', { name: 'Bài học mới', exact: true }).click()
     await teacher.getByRole('textbox', { name: 'Tên bài', exact: true }).fill('Colors')
-    await teacher.getByText('Nhập nhanh từ vựng', { exact: true }).click()
+    await teacher.getByRole('button', { name: 'Dán nhiều từ', exact: true }).click()
     await teacher.getByRole('textbox', { name: 'Mỗi dòng một từ hoặc cụm từ tiếng Anh' })
       .fill('red\n\nblue\nyellow\n RED')
     await teacher.getByRole('button', { name: 'Thêm các thẻ' }).click()
@@ -61,7 +62,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await teacher.getByRole('button', { name: 'Lưu bài', exact: true }).click()
     await expect(teacher.getByRole('status').filter({ hasText: 'Đã lưu' })).toBeVisible()
     const lessonPath = new URL(teacher.url()).pathname
-    await teacher.getByRole('link', { name: 'Về thư viện', exact: true }).click()
+    await backToLibrary(teacher)
 
     const colors = teacher.getByRole('listitem').filter({ has: teacher.locator(`a[href="${lessonPath}"]`) })
     await colors.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
@@ -78,7 +79,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
 
     for (const [index, emoji] of [[0, '🟥'], [2, '🟨']]) {
       const card = teacher.locator('.lesson-card').nth(index)
-      await card.getByRole('button', { name: 'Chọn hình có sẵn', exact: true }).click()
+      await pictureAction(card, 'Chọn hình có sẵn')
       await card.getByRole('button', { name: 'Chọn hình ' + emoji, exact: true }).click()
     }
     await teacher.getByRole('button', { name: 'Lưu và tạo phòng', exact: true }).click()
@@ -93,7 +94,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await expect(blue.getByRole('alert')).toContainText('Thẻ “blue”. Hãy chọn một ảnh JPG, PNG hoặc WebP hợp lệ.')
     await expect(blue.getByRole('textbox', { name: 'Từ hoặc cụm từ tiếng Anh' })).toHaveValue('blue')
     await expect(teacher.getByRole('textbox', { name: 'Tên bài', exact: true })).toHaveValue('Colors')
-    await blue.getByRole('button', { name: 'Chọn hình có sẵn', exact: true }).click()
+    await pictureAction(blue, 'Chọn hình có sẵn')
     await blue.getByRole('button', { name: 'Chọn hình 🟦', exact: true }).click()
     await teacher.screenshot({ path: testInfo.outputPath('colors-editor.png') })
     await teacher.getByRole('button', { name: 'Lưu và tạo phòng', exact: true }).click()

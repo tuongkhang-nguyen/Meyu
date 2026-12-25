@@ -54,6 +54,7 @@ class WebsiteSettingsController {
         return ok(switch (reset.group()) {
             case "appearance" -> settings.saveLook(defaults.look());
             case "identity" -> settings.saveIdentity(defaults.identity());
+            case "sound" -> settings.saveSound(defaults.sound());
             case null, default -> throw new RoomError(BAD_REQUEST, "WEBSITE_SETTINGS_INVALID");
         });
     }
@@ -70,6 +71,13 @@ class WebsiteSettingsController {
         requireTeacherMutation(request);
         DataMaintenance.requireGeneration(request);
         return ok(settings.saveLook(look));
+    }
+
+    @PostMapping("/manage/sound")
+    ResponseEntity<WebsiteSettings> saveSound(HttpServletRequest request, @RequestBody WebsiteSettings.Sound sound) {
+        requireTeacherMutation(request);
+        DataMaintenance.requireGeneration(request);
+        return ok(settings.saveSound(sound));
     }
 
     @PostMapping("/manage/logos")

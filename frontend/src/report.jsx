@@ -28,7 +28,7 @@ export function RelayReport({ players, names }) {
   </section>
 }
 
-export function ClassReport({ report, gameId, lessonName }) {
+export function ClassReport({ report, gameId, lessonName, solo = false }) {
   const [copyStatus, setCopyStatus] = useState('')
   const [manualCopy, setManualCopy] = useState(false)
   const copyField = useRef(null)
@@ -36,7 +36,7 @@ export function ClassReport({ report, gameId, lessonName }) {
   const early = Number.isInteger(report.completedRounds)
   const labels = participantLabels(report.players)
   const names = new Map(report.players.map((player, index) => [player.id, labels[index]]))
-  const text = roomReportText({ report, lessonName, nameFor: player => names.get(player.id) })
+  const text = roomReportText({ report, lessonName, nameFor: player => names.get(player.id), solo })
   const titleId = 'report-title-' + gameId
 
   useEffect(() => {
@@ -62,17 +62,18 @@ export function ClassReport({ report, gameId, lessonName }) {
 
   return <section className="panel class-report" aria-labelledby={titleId}>
     <header>
-      <h2 id={titleId}><Icon name="users" size={22} /> Tổng kết của lớp</h2>
+      <h2 id={titleId}><Icon name="users" size={22} /> {!solo ? 'Tổng kết của lớp'
+        : 'Kết quả của ' + (labels.length === 1 ? labels[0] : 'bé')}</h2>
       {early && <p>{completedRoundsText(report)}</p>}
       <p>Cô nhớ lưu tóm tắt trước khi đóng phòng.</p>
     </header>
     <div className="report-hard">
-      <h3>Từ khó của cả lớp</h3>
+      <h3>{solo ? 'Từ cần ôn' : 'Từ khó của cả lớp'}</h3>
       {hasHardWords ? <ul>{report.hardWords.slice(0, 3).map(({ term, mistakenPlayers }) => <li key={term.word}>
-        <WordChip term={term} /><span>{mistakenPlayers > 0 ? mistakenPlayers + ' bé nhầm' : 'Cần thêm lượt luyện'}</span>
-      </li>)}</ul> : <p>{early ? 'Chưa ghi nhận từ khó.' : 'Cả lớp đã vượt qua mọi từ.'}</p>}
+        <WordChip term={term} /><span>{mistakenPlayers > 0 ? solo ? 'Bé nhầm lần đầu' : mistakenPlayers + ' bé nhầm' : 'Cần thêm lượt luyện'}</span>
+      </li>)}</ul> : <p>{early ? 'Chưa ghi nhận từ khó.' : (solo ? 'Bé' : 'Cả lớp') + ' đã vượt qua mọi từ.'}</p>}
     </div>
-    <div className="report-table-scroll" tabIndex={0} role="region" aria-label="Bảng kết quả của lớp">
+    <div className="report-table-scroll" tabIndex={0} role="region" aria-label={solo ? 'Bảng kết quả của bé' : 'Bảng kết quả của lớp'}>
     <table>
       <thead><tr><th scope="col">Tên bé</th><th scope="col">Đã tham gia</th><th scope="col">Đúng lần đầu</th><th scope="col">Từ nhầm</th>{report.players.some(player => player.findSummary) && <th scope="col">Kết quả tìm đồ vật</th>}</tr></thead>
       <tbody>{report.players.map(player => <tr key={player.id}>

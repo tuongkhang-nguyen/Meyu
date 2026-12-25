@@ -3,7 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { BRAND_ICON, BRAND_NAME, BRAND_TOUCH_ICON } from "./src/brand.js";
+import { BRAND_FAVICON, BRAND_NAME, BRAND_TOUCH_ICON } from "./src/brand.js";
 
 const backend = process.env.QUEST_API_TARGET || "http://127.0.0.1:8080";
 const checkout = fileURLToPath(new URL(".", import.meta.url));
@@ -17,9 +17,11 @@ export default defineConfig({
     transformIndexHtml: {
       order: "pre",
       handler: html => html.replaceAll("%APP_BRAND_NAME%", BRAND_NAME)
-        .replaceAll("%APP_BRAND_ICON%", BRAND_ICON).replaceAll("%APP_BRAND_TOUCH_ICON%", BRAND_TOUCH_ICON),
+        .replaceAll("%APP_BRAND_FAVICON%", BRAND_FAVICON).replaceAll("%APP_BRAND_TOUCH_ICON%", BRAND_TOUCH_ICON),
     },
   }],
+  // Found only when sharpening starts; bundling them up front avoids a page reload in the middle of editing.
+  optimizeDeps: { include: ["@tensorflow/tfjs-core", "@tensorflow/tfjs-layers", "@tensorflow/tfjs-backend-webgl"] },
   server: {
     host: "127.0.0.1",
     strictPort: true,

@@ -22,27 +22,51 @@ export function connectMusic(player) {
   return { audio, gain: gain.gain, disconnect: () => { source.disconnect(); gain.disconnect() } }
 }
 
+const clips = new Map()
+
+export function loadLocalEffect(url) {
+  if (!clips.has(url)) {
+    const clip = fetch(url).then(response => {
+      if (!response.ok) throw new Error('Effect unavailable')
+      return response.arrayBuffer()
+    })
+    clips.set(url, clip)
+    clip.catch(() => clips.delete(url))
+  }
+  return clips.get(url)
+}
+
+// Safari blocks each new Audio element that plays without a click. An unlocked AudioContext can play a buffer at any time.
 export function playLocalEffect(url, level) {
   if (context?.state !== 'running') return
-  const player = new Audio(url)
-  let graph
-  try { graph = connectMusic(player) } catch { return }
-  if (!graph) return
-  graph.gain.value = level
-  function stop() {
-    player.removeEventListener('ended', stop)
-    player.removeEventListener('error', stop)
-    player.pause()
-    if (!graph) return
-    graph.disconnect()
-    graph = null
-    player.removeAttribute('src')
-    player.load()
+  const audio = context
+  const requestedAt = performance.now()
+  let cancelled = false
+  let source
+  void loadLocalEffect(url).then(bytes => new Promise((resolve, reject) => {
+    // Older Safari only supports the callback form. Decoding detaches its input, so keep the cached copy.
+    audio.decodeAudioData(bytes.slice(0), resolve, reject)?.catch?.(() => {})
+  })).then(buffer => {
+    if (cancelled || audio.state !== 'running' || performance.now() - requestedAt > 700) return
+    const gain = audio.createGain()
+    gain.gain.value = level
+    source = audio.createBufferSource()
+    source.buffer = buffer
+    source.connect(gain)
+    gain.connect(audio.destination)
+    source.onended = () => { source.disconnect(); gain.disconnect() }
+    source.start()
+  }).catch(() => {})
+  return () => {
+    cancelled = true
+    try { source?.stop() } catch { /* Already stopped. */ }
   }
-  player.addEventListener('ended', stop)
-  player.addEventListener('error', stop)
-  void player.play().catch(stop)
-  return stop
+}
+
+// Safari interrupts audio when a call takes the microphone, the output device changes, or the Mac sleeps.
+export function restoreEffects() {
+  if (context?.state !== 'interrupted') return
+  try { void context.resume().then(() => { if (context.state === 'running') report('ready') }, () => {}) } catch { /* Next click retries. */ }
 }
 
 function report(next) {

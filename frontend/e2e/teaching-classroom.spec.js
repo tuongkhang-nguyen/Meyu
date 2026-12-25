@@ -27,7 +27,7 @@ test('the learning board changes on teacher commands and rewards stay by the mas
     await expect(board.locator('.intro-count')).toBeHidden()
     await expect(mascot).toContainText('Cùng học từ mới nhé!')
     await teacher.getByRole('button', { name: 'Bỏ qua giới thiệu', exact: true }).click()
-    await expect(hud.getByText('Vòng 1/3', { exact: true })).toBeVisible()
+    await expect(hud.getByText('Câu 1/3', { exact: true })).toBeVisible()
     const turn = await (await pupil.request.get('/api/rooms/' + room.code)).json()
     const correct = { 'Touch the duck!': 'Vịt', 'Touch the cow!': 'Bò', 'Touch the pig!': 'Heo' }[turn.spokenPrompt]
     await board.getByRole('button', { name: correct, exact: true }).click()
@@ -43,7 +43,7 @@ test('the learning board changes on teacher commands and rewards stay by the mas
     await expect(pupil.locator('.reward-flight')).toHaveCount(2)
     await expect(pupil.locator('.reward-game strong')).toHaveText('2')
     await teacher.getByRole('button', { name: 'Câu tiếp theo', exact: true }).click()
-    await expect(hud.getByText('Vòng 2/3', { exact: true })).toBeVisible()
+    await expect(hud.getByText('Câu 2/3', { exact: true })).toBeVisible()
     await expect(hud.getByRole('progressbar', { name: 'Tiến độ trò chơi' })).toHaveAttribute('aria-valuenow', '1')
     await expect(board.locator('.round-progress')).toBeHidden()
     await expect(board.getByRole('button', { name: 'Nghe câu đọc', exact: true })).toBeVisible()
@@ -131,7 +131,7 @@ test('student gameplay fits the viewport and keeps the answer card and combo vis
     await pupil.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
     for (let i = 0; i < 2; i++) {
-      await expect(pupil.locator('.gameplay-progress')).toHaveText('Vòng ' + (i + 1) + '/3')
+      await expect(pupil.locator('.gameplay-progress')).toHaveText('Câu ' + (i + 1) + '/3')
       const { round, spokenPrompt } = await (await pupil.request.get(api)).json()
       const value = cards.find(card => card.readPrompt === spokenPrompt).picture.value
       const option = round.options.findIndex(id => round.pictures[id].value === value)

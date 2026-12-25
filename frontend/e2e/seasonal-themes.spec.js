@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { generationPost } from './storage-generation.js'
 
 const manage = '/api/website-settings/manage'
 const appearance = manage + '/appearance'
@@ -9,11 +10,11 @@ test('the teacher previews and applies a season while open rooms keep their orig
   let sockets = 0
   child.on('websocket', socket => { if (socket.url().includes('/ws/rooms/')) sockets++ })
   const headers = { Origin: baseURL }
-  const post = (path, data) => teacher.request.post(path, { headers, data })
+  const post = generationPost(teacher.request, baseURL)
   try {
     await teacher.setViewportSize({ width: 800, height: 850 })
     await teacher.goto('/website-settings')
-    const theme = teacher.getByRole('region', { name: 'Chủ đề và bản xem trước', exact: true })
+    const theme = teacher.getByRole('tabpanel', { name: 'Giao diện' })
     const preview = theme.locator('.theme-preview')
     const current = teacher.locator('.website-settings-footer').getByRole('status')
     const cards = theme.getByRole('group', { name: 'Chủ đề giao diện' })
@@ -32,7 +33,7 @@ test('the teacher previews and applies a season while open rooms keep their orig
     for (const [name, id, art, motif] of [
       ['Tết', 'TET', 'tet', 'apricot'], ['Trung Thu', 'MID_AUTUMN', 'mid-autumn', 'lantern'],
       ['Halloween dễ thương', 'HALLOWEEN', 'halloween', 'pumpkin'],
-      ['Giáng sinh', 'CHRISTMAS', 'christmas', 'tree'], ['Mặc định', 'DEFAULT', 'rabbit'],
+      ['Giáng sinh', 'CHRISTMAS', 'christmas', 'tree'], ['Mặc định', 'DEFAULT', 'classroom-theme'],
     ]) {
       await select(name)
       await expect(preview).toHaveAttribute('data-room-theme', id)
@@ -41,7 +42,9 @@ test('the teacher previews and applies a season while open rooms keep their orig
       expect(await cardArt.evaluate(img => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0)
       await expect(motifSet.locator('use')).toHaveCount(motif ? 3 : 0)
       if (motif) await expect(motifSet.locator('use').first()).toHaveAttribute('href', '/art/theme-motifs.svg#' + motif)
-      const ratios = await preview.locator('.primary, .website-correct, .website-incorrect, .round-instruction').evaluateAll(elements => {
+      for (const [screen, samples] of [['Đang chơi', 2], ['Màn hình cô', 1]]) {
+      await theme.getByRole('button', { name: screen, exact: true }).click()
+      const ratios = await preview.locator('.primary, .website-correct, .website-incorrect').evaluateAll(elements => {
         const luminance = value => {
           const channels = value.match(/[\d.]+/g).slice(0, 3).map(Number)
           return channels.reduce((sum, channel, index) => {
@@ -54,12 +57,14 @@ test('the teacher previews and applies a season while open rooms keep their orig
         const asRgb = color => { ctx.fillStyle = color; ctx.clearRect(0, 0, 1, 1); ctx.fillRect(0, 0, 1, 1); return Array.from(ctx.getImageData(0, 0, 1, 1).data).join(',') }
         return elements.map(el => {
           const style = getComputedStyle(el)
-          const fill = style.backgroundColor === 'rgba(0, 0, 0, 0)' ? getComputedStyle(el.closest('.theme-preview-play')).backgroundColor : style.backgroundColor
+          const fill = style.backgroundColor === 'rgba(0, 0, 0, 0)' ? getComputedStyle(el.closest('.theme-preview-board')).backgroundColor : style.backgroundColor
           const colors = [luminance(asRgb(style.color)), luminance(asRgb(fill))]
           return (Math.max(...colors) + .05) / (Math.min(...colors) + .05)
         })
       })
+      expect(ratios).toHaveLength(samples)
       expect(ratios.every(ratio => ratio >= 4.5)).toBe(true)
+      }
     }
 
     await select('Trung Thu')
@@ -73,11 +78,17 @@ test('the teacher previews and applies a season while open rooms keep their orig
     await purple.click()
     await teacher.setViewportSize({ width: 360, height: 740 })
     await expect(preview.getByText('umbrella')).toBeVisible()
+    await theme.getByRole('button', { name: 'Phòng chờ', exact: true }).click()
+    await expect(preview.getByText('Chào mừng bé!')).toBeVisible()
     await expect(preview.getByText('Phòng học của Mai')).toBeVisible()
     expect(await teacher.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
     await teacher.route('**/manage/appearance', route => route.fulfill({ status: 500, json: { code: 'STORAGE_ERROR' } }), { times: 1 })
     await apply.click()
     await expect(teacher.getByRole('alert')).toBeVisible()
+    await expect(purple).toHaveAttribute('aria-pressed', 'true')
+    await expect(apply).toBeDisabled()
+    await teacher.getByRole('button', { name: 'Kiểm tra lại' }).click()
+    await expect(current).toHaveText('Thay đổi chưa được lưu. Cô có thể lưu lại.')
     await expect(purple).toHaveAttribute('aria-pressed', 'true')
     await apply.click()
     await expect(current).toHaveText('Đã lưu thay đổi')
@@ -106,7 +117,7 @@ test('the teacher previews and applies a season while open rooms keep their orig
     await expect(childHeaderMotifs.locator('use')).toHaveCount(3)
     await expect.poll(() => childHeaderMotifs.locator('use').first().evaluate(use => use.getBBox().width)).toBeGreaterThan(0)
     await expect(childHeaderMotifs).toHaveCSS('pointer-events', 'none')
-    await expect(room.locator('.student-waiting .theme-motifs use')).toHaveCount(3)
+    await expect(room.locator('.student-waiting .theme-room use')).toHaveCount(3)
     const sprite = await child.request.get(baseURL + '/art/theme-motifs.svg')
     expect(sprite.ok()).toBe(true)
     expect(await sprite.text()).toContain('id="lantern"')
@@ -155,7 +166,6 @@ test('the teacher previews and applies a season while open rooms keep their orig
     await child.goto(baseURL + '/join/' + next)
     await expect(room).toHaveAttribute('data-room-theme', 'CHRISTMAS')
     await expect(room).toHaveAttribute('data-reduce-motion', 'true')
-    await expect(child.locator('.room-decoration')).toHaveAttribute('src', '/art/christmas.svg')
     await expect(childHeaderMotifs.locator('use').first()).toHaveAttribute('href', '/art/theme-motifs.svg#tree')
 
     teacher.once('dialog', dialog => dialog.accept())
@@ -173,15 +183,14 @@ test('the teacher previews and applies a season while open rooms keep their orig
 })
 
 test('waiting room uses each saved theme and fits one pupil at the requested sizes', async ({ page: teacher, browser, baseURL }) => {
-  const headers = { Origin: baseURL }
-  const post = (path, data) => teacher.request.post(path, { headers, data })
+  const post = generationPost(teacher.request, baseURL)
   const appearance = '/api/website-settings/manage/appearance'
   const child = await browser.newPage({ reducedMotion: 'reduce' })
   try {
     expect((await post('/api/teacher-session', {})).ok()).toBe(true)
-    for (const [theme, palette, motif] of [
-      ['DEFAULT', 'GARDEN'], ['TET', 'TET', 'apricot'], ['MID_AUTUMN', 'MOON', 'lantern'],
-      ['HALLOWEEN', 'PUMPKIN', 'pumpkin'], ['CHRISTMAS', 'CHRISTMAS', 'tree'],
+    for (const [theme, palette, art] of [
+      ['DEFAULT', 'GARDEN', 'default'], ['TET', 'TET', 'tet'], ['MID_AUTUMN', 'MOON', 'mid-autumn'],
+      ['HALLOWEEN', 'PUMPKIN', 'halloween'], ['CHRISTMAS', 'CHRISTMAS', 'christmas'],
     ]) {
       expect((await post(appearance, { theme, palette })).ok()).toBe(true)
       const response = await post('/api/rooms', { teacherName: 'Mai', oneToOne: true })
@@ -197,10 +206,17 @@ test('waiting room uses each saved theme and fits one pupil at the requested siz
       await expect(scene.locator('.reward-session strong')).toHaveText('0')
       await expect(child.locator('.room-decoration')).toHaveCount(0)
       await expect(child.locator('.room-frame')).toHaveAttribute('data-room-theme', theme)
-      const decorations = scene.locator('.theme-motifs-waiting')
+      const decorations = scene.locator('.theme-room')
       await expect(decorations).toHaveCSS('pointer-events', 'none')
-      if (motif) await expect(decorations.locator('use').first()).toHaveAttribute('href', '/art/theme-motifs.svg#' + motif)
-      else await expect(decorations.locator('svg')).toHaveCount(3)
+      const sprite = await (await child.request.get(baseURL + '/art/theme-rooms.svg')).text()
+      for (const [index, part] of ['wall', 'left', 'right'].entries()) {
+        await expect(decorations.locator('use').nth(index)).toHaveAttribute('href', '/art/theme-rooms.svg#' + art + '-' + part)
+        expect(sprite).toContain('id="' + art + '-' + part + '"')
+      }
+      expect(sprite).toContain('id="' + art + '-corner"')
+      await expect(decorations.locator('.theme-room-garland')).toHaveCSS('background-image', new RegExp('/art/rooms/' + art + '-garland\\.svg'))
+      expect((await child.request.get(baseURL + '/art/rooms/' + art + '-garland.svg')).ok()).toBe(true)
+      await expect(decorations.locator('.theme-room-right')).toHaveCSS('animation-name', 'none')
       for (const [width, height] of [[1920, 1080], [1366, 768], [1024, 768], [390, 844]]) {
         await child.setViewportSize({ width, height })
         expect(await child.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
@@ -220,8 +236,12 @@ test('waiting room uses each saved theme and fits one pupil at the requested siz
       expect(start.ok()).toBe(true)
       const active = (await start.json()).room
       await expect(child.locator('.room-frame')).toHaveAttribute('data-room-theme', theme)
-      await expect(child.locator('.reward-hud .gameplay-progress')).toHaveText('Vòng 1/3')
+      await expect(child.locator('.reward-hud .gameplay-progress')).toHaveText('Câu 1/3')
       await expect(child.locator('.classroom-sidekick .classroom-dialogue')).toBeVisible()
+      const corners = child.locator('.theme-board-corners')
+      await expect(corners.locator('use')).toHaveCount(2)
+      await expect(corners.locator('use').first()).toHaveAttribute('href', '/art/theme-rooms.svg#' + art + '-corner')
+      await expect(corners).toHaveCSS('pointer-events', 'none')
       for (const [width, height] of [[1280, 720], [390, 844]]) {
         await child.setViewportSize({ width, height })
         await expect(child.locator('.teaching-board')).toBeInViewport({ ratio: 1 })

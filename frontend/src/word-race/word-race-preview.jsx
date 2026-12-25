@@ -8,6 +8,7 @@ import { RewardMedal } from '../reward-art.jsx'
 import { cancelSpeech, isSpeechSupported } from '../speech.js'
 import { useWebsiteBranding } from '../website.jsx'
 import { raceMusicPhase, useRaceMusic } from './race-audio.js'
+import { useSoundSettings } from '../sound-settings.js'
 import { RaceScene } from './race-scene.jsx'
 import './word-race.css'
 
@@ -54,6 +55,7 @@ function RaceHud({ progress, combo, finished }) {
 export function WordRacePreview({ musicSource }) {
   const { reduceMotion, name, logoUrl } = useWebsiteBranding()
   const { hear, muted } = useGameAudio()
+  const { music: musicEnabled } = useSoundSettings()
   const [avatar, setAvatar] = useState('rabbit')
   const [resetKey, setResetKey] = useState(0)
   const [progress, setProgress] = useState(0)
@@ -68,7 +70,7 @@ export function WordRacePreview({ musicSource }) {
   const [learningAudioActive, setLearningAudioActive] = useState(false)
   const [motionPhase, setMotionPhase] = useState()
   const music = useRaceMusic({
-    enabled: !muted, manual: true, source: musicSource,
+    enabled: !muted && musicEnabled, manual: true, source: musicSource,
     phase: raceMusicPhase(motionPhase, countdown, finished),
   })
   const question = demoQuestions[questionIndex % demoQuestions.length]

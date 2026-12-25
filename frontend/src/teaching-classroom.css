@@ -1,10 +1,10 @@
 /* The same frame wraps flashcards and games while each game owns its controls. */
 .teaching-classroom {
-  --board-wood: color-mix(
+  --board-wood: var(--season-board, color-mix(
     in srgb,
     #a97850 82%,
     var(--season-glow, var(--accent, #e8c17d))
-  );
+  ));
   --board-surface: color-mix(
     in srgb,
     var(--brand-soft, #e4f1e6) 80%,
@@ -45,8 +45,8 @@
     ),
     var(--board-surface);
   color: var(--ink, #252339);
-  box-shadow: inset 0 0 0 1px #fff8,
-    0 4px 0 color-mix(in srgb, var(--board-wood) 65%, #5a311d),
+  box-shadow: inset 0 0 0 var(--season-trim-width, 1px) var(--season-trim, #fff8),
+    0 4px 0 color-mix(in srgb, var(--board-wood) 65%, var(--season-board-shade, #5a311d)),
     0 12px 23px #35302020;
 }
 .teaching-board > :is(.play-board, .child-lobby),
@@ -361,7 +361,11 @@
   inset-block-end: -4.5%;
 }
 .classroom-sidekick:not([data-celebrating]) .classroom-character-art {
-  animation: classroom-idle 4.2s ease-in-out 2;
+  animation: classroom-idle 4.2s ease-in-out infinite;
+}
+/* Hold still while the teacher speaks or the room is offline; pausing avoids a jump. */
+.classroom-sidekick:is([data-reaction="paused"], [data-reaction="disconnected"]) .classroom-character-art {
+  animation-play-state: paused;
 }
 .classroom-sidekick[data-tab-hidden]
   :is(
@@ -588,7 +592,7 @@
 @media (min-width: 1000px) and (min-height: 510px) {
   .teaching-classroom:has(.wheel-workspace[data-variant="student"])
     > .classroom-sidekick {
-    align-self: center;
+    align-self: end;
     grid-template-rows: auto auto;
     gap: 0.5rem;
   }
@@ -966,7 +970,7 @@
 /* Keep the bubble attached to the character rather than the full height of the board. */
 @media (min-width: 1000px) and (min-height: 510px) {
   .teaching-classroom:not([data-classroom-preview]) > .classroom-sidekick {
-    align-self: center;
+    align-self: end;
     grid-template-rows: auto auto;
     gap: 0.9rem;
   }
@@ -981,4 +985,63 @@
   .room-frame > .child-room-content:has(> .teaching-classroom) { width: calc(100% - 16px); }
   .room-frame .teaching-board { padding-inline: .4rem; }
   .room-frame .classroom-dialogue { min-inline-size: 0; overflow-wrap: anywhere; }
+}
+
+/* Laptop pupils: size questions from the board, and keep the answer card inside it.
+   Question and answer sizes stay equal before and after reveal so nothing jumps. */
+@media (min-width: 640px) and (min-height: 560px) {
+  .room-frame[data-room-state^="ROUND_"] .teaching-board > .play-board[data-reserved-result] {
+    --choice-art: clamp(68px, calc(40cqh - 70px), 20rem);
+    --review-art: clamp(56px, 13cqh, 7rem);
+  }
+  .room-frame .teaching-board [data-reserved-result] .round-clue { font-size: clamp(1.4rem, min(5cqw, 7cqh), 3.2rem); }
+  .room-frame .teaching-board [data-reserved-result] .option-grid { inline-size: min(100%, max(44rem, 82cqw)); }
+  .room-frame .teaching-board [data-reserved-result] .option-grid.two-options { max-inline-size: none; }
+  .room-frame .teaching-board [data-reserved-result] .option-grid[data-text-answers] {
+    grid-template-columns: repeat(var(--answer-columns), minmax(0, 23rem));
+  }
+  .room-frame .teaching-board [data-reserved-result] .option-grid .animal-button {
+    min-block-size: clamp(64px, calc(32cqh - 38px), 12rem);
+    font-size: clamp(1.3rem, min(6cqh, 5.5cqw), 3rem);
+  }
+  .room-frame .teaching-board [data-reserved-result] .option-grid [data-text-answer] .choice-word { margin-block: .5rem; padding-inline: 1.6rem; }
+  .room-frame .teaching-board [data-reserved-result] .answer-card { padding-block: .25rem; }
+  .room-frame .teaching-board [data-reserved-result] .answer-card-copy {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: .75rem;
+  }
+  .room-frame .teaching-board [data-reserved-result] .answer-card-copy .answer-example { flex-basis: 100%; margin: 0; font-size: clamp(1rem, 3cqh, 1.5rem); }
+  .room-frame .teaching-board [data-reserved-result] .answer-card-copy [data-pointer-target="answer-meaning"] { font-size: clamp(1.05rem, 3.6cqh, 1.6rem); }
+  .room-frame .teaching-board [data-reserved-result] .answer-word { font-size: clamp(1.4rem, 6cqh, 2.6rem); line-height: 1.15; }
+
+  .room-frame .teaching-board [data-listen-picture] .option-grid { --listen-image: clamp(78px, 36cqh, 22rem); }
+  .room-frame .teaching-board [data-listen-picture].play-board-revealed .option-grid { --listen-image: clamp(60px, calc(34cqh - 75px), 15rem); }
+  .room-frame .teaching-board [data-listen-picture] .option-grid { inline-size: min(100%, max(60rem, 92cqw)); }
+  /* Wider tiles must not stretch small photos past the 1.5x sharpness limit. */
+  .room-frame .teaching-board [data-listen-picture] .option-grid .choice-image { max-inline-size: min(100%, var(--learning-image-width, 100%)); justify-self: center; }
+  .room-frame .teaching-board [data-listen-picture] .option-grid .choice-picture { font-size: calc(var(--listen-image) * .78); line-height: 1.15; }
+  .room-frame .teaching-board [data-reserved-result] .shared-answer-grid > .play-option {
+    flex-basis: clamp(7rem, calc((100% - (var(--answer-columns) - 1) * var(--answer-gap)) / var(--answer-columns)), 24rem);
+  }
+  .room-frame .teaching-board [data-listen-picture] .answer-card { margin-block: 0; padding-block: .35rem; }
+
+  .room-frame[data-room-state^="ROUND_"] .teaching-board .mystery-child-layout { --game-stage-budget: calc(100cqh - 132px); }
+  .room-frame[data-room-state^="ROUND_"] .teaching-board .mystery-child-layout:has(.mystery-answer) { --game-stage-budget: calc(100cqh - 72px); }
+  .room-frame .teaching-board .mystery-child-layout .mystery-image .choice-picture { font-size: min(74cqh, 74cqw); }
+
+  .room-frame[data-room-state^="ROUND_"] .teaching-board .letter-picture {
+    inline-size: auto; block-size: clamp(110px, 32cqh, 18rem); font-size: clamp(4.5rem, 24cqh, 13rem); line-height: 1;
+  }
+  .room-frame[data-room-state^="ROUND_"] .teaching-board .letter-picture :is(.choice-image, .vocabulary-animal) {
+    max-block-size: none; block-size: clamp(90px, 27cqh, 15rem);
+  }
+  .room-frame .teaching-board .letter-word { gap: clamp(6px, 1cqw, 12px); }
+  .room-frame .teaching-board .letter-cell { block-size: clamp(56px, 14cqh, 6rem); min-inline-size: clamp(36px, 9cqh, 4.5rem); font-size: clamp(1.4rem, 7cqh, 3.2rem); }
+  .room-frame .teaching-board .letter-cell.letter-blank { min-inline-size: clamp(64px, 14cqh, 6rem); }
+  .room-frame .teaching-board .letter-bank .letter-tile.animal-button {
+    min-inline-size: clamp(64px, 16cqh, 7rem); min-block-size: clamp(64px, 16cqh, 7rem); font-size: clamp(1.4rem, 7cqh, 3.2rem);
+  }
+}
+@media (min-width: 1000px) and (min-height: 560px) and (max-height: 760px) {
+  /* A three-line hint must not push the pupil's screen below the fold. */
+  .room-frame[data-room-state^="ROUND_"] .teaching-classroom .classroom-character { --character-height: clamp(12rem, 49dvh, 24rem); }
 }

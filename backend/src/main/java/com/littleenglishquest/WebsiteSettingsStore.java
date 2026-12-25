@@ -76,6 +76,11 @@ class WebsiteSettingsStore {
         return save(get().withIdentity(identity));
     }
 
+    synchronized WebsiteSettings saveSound(WebsiteSettings.Sound sound) {
+        if (sound == null || !sound.complete()) throw invalid("WEBSITE_SETTINGS_INVALID");
+        return save(get().withSound(sound));
+    }
+
     Path privateLogo(UUID id) {
         return LessonImages.requireImage(logos, id);
     }
@@ -104,7 +109,7 @@ class WebsiteSettingsStore {
         }
         String welcome = text(brand.welcome(), 110);
         return new WebsiteSettings(new WebsiteSettings.Branding(legacy ? WebsiteSettings.BRAND_NAME : name, welcome, logoId, brand.palette()),
-            draft.theme(), draft.reduceMotion());
+            draft.theme(), draft.reduceMotion(), draft.sound());
     }
 
     private static String text(String source, int max) {

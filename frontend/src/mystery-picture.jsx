@@ -4,7 +4,7 @@ import { TeacherRoundActions } from './teacher-controls.jsx'
 import { Icon, Star } from './art.jsx'
 import { SpeakerButton } from './audio.jsx'
 import { Picture, TeacherGameHeader, TeacherSpeakingCue } from './play.jsx'
-import { fetchJson } from './room.js'
+import { completeSentence, fetchJson } from './room.js'
 import { wordKey } from './lesson.js'
 import './mystery-picture.css'
 
@@ -176,7 +176,7 @@ export function MysteryRound({ round, total, imageRoot, motion, connected = true
       </div>}
       <div><strong lang="en" data-pointer-target="answer-word">{word}</strong> <SpeakerButton text={word} label="Nghe từ tiếng Anh" pointerId="answer" /></div>
       {meaning && <p>{meaning}</p>}
-      {prompt && showPrompt && <p lang="en">{prompt}</p>}
+      {prompt && showPrompt && <p lang="en">{completeSentence(prompt, word)}</p>}
     </div>)
   const phaseLabel = revealed ? 'Kết quả' : ready ? 'Sẵn sàng'
     : buzzing ? 'Đang trả lời' : feedback ? 'Chờ lượt tiếp theo'

@@ -1,3 +1,4 @@
+import { enhanceImage } from './image-enhance.js'
 import { LoadingSpinner } from './loading-state.jsx'
 import { useNavigationGuard } from './navigation.js'
 import React, { useEffect, useRef, useState } from 'react'
@@ -90,6 +91,9 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
   const [error, setError] = useState('')
   const [unconfirmedCommit, setUnconfirmedCommit] = useState(false)
   useNavigationGuard(Boolean(busy || unconfirmedCommit || !saved && (file || preview)))
+  const [sharpen, setSharpen] = useState(true)
+  const [sharpening, setSharpening] = useState(false)
+  const sharpener = useRef(null)
   const session = useRef(null)
   const drawing = useRef(null)
   const editor = useRef(null)
@@ -163,6 +167,7 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
   const alreadyConfirmedInScope = confirmationRows.filter(match => reviewState(match) === 'accepted').length
 
   useEffect(() => () => {
+    sharpener.current?.abort()
     if (session.current) void fetchJson(session.current + '/cancel', {}).catch(() => {})
   }, [])
 
@@ -418,13 +423,44 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
     setConfirmReplace(false)
   }
 
+  // Sharpens small chosen pictures before saving. Skipping or failing keeps the reviewed picture.
+  async function sharpenChosen() {
+    const done = new Set()
+    const controller = sharpener.current = new AbortController()
+    setSharpening(true)
+    try {
+      for (const [index, match] of chosen.entries()) {
+        setBusy('Đang làm nét ảnh nhỏ ' + (index + 1) + '/' + chosen.length + '…')
+        const started = performance.now()
+        try {
+          const file = await enhanceImage(imageFor(match), controller.signal)
+          if (file) {
+            const body = new FormData()
+            body.set('image', file)
+            const query = new URLSearchParams({ vocabulary: match.term.code, candidate: pickFor(match).id })
+            if (versionFor(match)) query.set('version', versionFor(match))
+            await fetchJson(importUrl + '/enhanced?' + query, body, controller.signal)
+            done.add(match.term.code)
+          }
+        } catch (failure) {
+          if (['PDF_LIMIT', 'PDF_SESSION'].includes(failure?.code)) break
+        }
+        // On a computer this slow, keep the remaining originals instead of holding up the save.
+        if (controller.signal.aborted || performance.now() - started > 40_000) break
+      }
+    } finally { setSharpening(false) }
+    return done
+  }
+
   async function commit() {
     if ((!chosen.length && !useCover) || busy || unconfirmedCommit || replacing && !confirmReplace) return
     setBusy('Đang lưu ảnh đã chọn…')
     setError('')
     try {
+      const enhanced = sharpen ? await sharpenChosen() : new Set()
+      setBusy('Đang lưu ảnh đã chọn…')
       const result = await fetchJson(importUrl + '/commit', { revision: preview.revision, replace: confirmReplace && replacing, useCover,
-        picks: chosen.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match) })) },
+        picks: chosen.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match), enhanced: enhanced.has(match.term.code) })) },
         undefined, generationOf(preview), { expected: data => isCurriculumBook(data?.book) })
       rememberGeneration(result.book, generationOf(result))
       setCurrentBook(result.book)
@@ -665,6 +701,9 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
         {chosen.length > 0 && <button type="button" className="button quiet" disabled={Boolean(busy)}
           onClick={clearConfirmations}>Bỏ xác nhận toàn bộ</button>}
         <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={onClose}>Hủy</button>
+        {sharpening ? <button type="button" className="button quiet" onClick={() => sharpener.current?.abort()}>Bỏ qua, dùng ảnh gốc</button>
+          : <label className="pdf-sharpen"><input type="checkbox" checked={sharpen} disabled={Boolean(busy)}
+            onChange={event => setSharpen(event.target.checked)} /> Tự làm nét ảnh nhỏ</label>}
         <button type="button" className="button primary" disabled={(!chosen.length && !useCover) || Boolean(busy) || unconfirmedCommit || replacing && !confirmReplace}
           onClick={commit}>Xác nhận và lưu hình ảnh</button>
       </footer>

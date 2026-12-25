@@ -112,7 +112,7 @@
     overflow: auto;
     overscroll-behavior: contain;
     padding: 2px;
-    scrollbar-gutter: stable;
+    margin: -2px;
   }
 }
 @container (max-width: 475px) {

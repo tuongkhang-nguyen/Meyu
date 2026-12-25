@@ -1,4 +1,4 @@
-import { findSoundEnabled } from './website-preferences.js'
+import { useSoundSettings } from './sound-settings.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { TeacherRoundActions } from './teacher-controls.jsx'
 import { Icon } from './art.jsx'
@@ -22,14 +22,14 @@ export function FindRound({ view, imageRoot, connected = true, pending, choose, 
   const [failedAudio, setFailedAudio] = useState(null)
   const [failedImages, setFailedImages] = useState(null)
   const [visual, setVisual] = useState(null)
-  const [sound, setSound] = useState(findSoundEnabled)
+  const { effects: sound } = useSoundSettings()
   const previous = useRef(null)
   const sent = useRef(null)
   const seenAnswer = useRef(null)
   const discardDialog = useRef(null)
   const pendingAdvance = useRef(null)
   const { hear } = useGameAudio()
-  const audio = !teacher && !readOnly && !room.teacherSpeaking && connected && sound ? find.speech : null
+  const audio = !teacher && !readOnly && !room.teacherSpeaking && connected ? find.speech : null
 
   useEffect(() => {
     const before = previous.current
@@ -162,12 +162,6 @@ export function FindRound({ view, imageRoot, connected = true, pending, choose, 
           <strong className="find-target" data-pointer-target="find-prompt">{find.prompt}</strong>{!resolved && ''}</span>
         : <strong>Nghe và tìm đồ vật</strong>}
       {audio && <SpeakerButton text={audio} label="Nghe lại" pointerId="find" meetFallback />}
-      {!readOnly && <button className="button quiet find-sound" type="button"
-        aria-label="Âm thanh" aria-pressed={sound} onClick={() => {
-          if (sound) cancelSpeech()
-          sessionStorage.setItem('little-english-quest.find-sound', sound ? 'off' : 'on')
-          setSound(!sound)
-        }}><Icon name="speaker" size={18} /> {sound ? 'Bật' : 'Tắt'}</button>}
       {audio && failedAudio === round.attemptId && <small role="status">Bấm Nghe lại hoặc nghe cô đọc qua Meet.</small>}
     </div>}
     {room.teacherSpeaking && !teacher && <TeacherSpeakingCue />}
@@ -193,8 +187,8 @@ export function FindRound({ view, imageRoot, connected = true, pending, choose, 
       </div>
       <dialog ref={discardDialog} className="close-room-dialog" aria-labelledby="find-discard-title">
         <form method="dialog">
-          <h2 id="find-discard-title">{confirmAction === 'REVEAL' ? 'Hiện đáp án cho cả lớp?' : 'Còn bé đang chờ công bố'}</h2>
-          <p>{confirmAction === 'REVEAL' ? 'Cả lớp sẽ thấy đồ vật đúng và câu hỏi sẽ kết thúc.' :
+          <h2 id="find-discard-title">{confirmAction === 'REVEAL' ? room.capacity === 1 ? 'Hiện đáp án cho bé?' : 'Hiện đáp án cho cả lớp?' : 'Còn bé đang chờ công bố'}</h2>
+          <p>{confirmAction === 'REVEAL' ? (room.capacity === 1 ? 'Bé' : 'Cả lớp') + ' sẽ thấy đồ vật đúng và câu hỏi sẽ kết thúc.' :
             'Nếu tiếp tục, các lượt đang chờ sẽ không được tính là bé tự tìm đúng.'}</p>
           <div className="create-actions">
             <button className="button secondary" autoFocus>Quay lại</button>

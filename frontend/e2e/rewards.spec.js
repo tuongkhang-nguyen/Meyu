@@ -50,7 +50,7 @@ test('room rewards stay private until grading and survive duplicate frames and r
     expect((await post(teacher, manual, (await gift).postDataJSON())).ok()).toBeTruthy()
     await sessionStars(child, 1)
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
-    await expect(child.locator('.gameplay-progress')).toHaveText('Vòng 1/3')
+    await expect(child.locator('.gameplay-progress')).toHaveText('Câu 1/3')
     const turn = await (await child.request.get(api)).json()
     const correct = { 'Touch the duck!': 'Vịt', 'Touch the cow!': 'Bò', 'Touch the pig!': 'Heo' }[turn.spokenPrompt]
     await child.getByRole('button', { name: correct, exact: true }).click()

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { generationPost } from './storage-generation.js'
 
 const jar = process.env.QUEST_TEST_BACKEND_JAR ||
   fileURLToPath(new URL('../../backend/target/little-english-quest-1.0.0.jar', import.meta.url))
@@ -166,11 +167,14 @@ test('website branding, logo, theme and reduced motion survive a Spring Boot res
     } })
     expect(upload.status()).toBe(201)
     const { id } = await upload.json()
-    const saved = await client.post(manage + '/details', { data: { name: 'English with Mai', welcome: 'Hello, class!', logoId: id } })
+    const post = generationPost(client, backend.url)
+    const saved = await post(manage + '/details', { name: 'English with Mai', welcome: 'Hello, class!', logoId: id })
     expect(saved.ok()).toBe(true)
     const look = { theme: 'MID_AUTUMN', palette: 'BLOSSOM', reduceMotion: true }
-    const applied = await client.post(manage + '/appearance', { data: look })
+    const applied = await post(manage + '/appearance', look)
     expect(await applied.json()).toMatchObject({ theme: look.theme, reduceMotion: true, branding: { palette: look.palette } })
+    const sound = { effects: false, music: true, rewardMotion: 'OFF' }
+    expect(await (await post(manage + '/sound', sound)).json()).toMatchObject({ sound })
     const savedConfig = await (await client.get(manage)).json()
     const publicConfig = await (await client.get('/api/website-settings')).json()
     const logo = await (await client.get(publicConfig.logoUrl)).body()

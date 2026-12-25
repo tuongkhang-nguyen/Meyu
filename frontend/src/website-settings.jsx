@@ -1,26 +1,48 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { LoadingState, PendingLabel } from './loading-state.jsx'
-import { actionErrorMessage, fetchJson, generationOf, isPlayerName, isUnconfirmedMutation, isWebsiteSettings, maxDisplayName, RequestError } from './room.js'
+import { actionErrorMessage, fetchJson, generationOf, isPlayerName, isUnconfirmedMutation, isWebsiteSettings, maxDisplayName } from './room.js'
+import { Icon } from './art.jsx'
 import { CatalogStatus } from './catalog-ui.jsx'
 import { ErrorBoundary } from './error-boundary.jsx'
-import { defaultBranding, useWebsiteBranding, websiteManageUrl } from './website.jsx'
+import { defaultSound, useWebsiteBranding, websiteManageUrl } from './website.jsx'
 import { PreviewBrand, ThemeSettings } from './theme-settings.jsx'
-import { restoreScroll, useNavigationGuard } from './navigation.js'
+import { queryPath } from './navigation-routes.js'
+import { go, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
 import { MascotSettingsPreview } from './mascot-preview.jsx'
 import { playTap, useGameAudio } from './audio.jsx'
-import { gameMusicEnabled, rewardMotion, setGameMusic, setRewardMotion, saveTeachingDefaults, setWheelSound, teachingDefaults, wheelSoundEnabled } from './website-preferences.js'
+import { initialTeachingDefaults, saveTeachingDefaults, teachingDefaults } from './website-preferences.js'
+import { useRaceMusic } from './word-race/race-audio.js'
 import { BackupSettings } from './backup-settings.jsx'
 import { WorkspaceCrumbs } from './workspace-navigation.jsx'
 
-const tabs = { general: 'Tổng quan', appearance: 'Giao diện', identity: 'Cá nhân hóa', sound: 'Âm thanh', backup: 'Sao lưu & Khôi phục' }
+const tabs = {
+  classroom: { title: 'Lớp học', icon: 'users', scope: 'Chỉ máy này', help: 'Điền sẵn khi cô mở phòng mới trên trình duyệt này.' },
+  brand: { title: 'Thương hiệu', icon: 'heart', scope: 'Toàn website', help: 'Hiện ở trang chủ và đầu trang của cô và bé.' },
+  appearance: { title: 'Giao diện', icon: 'palette', scope: 'Website và phòng mới', help: 'Phòng đang mở giữ giao diện cũ.' },
+  sound: { title: 'Âm thanh', icon: 'speaker', scope: 'Phòng mới', help: 'Áp dụng cho máy của cô và bé. Bé không tự tắt được. Phòng đang mở giữ cài đặt cũ.' },
+  backup: { title: 'Sao lưu', icon: 'archive' },
+}
+const resetGroups = { appearance: 'appearance', brand: 'identity', sound: 'sound' }
 const settingsResponse = { expected: isWebsiteSettings }
+const same = (one, other) => JSON.stringify(one) === JSON.stringify(other)
 
-function sections({ branding: { palette, name, welcome, logoId }, theme, reduceMotion }) {
+function sections({ branding: { palette, name, welcome, logoId }, theme, reduceMotion, sound }) {
   return {
+    classroom: teachingDefaults(),
+    brand: { name, welcome, logoId: logoId ?? null },
     appearance: { theme, palette, reduceMotion: Boolean(reduceMotion) },
-    general: { name, ...teachingDefaults() },
-    identity: { welcome, logoId: logoId ?? null },
-    sound: { wheel: wheelSoundEnabled(), music: gameMusicEnabled(), rewardMotion: rewardMotion() },
+    sound: { ...defaultSound, ...sound },
+  }
+}
+
+function fieldErrors({ classroom, brand }) {
+  return {
+    classroom: { teacherName: classroom.teacherName.trim() && !isPlayerName(classroom.teacherName.trim())
+      ? 'Tên có ký tự không hiển thị được. Cô nhập lại tên nhé.' : null },
+    brand: {
+      name: brand.name.trim() ? null : 'Cô nhập tên website để lưu.',
+      welcome: brand.welcome.trim() ? null : 'Cô nhập lời chào để lưu.',
+    },
   }
 }
 
@@ -52,13 +74,12 @@ export function WebsiteSettingsPage() {
 }
 
 function SettingsForm({ settings }) {
-  const { hear } = useGameAudio()
   const { applySettings } = useWebsiteBranding()
   const [saved, setSaved] = useState(() => sections(settings))
   const [generation, setGeneration] = useState(() => generationOf(settings))
   const [draft, setDraft] = useState(saved)
-  const [tab, setTab] = useState('appearance')
-  const [soundCheck, setSoundCheck] = useState(null)
+  const requestedTab = new URLSearchParams(useRouteUrl().split('?')[1]).get('tab')
+  const tab = Object.hasOwn(tabs, requestedTab ?? '') ? requestedTab : 'appearance'
   const [operation, setOperation] = useState(null)
   const [backupBusy, setBackupBusy] = useState(false)
   const [notice, setNotice] = useState(null)
@@ -66,12 +87,19 @@ function SettingsForm({ settings }) {
   const [logoFile, setLogoFile] = useState(null)
   const busy = useRef(false)
   const fileInput = useRef(null)
-  const changed = Object.keys(tabs).filter(group => JSON.stringify(draft[group]) !== JSON.stringify(saved[group]))
+  const changed = Object.keys(draft).filter(group => !same(draft[group], saved[group]))
   const dirty = changed.includes(tab)
-  const invalid = tab === 'general' ? !draft.general.name.trim() ||
-    Boolean(draft.general.teacherName && !isPlayerName(draft.general.teacherName))
-    : tab === 'identity' && !draft.identity.welcome.trim()
-  useNavigationGuard(changed.length > 0 || backupBusy || Boolean(operation) || Boolean(logoFile))
+  const errors = fieldErrors(draft)
+  const invalid = Object.values(errors[tab] ?? {}).some(Boolean)
+  const blocked = Boolean(operation)
+  const needsCheck = unconfirmed[tab] || (tab === 'brand' && logoFile &&
+    'Chưa xác nhận được lượt tải logo “' + logoFile.name + '”. Bản chỉnh sửa vẫn ở đây.')
+  useNavigationGuard(changed.length > 0 || backupBusy || blocked || Boolean(logoFile))
+
+  // The page stays mounted, so drafts in other sections survive a tab change.
+  function openTab(id) {
+    go(queryPath('/website-settings', { tab: id === 'appearance' ? '' : id }), { replace: true, saved: true })
+  }
 
   function edit(group, fields) {
     setDraft(current => ({ ...current, [group]: { ...current[group], ...fields } }))
@@ -89,10 +117,10 @@ function SettingsForm({ settings }) {
     setNotice(null)
     try {
       const { id } = await fetchJson(websiteManageUrl + '/logos', form, undefined, undefined, { expected: data => typeof data?.id === 'string' })
-      edit('identity', { logoId: id })
+      edit('brand', { logoId: id })
     } catch (failure) {
       if (isUnconfirmedMutation(failure)) setLogoFile(file)
-      else setNotice({ group: 'identity', error: actionErrorMessage(failure) })
+      else setNotice({ group: 'brand', error: actionErrorMessage(failure) })
     } finally {
       busy.current = false
       setOperation(null)
@@ -100,54 +128,60 @@ function SettingsForm({ settings }) {
   }
 
   async function persist(reset = false) {
-    if (busy.current || unconfirmed[tab] || (!reset && (!dirty || invalid))) return
-    if (reset && !window.confirm('Khôi phục mặc định cho mục ' + tabs[tab] + '?')) return
+    if (busy.current || needsCheck || (!reset && (!dirty || invalid))) return
+    if (reset && !window.confirm('Khôi phục mặc định cho mục ' + tabs[tab].title + '?')) return
     busy.current = true
     setOperation('save')
     setNotice(null)
-    let result
     try {
-      if (tab === 'appearance') {
-        result = await fetchJson(websiteManageUrl + (reset ? '/reset' : '/appearance'),
-          reset ? { group: tab } : draft.appearance, undefined, generation, settingsResponse)
-      } else if (tab === 'sound') {
-        setWheelSound(reset || draft.sound.wheel)
-        setGameMusic(reset || draft.sound.music)
-        setRewardMotion(reset ? 'full' : draft.sound.rewardMotion)
+      let next
+      if (tab === 'classroom') {
+        const { teacherName, oneToOne } = reset ? initialTeachingDefaults : draft.classroom
+        saveTeachingDefaults({ teacherName: teacherName.trim(), oneToOne })
+        next = { classroom: teachingDefaults() }
       } else {
-        const current = await fetchJson(websiteManageUrl, undefined, undefined, undefined, settingsResponse)
-        if (generationOf(current) !== generation) throw new RequestError('STORAGE_GENERATION_CONFLICT')
-        const { name, welcome, logoId } = current.branding
-        const identity = { name, welcome, logoId }
-        if (tab === 'general') {
-          const next = reset ? { name: defaultBranding.name, teacherName: '', oneToOne: false } : draft.general
-          if (next.name.trim() !== name) {
-            result = await fetchJson(websiteManageUrl + '/details', { ...identity, name: next.name.trim() }, undefined, generation, settingsResponse)
-          } else result = current
-          if (reset || next.teacherName !== saved.general.teacherName || next.oneToOne !== saved.general.oneToOne) {
-            saveTeachingDefaults({ teacherName: next.teacherName.trim(), oneToOne: next.oneToOne })
-          }
-        } else {
-          result = await fetchJson(websiteManageUrl + '/details',
-            { ...identity, ...(reset ? { welcome: defaultBranding.welcome, logoId: null } : draft.identity) }, undefined, generation, settingsResponse)
-        }
+        const { name, welcome, logoId } = draft.brand
+        const [path, body] = reset ? ['/reset', { group: resetGroups[tab] }]
+          : tab === 'brand' ? ['/details', { name: name.trim(), welcome: welcome.trim(), logoId }]
+            : ['/' + tab, draft[tab]]
+        const result = await fetchJson(websiteManageUrl + path, body, undefined, generation, settingsResponse)
+        applySettings(result)
+        next = sections(result)
       }
-      if (result) applySettings(result)
-      const next = result ? sections(result) : { ...saved, general: { ...saved.general, ...teachingDefaults() },
-        sound: { wheel: wheelSoundEnabled(), music: gameMusicEnabled(), rewardMotion: rewardMotion() } }
-      setSaved(next)
-      setDraft(current => Object.fromEntries(Object.keys(tabs).map(group =>
-        [group, group !== tab && changed.includes(group) ? current[group] : next[group]])))
+      setSaved(current => ({ ...current, ...next }))
+      setDraft(current => ({ ...current, ...Object.fromEntries(Object.entries(next).filter(([group]) =>
+        group === tab || !changed.includes(group))) }))
       setNotice({ group: tab, status: reset ? 'Đã khôi phục mặc định' : 'Đã lưu thay đổi' })
     } catch (failure) {
-      if (tab === 'general' && result) {
-        applySettings(result)
-        setSaved(previous => ({ ...previous, general: { ...previous.general, name: result.branding.name } }))
-        setDraft(previous => ({ ...previous, general: { ...previous.general, name: result.branding.name } }))
-      }
       if (isUnconfirmedMutation(failure) || failure.code === 'STORAGE_GENERATION_CONFLICT') {
         setUnconfirmed(current => ({ ...current, [tab]: actionErrorMessage(failure) }))
-      } else setNotice({ group: tab, error: actionErrorMessage(failure) })
+      } else setNotice({ group: tab, error: tab === 'classroom'
+        ? 'Trình duyệt này không cho lưu cài đặt. Cô kiểm tra chế độ ẩn danh rồi thử lại.' : actionErrorMessage(failure) })
+    } finally {
+      busy.current = false
+      setOperation(null)
+    }
+  }
+
+  // After an unclear answer, read what the server really holds before allowing another save.
+  async function recheck() {
+    if (busy.current) return
+    busy.current = true
+    setOperation('check')
+    try {
+      const current = await fetchJson(websiteManageUrl, undefined, undefined, undefined, settingsResponse)
+      const next = sections(current)
+      applySettings(current)
+      setGeneration(generationOf(current))
+      setSaved(next)
+      setDraft(edits => Object.fromEntries(Object.entries(next).map(([group, value]) =>
+        [group, changed.includes(group) ? edits[group] : value])))
+      setUnconfirmed({})
+      setLogoFile(null)
+      setNotice({ group: tab, status: logoFile ? 'Logo chưa được đổi. Cô có thể tải lại.'
+        : same(draft[tab], next[tab]) ? 'Đã lưu thay đổi' : 'Thay đổi chưa được lưu. Cô có thể lưu lại.' })
+    } catch (failure) {
+      setNotice({ group: tab, error: actionErrorMessage(failure) })
     } finally {
       busy.current = false
       setOperation(null)
@@ -159,126 +193,170 @@ function SettingsForm({ settings }) {
     setNotice(null)
   }
 
-  const logo = draft.identity.logoId ? websiteManageUrl + '/logos/' + draft.identity.logoId : null
-  const identity = { ...draft.identity, name: draft.general.name }
+  const logo = draft.brand.logoId ? websiteManageUrl + '/logos/' + draft.brand.logoId : null
   const currentNotice = notice?.group === tab ? notice : null
+  const panel = id => ({ role: 'tabpanel', id: 'website-panel-' + id, 'aria-labelledby': 'website-tab-' + id, hidden: tab !== id })
 
   return <div className="website-settings ui-panel">
     <div className="website-tabs" role="tablist" aria-label="Danh mục cài đặt" onKeyDown={event => {
-      if (operation || backupBusy || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+      if (blocked || backupBusy || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
       const keys = Object.keys(tabs)
       const step = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1
       const next = event.key === 'Home' ? keys[0] : event.key === 'End' ? keys.at(-1)
         : keys[(keys.indexOf(tab) + step + keys.length) % keys.length]
-      setTab(next)
+      openTab(next)
       event.currentTarget.querySelector('#website-tab-' + next).focus()
     }}>
-      {Object.entries(tabs).map(([id, title]) =>
+      {Object.entries(tabs).map(([id, { title, icon }]) =>
         <button key={id} type="button" role="tab" id={'website-tab-' + id} aria-controls={'website-panel-' + id}
-          disabled={Boolean(operation) || backupBusy}
+          disabled={blocked || backupBusy}
           aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} className={'button ' + (tab === id ? 'secondary' : 'quiet')}
-          onClick={() => setTab(id)}>{title}{changed.includes(id) && <span className="settings-dirty-dot" aria-hidden="true" />}</button>)}
+          onClick={() => openTab(id)}><Icon name={icon} size={20} /><span>{title}</span>
+          {changed.includes(id) && <span className="settings-dirty-dot" aria-hidden="true" />}</button>)}
     </div>
     <div className="website-settings-content">
-    <section role="tabpanel" id="website-panel-general" aria-labelledby="website-tab-general" hidden={tab !== 'general'}>
+    <section {...panel('classroom')}>
       <div className="website-section website-fields">
-        <h2>Tổng quan</h2>
-        <label>Tên website<input required maxLength={64} value={draft.general.name} disabled={Boolean(operation)}
-          onChange={event => edit('general', { name: event.target.value })} /></label>
-        <label>Tên giáo viên mặc định<input maxLength={maxDisplayName} value={draft.general.teacherName} disabled={Boolean(operation)}
-          onChange={event => edit('general', { teacherName: event.target.value })} /></label>
-        <label>Hình thức dạy mặc định<select value={String(draft.general.oneToOne)} disabled={Boolean(operation)}
-          onChange={event => edit('general', { oneToOne: event.target.value === 'true' })}>
-          <option value="false">Lớp nhiều học sinh</option><option value="true">Một cô – một bé</option>
+        <SectionHeading group="classroom" />
+        <SettingField label="Tên giáo viên mặc định" error={errors.classroom.teacherName} maxLength={maxDisplayName}
+          value={draft.classroom.teacherName} disabled={blocked} onChange={teacherName => edit('classroom', { teacherName })} />
+        <label>Hình thức dạy mặc định<select value={String(draft.classroom.oneToOne)} disabled={blocked}
+          onChange={event => edit('classroom', { oneToOne: event.target.value === 'true' })}>
+          <option value="true">Một cô – một bé</option><option value="false">Lớp nhiều học sinh</option>
         </select></label>
-        <p>Tên cô và hình thức dạy mặc định chỉ áp dụng cho phòng mới trên trình duyệt này.</p>
       </div>
     </section>
-    <div role="tabpanel" id="website-panel-appearance" aria-labelledby="website-tab-appearance" hidden={tab !== 'appearance'}>
-      <ThemeSettings saved={saved.appearance} look={draft.appearance} identity={identity} logo={logo}
-        blocked={Boolean(operation)} onChange={fields => edit('appearance', fields)} />
-    </div>
-    <div role="tabpanel" id="website-panel-identity" aria-labelledby="website-tab-identity" hidden={tab !== 'identity'}>
-        <fieldset className="website-section website-fieldset" disabled={Boolean(operation)}>
-          <legend className="sr-only">Nhận diện website</legend>
-          <div className="website-brand-grid">
-            <div className="website-fields">
-              <label>Lời chào ở trang chủ
-                <input required maxLength={110} value={draft.identity.welcome}
-                  onChange={event => edit('identity', { welcome: event.target.value })} />
-              </label>
-              <div className="website-settings-actions">
-                <input ref={fileInput} hidden aria-label="Logo website" type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} />
-                <button type="button" className="button secondary" disabled={Boolean(logoFile)} onClick={() => fileInput.current.click()}>Thay đổi logo</button>
-                {draft.identity.logoId && <button type="button" className="button quiet"
-                  onClick={() => edit('identity', { logoId: null })}>Dùng logo mặc định</button>}
-              </div>
-            </div>
-            <div>
-              <h3>Xem trước nhận diện</h3>
-              <div className="website-preview" data-website-palette={draft.appearance.palette}>
-                <PreviewBrand name={identity.name} logo={logo} />
-                <strong>{draft.identity.welcome}</strong>
-              </div>
+    <section {...panel('brand')}>
+      <div className="website-section">
+        <SectionHeading group="brand" />
+        <div className="website-brand-grid">
+          <div className="website-fields">
+            <SettingField label="Tên website" error={errors.brand.name} maxLength={64} required
+              value={draft.brand.name} disabled={blocked} onChange={name => edit('brand', { name })} />
+            <SettingField label="Lời chào ở trang chủ" error={errors.brand.welcome} maxLength={110} required
+              value={draft.brand.welcome} disabled={blocked} onChange={welcome => edit('brand', { welcome })} />
+            <div className="website-settings-actions">
+              <input ref={fileInput} hidden aria-label="Logo website" type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} />
+              <button type="button" className="button secondary" disabled={blocked || Boolean(logoFile)} onClick={() => fileInput.current.click()}>Thay đổi logo</button>
+              {draft.brand.logoId && <button type="button" className="button quiet" disabled={blocked}
+                onClick={() => edit('brand', { logoId: null })}>Dùng logo mặc định</button>}
             </div>
           </div>
-        </fieldset>
-      {tab === 'identity' && <MascotSettingsPreview palette={draft.appearance.palette} reduceMotion={draft.appearance.reduceMotion} />}
-    </div>
-    <section role="tabpanel" id="website-panel-sound" aria-labelledby="website-tab-sound" hidden={tab !== 'sound'}>
-      <div className="website-section">
-        <h2>Âm thanh</h2>
-        <label className="website-check"><input type="checkbox" checked={draft.sound.wheel}
-          disabled={Boolean(operation)} onChange={event => edit('sound', { wheel: event.target.checked })} /> Âm thanh vòng quay và phần thưởng</label>
-        <p>Điều khiển tiếng vòng quay và tiếng nhận sao trên trình duyệt này. Nút phát âm từ vựng vẫn hoạt động riêng.</p>
-        <label className="website-check"><input type="checkbox" checked={draft.sound.music}
-          disabled={Boolean(operation)} onChange={event => edit('sound', { music: event.target.checked })} /> Nhạc nền trò chơi</label>
-        <label className="website-reward-motion">Hiệu ứng phần thưởng <select value={draft.sound.rewardMotion}
-          disabled={Boolean(operation)} onChange={event => edit('sound', { rewardMotion: event.target.value })}>
-          <option value="full">Đầy đủ</option>
-          <option value="light">Nhẹ</option>
-          <option value="off">Tắt animation</option>
-        </select></label>
-        <small className="ui-help">Áp dụng trên trình duyệt này.</small>
-        <div className="create-actions">
-          <button className="button secondary" type="button" onClick={() => {
-            setSoundCheck(null)
-            hear("Hello", result => setSoundCheck(result === "ended" ? "Đã phát âm Hello." : result))
-          }}>Phát âm thử Hello</button>
-          <button className="button secondary" type="button" onClick={() => playTap(740, result => setSoundCheck(result === "played" ? "Đã phát hiệu ứng đúng." : result))}>Nghe thử hiệu ứng đúng</button>
-          <button className="button secondary" type="button" onClick={() => playTap(330, result => setSoundCheck(result === "played" ? "Đã phát hiệu ứng sai." : result))}>Nghe thử hiệu ứng sai</button>
+          <div>
+            <h3>Xem trước nhận diện</h3>
+            <div className="website-preview" data-website-palette={draft.appearance.palette}>
+              <PreviewBrand name={draft.brand.name} logo={logo} />
+              <strong>{draft.brand.welcome}</strong>
+            </div>
+          </div>
         </div>
-        {soundCheck && <p role="status">{{ blocked: "Bấm để bật âm thanh rồi thử lại.", unsupported: "Trình duyệt không hỗ trợ hiệu ứng âm thanh.",
-          unavailable: "Chưa phát được âm thanh. Cô kiểm tra giọng đọc tiếng Anh và thử lại." }[soundCheck] ?? soundCheck}</p>}
+      </div>
+      {tab === 'brand' && <MascotSettingsPreview palette={draft.appearance.palette} reduceMotion={draft.appearance.reduceMotion} />}
+    </section>
+    <section {...panel('appearance')}>
+      <div className="website-section">
+        <SectionHeading group="appearance" />
+        <ThemeSettings saved={saved.appearance} look={draft.appearance} identity={draft.brand} logo={logo}
+          blocked={blocked} onChange={fields => edit('appearance', fields)} />
       </div>
     </section>
-    <div role="tabpanel" id="website-panel-backup" aria-labelledby="website-tab-backup" hidden={tab !== 'backup'}>
+    <section {...panel('sound')}>
+      <div className="website-section">
+        <SectionHeading group="sound" />
+        {tab === 'sound' && <SoundSettings sound={draft.sound} blocked={blocked} onChange={fields => edit('sound', fields)} />}
+      </div>
+    </section>
+    <div {...panel('backup')}>
       <BackupSettings active={tab === 'backup'} onBusy={setBackupBusy} onRestored={result => {
         setGeneration(result.generation ?? generationOf(result.settings))
         applySettings(result.settings)
         const restored = sections(result.settings)
         setSaved(restored)
         setDraft(restored)
+        setUnconfirmed({})
         setNotice(null)
       }} />
     </div>
     </div>
-    {tab !== 'backup' && <div className="website-settings-footer">
+    {tab !== 'backup' && <div className="website-settings-footer" data-dirty={dirty || undefined}>
       {currentNotice?.error && <p className="error" role="alert">{currentNotice.error}</p>}
-      {unconfirmed[tab] && <p className="ui-feedback" data-tone="warning" role="alert">{unconfirmed[tab]}
-        {' '}<a href={location.href} target="_blank" rel="noopener">Kiểm tra cài đặt trong tab khác</a>
-      </p>}
-      {tab === 'identity' && logoFile && <p className="ui-feedback" data-tone="warning" role="alert">
-        Chưa xác nhận được lượt tải logo “{logoFile.name}”. Bản chỉnh sửa vẫn ở đây.
-      </p>}
+      {needsCheck && <div className="ui-feedback website-recheck" data-tone="warning" role="alert"><span>{needsCheck}</span>
+        <button type="button" className="button secondary" disabled={blocked} onClick={recheck}>
+          <PendingLabel pending={operation === 'check'} label="Đang kiểm tra…">Kiểm tra lại</PendingLabel></button>
+      </div>}
       <div className="website-settings-actions">
-        <button type="button" className="button primary" disabled={Boolean(operation) || Boolean(unconfirmed[tab]) || !dirty || invalid} onClick={() => persist()}><PendingLabel pending={Boolean(operation) && operation !== "upload"} label="Đang lưu…">Lưu thay đổi</PendingLabel></button>
-        <button type="button" className="button secondary" disabled={Boolean(operation) || !dirty} onClick={cancel}>Hủy thay đổi</button>
-        <button type="button" className="button quiet" disabled={Boolean(operation) || Boolean(unconfirmed[tab])} onClick={() => persist(true)}>Khôi phục mặc định</button>
-        <span role="status" data-micro-success={!operation && !dirty && Boolean(currentNotice?.status) || undefined}>{operation === 'upload' ? 'Đang tải logo…' : operation ? 'Đang lưu…'
-          : dirty ? 'Chưa lưu' : currentNotice?.status}</span>
+        <button type="button" className="button primary" disabled={blocked || Boolean(needsCheck) || !dirty || invalid} onClick={() => persist()}><PendingLabel pending={operation === 'save'} label="Đang lưu…">Lưu thay đổi</PendingLabel></button>
+        <button type="button" className="button secondary" disabled={blocked || !dirty} onClick={cancel}>Hủy thay đổi</button>
+        <span role="status" data-micro-success={!operation && !dirty && Boolean(currentNotice?.status) || undefined}>{
+          operation === 'upload' ? 'Đang tải logo…' : operation === 'check' ? 'Đang kiểm tra…' : operation ? 'Đang lưu…'
+            : currentNotice?.status ?? (dirty ? 'Chưa lưu' : null)}</span>
+        <button type="button" className="button quiet website-reset" disabled={blocked || Boolean(needsCheck)}
+          onClick={() => persist(true)}>Khôi phục mặc định: {tabs[tab].title}</button>
       </div>
     </div>}
+  </div>
+}
+
+function SectionHeading({ group }) {
+  const { title, scope, help } = tabs[group]
+  return <div className="website-section-heading">
+    <h2>{title}</h2><span className="ui-badge" data-tone="info">{scope}</span><p>{help}</p>
+  </div>
+}
+
+function SettingField({ label, error, onChange, ...input }) {
+  const id = useId()
+  return <div className="website-field">
+    <label htmlFor={id}>{label}</label>
+    <input {...input} id={id} aria-invalid={Boolean(error)} aria-describedby={error ? id + '-error' : undefined}
+      onChange={event => onChange(event.target.value)} />
+    {error && <small id={id + '-error'} className="website-field-error" role="alert">{error}</small>}
+  </div>
+}
+
+function SoundSettings({ sound, blocked, onChange }) {
+  const { hear } = useGameAudio()
+  const [result, setResult] = useState(null)
+  const music = useRaceMusic({ enabled: true, manual: true, phase: 'driving' })
+  const tone = (frequency, played) => playTap(frequency, outcome => setResult(outcome === 'played' ? played : outcome))
+
+  return <div className="sound-settings">
+    <div className="sound-row">
+      <div><label className="website-check"><input type="checkbox" checked={sound.effects} disabled={blocked}
+        onChange={event => onChange({ effects: event.target.checked })} /> Âm thanh vòng quay và phần thưởng</label>
+        <p>Tiếng vòng quay, tiếng nhận sao và tiếng chạm tranh.</p></div>
+      <div className="website-settings-actions">
+        <button className="button secondary" type="button" onClick={() => tone(740, 'Đã phát hiệu ứng đúng.')}>Nghe thử hiệu ứng đúng</button>
+        <button className="button secondary" type="button" onClick={() => tone(330, 'Đã phát hiệu ứng sai.')}>Nghe thử hiệu ứng sai</button>
+      </div>
+    </div>
+    <div className="sound-row">
+      <div><label className="website-check"><input type="checkbox" checked={sound.music} disabled={blocked}
+        onChange={event => onChange({ music: event.target.checked })} /> Nhạc nền trò chơi</label>
+        <p>Phát trên máy của bé trong trò đua xe và phiêu lưu.</p></div>
+      <div className="website-settings-actions">
+        <button className="button secondary" type="button" aria-pressed={music.requested} onClick={music.toggle}>
+          {music.requested ? 'Dừng nhạc nền' : 'Nghe thử nhạc nền'}</button>
+      </div>
+    </div>
+    <div className="sound-row">
+      <div><label className="website-reward-motion">Hiệu ứng phần thưởng <select value={sound.rewardMotion} disabled={blocked}
+        onChange={event => onChange({ rewardMotion: event.target.value })}>
+        <option value="FULL">Đầy đủ</option><option value="LIGHT">Nhẹ</option><option value="OFF">Tắt animation</option>
+      </select></label></div>
+    </div>
+    <div className="sound-row">
+      <div><strong>Giọng đọc tiếng Anh</strong><p>Luôn bật để bé nghe từ vựng. Giọng đọc tùy theo từng máy.</p></div>
+      <div className="website-settings-actions">
+        <button className="button secondary" type="button" onClick={() => {
+          setResult(null)
+          hear('Hello', outcome => setResult(outcome === 'ended' ? 'Đã phát âm Hello.' : outcome))
+        }}>Phát âm thử Hello</button>
+      </div>
+    </div>
+    {(music.unavailable || result) && <p role="status">{music.unavailable ? 'Chưa phát được nhạc nền. Cô thử lại sau.'
+      : { blocked: 'Bấm để bật âm thanh rồi thử lại.', unsupported: 'Trình duyệt không hỗ trợ hiệu ứng âm thanh.',
+        unavailable: 'Chưa phát được âm thanh. Cô kiểm tra giọng đọc tiếng Anh và thử lại.' }[result] ?? result}</p>}
   </div>
 }

@@ -1,14 +1,17 @@
 import { expect, test } from '@playwright/test'
 import { BRAND_ICON, BRAND_NAME } from '../src/brand.js'
+import { nameChild } from './room-entry.js'
+import { generationPost } from './storage-generation.js'
 
 const manage = '/api/website-settings/manage'
 
 test('website settings preserve drafts and reset only the active group', async ({ page, request, baseURL }) => {
   const headers = { Origin: baseURL }
-  const post = (path, data) => page.request.post(manage + path, { headers, data })
+  const send = generationPost(page.request, baseURL)
+  const post = (path, data) => send(manage + path, data)
   const save = page.getByRole('button', { name: 'Lưu thay đổi', exact: true })
-  const identity = page.getByRole('tab', { name: 'Cá nhân hóa' })
-  const general = page.getByRole('tab', { name: 'Tổng quan' })
+  const identity = page.getByRole('tab', { name: 'Thương hiệu' })
+  const sound = page.getByRole('tab', { name: 'Âm thanh' })
   const appearance = page.getByRole('tab', { name: 'Giao diện' })
   const name = page.getByLabel('Tên website')
   const motion = page.getByLabel('Giảm hiệu ứng chuyển động')
@@ -20,10 +23,9 @@ test('website settings preserve drafts and reset only the active group', async (
     await page.goto('/website-settings')
     await expect(save).toBeDisabled()
     await appearance.focus()
-    await appearance.press('ArrowRight')
+    await appearance.press('ArrowLeft')
     await expect(identity).toBeFocused()
     await page.getByLabel('Lời chào ở trang chủ').fill('Học vui cùng cô!')
-    await general.click()
     await name.fill('Bàn học của cô Mai')
     await appearance.click()
     await page.getByRole('button', { name: 'Xanh biển', exact: true }).click()
@@ -34,7 +36,7 @@ test('website settings preserve drafts and reset only the active group', async (
     await expect(preview.getByText('Bàn học của cô Mai')).toBeVisible()
     await page.getByRole('button', { name: 'Màn hình cô' }).click()
     await expect(preview.getByText('Hiện đáp án')).toBeVisible()
-    await page.getByRole('button', { name: 'Màn hình bé' }).click()
+    await page.getByRole('button', { name: 'Đang chơi' }).click()
     await expect(preview.getByText('Chưa đúng')).toBeVisible()
 
     const navigationPrompt = page.waitForEvent('dialog')
@@ -54,11 +56,9 @@ test('website settings preserve drafts and reset only the active group', async (
     await expect(page.getByRole('status')).toHaveText('Đã lưu thay đổi')
     expect(attempts).toBe(1)
     await expect(page.locator('html')).toHaveAttribute('data-website-palette', 'SKY')
-    await general.click()
-    await expect(name).toHaveValue('Bàn học của cô Mai')
-    await save.click()
-    await expect(page.getByRole('status')).toHaveText('Đã lưu thay đổi')
     await identity.click()
+    await expect(page).toHaveURL(/\?tab=brand$/)
+    await expect(name).toHaveValue('Bàn học của cô Mai')
     await expect(page.getByLabel('Lời chào ở trang chủ')).toHaveValue('Học vui cùng cô!')
 
     const png = await page.evaluate(() => {
@@ -78,10 +78,8 @@ test('website settings preserve drafts and reset only the active group', async (
     await save.click()
     await expect(page.getByRole('status')).toHaveText('Đã lưu thay đổi')
     await page.reload()
-    await expect(motion).toBeChecked()
-    await general.click()
+    await expect(identity).toHaveAttribute('aria-selected', 'true')
     await expect(name).toHaveValue('Bàn học của cô Mai')
-    await identity.click()
 
     await page.getByRole('button', { name: 'Dùng logo mặc định' }).click()
     await expect(logo).toHaveAttribute('src', BRAND_ICON)
@@ -95,12 +93,14 @@ test('website settings preserve drafts and reset only the active group', async (
     await reset.click()
     await expect(logo).toHaveAttribute('src', BRAND_ICON)
     await expect(page.getByRole('status')).toHaveText('Đã khôi phục mặc định')
-    await general.click()
-    await expect(name).toHaveValue('Bàn học của cô Mai')
+    await expect(name).toHaveValue(BRAND_NAME)
+    await sound.click()
+    await page.getByLabel('Nhạc nền trò chơi').uncheck()
+    await save.click()
+    await expect(page.getByRole('status')).toHaveText('Đã lưu thay đổi')
     page.once('dialog', dialog => dialog.accept())
     await reset.click()
-    await expect(name).toHaveValue(BRAND_NAME)
-    await expect(page.getByRole('status')).toHaveText('Đã khôi phục mặc định')
+    await expect(page.getByLabel('Nhạc nền trò chơi')).toBeChecked()
     await appearance.click()
     await expect(motion).toBeChecked()
     page.once('dialog', dialog => dialog.accept())
@@ -112,6 +112,7 @@ test('website settings preserve drafts and reset only the active group', async (
   } finally {
     await post('/reset', { group: 'appearance' })
     await post('/reset', { group: 'identity' })
+    await post('/reset', { group: 'sound' })
   }
 })
 
@@ -126,40 +127,52 @@ test('settings center fits desktop viewports and browser defaults are used by ne
     const bounds = await save.boundingBox()
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(height)
     expect((await page.locator('.settings-workspace').boundingBox()).width).toBeGreaterThan(1100)
+    const pane = page.locator('.website-settings-content')
+    expect(await pane.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0)
     expect(await page.locator('.theme-choice').evaluateAll(cards => new Set(cards.map(card => card.offsetTop)).size)).toBe(1)
   }
   await page.setViewportSize({ width: 360, height: 780 })
-  await page.getByRole('button', { name: 'Thu gọn', exact: true }).click()
-  await expect(page.locator('.theme-preview')).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 
-  await tab('Tổng quan').click()
+  await tab('Thương hiệu').click()
   const website = page.getByLabel('Tên website', { exact: true })
   await website.fill(' ')
   await expect(save).toBeDisabled()
+  await expect(website).toHaveAttribute('aria-invalid', 'true')
+  await expect(website).toHaveAccessibleDescription('Cô nhập tên website để lưu.')
   await page.getByRole('button', { name: 'Hủy thay đổi' }).click()
+  await expect(website).toHaveAttribute('aria-invalid', 'false')
+  await tab('Lớp học').click()
+  await expect(page.getByLabel('Hình thức dạy mặc định')).toHaveValue('true')
+  await page.getByLabel('Hình thức dạy mặc định').selectOption('false')
+  await save.click()
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Khôi phục mặc định: Lớp học' }).click()
+  await expect(page.getByLabel('Hình thức dạy mặc định')).toHaveValue('true')
   await page.getByLabel('Tên giáo viên mặc định').fill('Chloe')
-  await page.getByLabel('Hình thức dạy mặc định').selectOption('true')
   await save.click()
   await expect(page.getByRole('status')).toHaveText('Đã lưu thay đổi')
   await tab('Âm thanh').click()
   await page.getByLabel('Âm thanh vòng quay và phần thưởng').uncheck()
-  await page.getByLabel('Hiệu ứng phần thưởng').selectOption('off')
+  await page.getByLabel('Hiệu ứng phần thưởng').selectOption('OFF')
   await save.click()
   await expect(page.getByRole('status')).toHaveText('Đã lưu thay đổi')
   await page.reload()
   await tab('Âm thanh').click()
   await expect(page.getByLabel('Âm thanh vòng quay và phần thưởng')).not.toBeChecked()
-  await expect(page.getByLabel('Hiệu ứng phần thưởng')).toHaveValue('off')
+  await expect(page.getByLabel('Hiệu ứng phần thưởng')).toHaveValue('OFF')
   await page.goto('/lessons?view=games&game=LUCKY_WHEEL')
-  await expect(page.getByRole('button', { name: 'Âm thanh vòng quay' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.wheel-face').first()).toBeVisible()
+  await expect(page.locator('.wheel-sound')).toHaveCount(0)
 
-  const lesson = await page.request.post('/api/lessons', { headers: { Origin: baseURL }, data: {
+  const post = generationPost(page.request, baseURL)
+  expect((await post(manage + '/reset', { group: 'sound' })).ok()).toBe(true)
+  const lesson = await post('/api/lessons', {
     name: 'Bài thử cấu hình', cards: ['cat', 'dog', 'fish'].map(word => ({ word, meaning: word })),
-  } })
+  })
   expect(lesson.ok()).toBe(true)
   await page.goto('/lessons?view=study&source=lessons&game=MEANING_WORD&configure=1&saved=' + (await lesson.json()).id)
-  await expect(page.getByLabel('Tên giáo viên', { exact: true })).toHaveValue('Mai')
+  await expect(page.getByLabel('Tên giáo viên', { exact: true })).toHaveValue('Chloe')
   await expect(page.getByRole('radio', { name: 'Một cô – một bé' })).toBeChecked()
 })
 
@@ -191,5 +204,44 @@ test('audio diagnostics run independently in two teacher browser sessions', asyn
     }
   } finally {
     await Promise.all(contexts.map(context => context.close()))
+  }
+})
+
+test('a pupil gets the sound chosen for the room and cannot turn it off', async ({ page: teacher, browser, baseURL }) => {
+  const post = generationPost(teacher.request, baseURL)
+  const child = await browser.newPage()
+  try {
+    expect((await post('/api/teacher-session', {})).ok()).toBe(true)
+    const wheelRoom = async () => {
+      const lesson = await (await post('/api/lessons', { name: 'Sound', cards: ['cat', 'dog', 'fish', 'duck'].map(word => ({ word, meaning: word })) })).json()
+      const opened = await post('/api/lessons/' + lesson.id + '/rooms', { teacherName: 'Mai', mode: 'LUCKY_WHEEL', choiceCount: 2, oneToOne: true,
+        wheel: { mode: 'WORD_CHALLENGE', permission: 'TEACHER', size: 4, acceptFewer: true, prompt: 'Can you read it?' } })
+      expect(opened.status()).toBe(201)
+      return (await opened.json()).room
+    }
+    const quiet = { effects: false, music: false, rewardMotion: 'LIGHT' }
+    const before = await wheelRoom()
+    expect((await post(manage + '/sound', quiet)).ok()).toBe(true)
+    expect((await teacher.request.post(manage + '/sound', { headers: { Origin: baseURL }, data: quiet })).status()).toBe(409)
+    const after = await wheelRoom()
+    expect(before.sound).toEqual({ effects: true, music: true, rewardMotion: 'FULL' })
+    expect(after.sound).toEqual(quiet)
+    for (const room of [before, after]) {
+      const joined = child.waitForResponse(response => response.url().includes('/api/rooms/' + room.code) && response.request().method() === 'POST' && response.ok())
+      await child.goto(baseURL + '/join/' + room.code)
+      await nameChild(child, 'An')
+      await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
+      expect((await (await joined).json()).room.sound).toEqual(room.sound)
+      expect((await post('/api/rooms/' + room.code + '/commands', { command: 'START', gameId: room.gameId })).ok()).toBe(true)
+      await expect(child.locator('.wheel-face').first()).toBeVisible()
+      await expect(child.locator('.wheel-sound')).toHaveCount(0)
+      await teacher.goto('/teacher/' + room.code)
+      await expect(teacher.locator('.wheel-face').first()).toBeVisible()
+      await expect(teacher.locator('.wheel-sound')).toHaveCount(room.sound.effects ? 1 : 0)
+    }
+    expect((await child.request.post(baseURL + manage + '/sound', { headers: { Origin: baseURL }, data: quiet })).status()).toBe(403)
+  } finally {
+    await post(manage + '/reset', { group: 'sound' })
+    await child.close()
   }
 })

@@ -84,7 +84,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     // Wait past the old six-second automatic transition, then check both pupils stay at the answer.
     await new Promise(resolve => setTimeout(resolve, 7_000))
     for (const page of [child, friend]) {
-      await expect(page.getByText('Vòng 1/3', { exact: true })).toBeVisible()
+      await expect(page.getByText('Câu 1/3', { exact: true })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Đáp án là Vịt!' })).toBeVisible()
     }
     await child.reload()
@@ -92,13 +92,13 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     await expect(child.locator('.result-medal')).toHaveCSS('animation-name', 'none')
     await teacher.getByRole('button', { name: 'Câu tiếp theo' }).click()
     for (const page of [child, friend]) {
-      await expect(page.getByText('Vòng 2/3', { exact: true })).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByText('Câu 2/3', { exact: true })).toBeVisible({ timeout: 15_000 })
       await expect(page.locator('.question-mascot')).toHaveCount(0)
     }
     await openTeacherMenu(teacher, 'Thêm')
     await teacher.getByRole('button', { name: 'Bỏ qua câu', exact: true }).click()
     for (const page of [child, friend]) {
-      await expect(page.getByText('Vòng 3/3', { exact: true })).toBeVisible()
+      await expect(page.getByText('Câu 3/3', { exact: true })).toBeVisible()
       await expect(page.locator('.option-grid')).toHaveCount(0)
       await expect(page.locator('.reward-strip').getByText((page === child ? 2 : 1) + ' sao trò chơi', { exact: true })).toBeVisible()
     }

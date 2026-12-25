@@ -62,7 +62,7 @@ test('the class shares public wheel feedback and says goodbye when the teacher c
     await expect(teacher.locator('.room-farewell .quest-mascot')).toHaveCount(0)
     for (const page of [child, friend]) {
       await expect(page.getByRole('heading', { name: 'See you next time!' })).toBeVisible()
-      await expect(page.locator('.room-farewell img[data-loaded]')).toHaveAttribute('src', /waving\.png$/)
+      await expect(page.locator('.room-farewell img[data-loaded]')).toHaveAttribute('src', /waving\.webp$/)
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBeTruthy()
     }
     for (const page of [teacher, child, friend]) {

@@ -3,7 +3,7 @@ import { Animal, animalNames, avatarName, Icon, Stars } from './art.jsx'
 import { SpeakerButton } from './audio.jsx'
 import { mascotExpressionByState, mascotMessages } from './mascot.js'
 import { MascotReaction } from './mascot.jsx'
-import { choiceAudioText } from './room.js'
+import { choiceAudioText, completeSentence } from './room.js'
 import { cancelSpeech } from './speech.js'
 import { useRoundTiming } from './useRoundTiming.js'
 import { ToyCard, ToyDesk } from './toy-desk.jsx'
@@ -142,7 +142,7 @@ export function TeacherGameHeader({ title, number, total, titleRef, children }) 
   </div>
 }
 
-export function IntroCard({ card, imageRoot, teacher = false, meetFallback = false, teacherSpeaking = false,
+export function IntroCard({ card, imageRoot, teacher = false, solo = false, meetFallback = false, teacherSpeaking = false,
   desk = false, avatar, liveDesk, readOnly = false, prefer3d = true }) {
   const { stepId, number, total, picture, word, meaning } = card
   useEffect(() => { if (!readOnly) return () => cancelSpeech() }, [stepId, readOnly])
@@ -161,7 +161,7 @@ export function IntroCard({ card, imageRoot, teacher = false, meetFallback = fal
     <h2 lang="en" data-pointer-target="intro-word">{word}</h2>
     {meaning && <p className="intro-meaning" data-pointer-target="intro-meaning">{meaning}</p>}
     <SpeakerButton text={word} label="Nghe từ tiếng Anh" pointerId="intro" meetFallback={meetFallback} disabled={teacherSpeaking} />
-    {teacher && <p className="intro-hint"><Icon name="users" /> Cho cả lớp đọc theo</p>}
+    {teacher && <p className="intro-hint"><Icon name="users" /> {solo ? 'Cho bé đọc theo' : 'Cho cả lớp đọc theo'}</p>}
   </section>
 }
 
@@ -234,10 +234,11 @@ function ClassAvatars({ readiness, speaking }) {
 
 export function RoundGame({ view, choose, onSpoken, connected = true, pendingChoice, pendingSpoken, liveReveal,
   liveDesk, readOnly = false, liveTiming = false, spokenFallback = false, classroom = false }) {
-  const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPrompt, answerPicture,
+  const { room, round, selection, spokenPrompt, answer, answerWord, answerMeaning, answerPicture,
     correct, readiness, spokenReady, speakingTurn } = view
   const [tapped, setTapped] = useState(null)
   const revealed = room.state === 'ROUND_REVEALED'
+  const answerPrompt = revealed ? completeSentence(view.answerPrompt, answerWord) : view.answerPrompt
   const attemptId = round.attemptId
   const liveResult = liveReveal?.attemptId === attemptId
   const revealAnimation = revealed && (liveResult || !room.code)
@@ -257,8 +258,9 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   const picturePractice = focusPictures || room.mode === 'PICTURE_WORD'
   const previousPrompt = useRef(null)
   useEffect(() => { if (spokenPrompt) previousPrompt.current = { attemptId, text: spokenPrompt } }, [attemptId, spokenPrompt])
-  const prompt = spokenPrompt ?? ((focusPictures || !classroom && picturePractice) && revealed
+  const questionPrompt = spokenPrompt ?? ((focusPictures || !classroom && picturePractice) && revealed
     ? (previousPrompt.current?.attemptId === attemptId ? previousPrompt.current.text : answerPrompt ?? answerWord) : null)
+  const prompt = revealed ? completeSentence(questionPrompt, answerWord) : questionPrompt
   const meetFallback = Boolean((room.code || spokenFallback) && !readOnly && !revealed)
   const previewingQuestion = !room.code && !revealed && !speaking
   const previewTiming = useMemo(() => previewingQuestion ? { serverTime: 0, choicesOpenAt: 3000 } : null,
@@ -290,7 +292,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   }, [attemptId, readOnly])
   return <section className={'child-page play-board' + (revealed ? ' play-board-revealed' : '') +
     (game ? ' garden-round' : '')} data-reserved-result={reserveResult || undefined} data-listen-picture={listenPicture || undefined} data-picture-practice={picturePractice || undefined} data-picking={!reserveResult && !revealed && !questionOnly && !speaking ? 'true' : undefined}>
-    <div className="round-progress"><span>Vòng {round.number}/{total}</span>
+    <div className="round-progress"><span>Câu {round.number}/{total}</span>
       {!view.rewards && <Stars count={room.stars} total={total} animate={!desk && liveResult && liveReveal?.earnedStar} />}</div>
     {(!revealed || picturePractice || classroom && !speaking) && <div key={attemptId + '-question'} className={'round-question' + (desk ? '' : ' question-enter')}
       data-expanded={questionOnly && (showPrompt || round.clue || round.cluePicture) ? 'true' : undefined}>

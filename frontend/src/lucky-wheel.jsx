@@ -1,5 +1,5 @@
 import { useReducedMotion } from './use-reduced-motion.js'
-import { setWheelSound, wheelSoundEnabled } from './website-preferences.js'
+import { useSoundSettings } from './sound-settings.js'
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { TeacherRoundActions } from './teacher-controls.jsx'
 import { Icon, Star } from './art.jsx'
@@ -191,7 +191,9 @@ export function LuckyWheelRound({ view, imageRoot, action, command, titleRef, bl
   const [settled, setSettled] = useState(null)
   const [animatedMark, setAnimatedMark] = useState(null)
   const [pulseSpin, setPulseSpin] = useState(false)
-  const [sound, setSound] = useState(wheelSoundEnabled)
+  const { effects } = useSoundSettings()
+  const [teacherMuted, setTeacherMuted] = useState(false)
+  const sound = effects && !teacherMuted
   const previous = useRef(null)
   const liveSpin = useRef(null)
   // Keep the original clock sample for this spin so a newer room snapshot cannot restart its animation.
@@ -259,9 +261,9 @@ export function LuckyWheelRound({ view, imageRoot, action, command, titleRef, bl
         <span>Đã luyện tập {wheel.progress.practicedWords}/{wheel.progress.totalWords} từ</span>
         <span>Đã đánh giá {wheel.progress.assessedTurns} lượt</span>
       </div>}
-      {!readOnly && <button type="button" className="button quiet wheel-sound" aria-label="Âm thanh vòng quay" aria-pressed={sound}
-        title={sound ? 'Tắt âm thanh vòng quay' : 'Bật âm thanh vòng quay'}
-        onClick={() => { try { setWheelSound(!sound) } catch { /* Keep the current toggle usable. */ } setSound(!sound) }}>
+      {teacher && !readOnly && effects && <button type="button" className="button quiet wheel-sound" aria-label="Âm thanh vòng quay" aria-pressed={sound}
+        title={sound ? 'Tắt âm thanh vòng quay trên máy cô' : 'Bật âm thanh vòng quay trên máy cô'}
+        onClick={() => setTeacherMuted(sound)}>
         <Icon name="speaker" size={20} />
       </button>}
     </div>

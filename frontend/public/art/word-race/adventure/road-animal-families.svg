@@ -86,19 +86,4 @@
     <use href="#eye" transform="translate(210 108) scale(.84)"/>
     <ellipse cx="208" cy="126" rx="9" ry="4" fill="#d69eae" opacity=".6" stroke="none"/>
   </g>
-  <!-- Traffic officer, uniform with reflective piping and badge -->
-  <g transform="translate(768 256)" stroke="#334d68" stroke-width="4">
-    <path d="m102 158-5 53 20 7 13-33 11 32 21-5-4-56z" fill="#476789"/>
-    <path d="M100 211q-23 3-28 14 1 12 43 6l5-17m21 1-4 16q25 6 43-3 2-10-22-15" fill="#364956"/>
-    <path d="M105 112q-21-2-35 31l19 13 17-22m32-26q23 0 36 19l-9 40q-44 13-70-1l4-39z" fill="url(#blue)"/>
-    <path d="M99 148q33 9 67 0m-63 11q26 9 61 0" stroke="#b5e8d9" stroke-width="5" fill="none"/>
-    <path d="M110 69q-16 10-10 29 10 24 36 23 24-4 26-31l-7-31z" fill="#f2bb8e" stroke="#835d63"/>
-    <path d="M102 76 94 61q-7-9 10-14l35-14q25-3 39 18l-10 21-34 9z" fill="url(#blue)"/>
-    <path d="M104 70q23-5 64-7l10 5q-8 15-39 13l-33-2z" fill="#273f5b"/>
-    <path d="m139 49 10 4-3 11-7 5-8-5-2-11z" fill="#ffdb86" stroke="#b98d53" stroke-width="2"/>
-    <path d="M145 111l7 18-12 9-12-8 6-17" fill="#294862"/>
-    <path d="m156 119 8 3-2 9-7 4-5-6 1-8z" fill="#ffdc86" stroke="#aa824f" stroke-width="2"/>
-    <use href="#eye" transform="translate(147 91) scale(.53)"/>
-    <path d="M135 103q10 10 19 1" fill="none" stroke="#a76769" stroke-width="3"/>
-  </g>
 </svg>

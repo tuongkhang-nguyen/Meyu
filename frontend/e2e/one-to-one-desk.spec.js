@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pictureAction } from './editor.js'
 import { nameChild } from './room-entry.js'
 
 test.use({ launchOptions: {
@@ -35,7 +36,7 @@ async function classroom(teacher, child, baseURL, pickUmbrella = false) {
   if (pickUmbrella) {
     await teacher.goto('/lessons/' + lesson.id)
     const card = teacher.locator('.lesson-card').first()
-    await card.getByRole('button', { name: 'Chọn hình có sẵn', exact: true }).click()
+    await pictureAction(card, 'Chọn hình có sẵn')
     await card.getByRole('button', { name: 'Chọn hình ☂️', exact: true }).click()
     await teacher.getByRole('button', { name: 'Lưu bài', exact: true }).click()
     await expect(teacher.locator('.saved-status')).toContainText('Đã lưu')
@@ -207,7 +208,7 @@ test('one pupil sees a live 3D desk, chooses a picture and keeps the pronunciati
     await expect(teacher.getByRole('button', { name: 'Nói về hình này', exact: true })).toHaveCount(0)
     await expect(child.getByRole('button', { name: 'Nghe từ đúng', exact: true })).toBeVisible()
     await teacher.getByRole('button', { name: 'Câu tiếp theo', exact: true }).click()
-    await expect(child.locator('.gameplay-progress')).toHaveText('Vòng 2/2')
+    await expect(child.locator('.gameplay-progress')).toHaveText('Câu 2/2')
     await expect(pointer).toBeHidden()
     await expect(desk.locator('.option-grid button').first()).toBeEnabled()
     expect(await child.evaluate(() => document.documentElement.scrollWidth)).toBe(360)

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pictureAction, cardAction, pickGame } from './editor.js'
 import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
 
 const weather = [
@@ -21,11 +22,11 @@ async function startDraft(page, baseURL, title = 'Weather') {
 async function addCues(page, includePictures = true) {
   for (const [index, term] of weather.entries()) {
     const card = page.locator('.lesson-card').nth(index)
-    await card.getByText('Nghĩa và câu đọc', { exact: true }).click()
     await card.getByRole('textbox', { name: /Nghĩa tiếng Việt/ }).fill(term.meaning)
+    if (term.prompt) await card.getByRole('button', { name: /^Thêm câu/ }).click()
     if (term.prompt) await card.getByRole('textbox', { name: /Câu đọc qua Meet/ }).fill(term.prompt)
     if (includePictures) {
-      await card.getByRole('button', { name: 'Chọn hình có sẵn', exact: true }).click()
+      await pictureAction(card, 'Chọn hình có sẵn')
       await card.getByRole('button', { name: 'Chọn hình ' + term.picture, exact: true }).click()
     }
   }
@@ -88,7 +89,7 @@ test('a stale editor preserves its draft on save and room creation', async ({ pa
   await expect(latest.getByRole('textbox', { name: 'Tên bài' })).toHaveValue('Phiên bản mới')
   await latest.close()
   await expect(name).toHaveValue('Bản nháp của cô')
-  await page.getByRole('radio', { name: '2 phương án' }).check()
+  await page.getByRole('radio', { name: '2 đáp án' }).check()
   await page.getByRole('button', { name: 'Lưu và tạo phòng' }).click()
   const roomRequest = page.waitForResponse(response => response.url().endsWith(api + '/rooms'))
   await nameTeacher(page)
@@ -118,6 +119,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await startDraft(teacher, baseURL)
     const lessonURL = teacher.url()
     const lessonsApi = lessonURL.replace('/lessons/', '/api/lessons/')
+    await teacher.getByRole('button', { name: 'Ghi chú', exact: true }).click()
     await teacher.getByRole('textbox', { name: /Chủ đề hoặc ghi chú/ }).fill('Từ chỉ thời tiết')
     await teacher.getByRole('button', { name: 'Lưu bài', exact: true }).click()
     await expect(teacher.getByRole('status').filter({ hasText: 'Đã lưu' })).toBeVisible()
@@ -131,20 +133,20 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await addCues(teacher)
     const rainy = teacher.locator('.lesson-card').nth(1)
     const original = await upload(teacher, rainy, 'image/jpeg', 'rainy-original.jpg', '#496886')
-    await rainy.getByRole('button', { name: 'Gỡ hình' }).click()
-    await expect(rainy.getByRole('img', { name: 'Hình minh họa của thẻ' })).toHaveAttribute('data-default-image', 'true')
+    await pictureAction(rainy, 'Gỡ hình')
+    await expect(rainy.getByRole('button', { name: /^Thêm hình cho/ })).toBeVisible()
     const replacement = await upload(teacher, rainy, 'image/webp', 'rainy-replacement.webp', '#6378ad')
     expect(replacement).not.toBe(original)
     expect(replacement).not.toContain('rainy')
     const uploadedId = replacement.split('/').at(-1)
-    await teacher.getByRole('button', { name: 'Đưa thẻ 2 lên' }).click()
+    await cardAction(teacher, 2, 'Đưa thẻ 2 lên')
     await expect(teacher.getByRole('textbox', { name: 'Từ hoặc cụm từ tiếng Anh' }).first()).toHaveValue('rainy')
 
-    await teacher.getByRole('radio', { name: 'Đọc nghĩa, chọn từ' }).check()
+    await pickGame(teacher, 'Đọc nghĩa, chọn từ')
     await expect(teacher.getByRole('textbox', { name: /Nghĩa tiếng Việt/ }).first()).toHaveValue('Có mưa')
-    await teacher.getByRole('radio', { name: 'Nghe và chạm hình' }).check()
+    await pickGame(teacher, 'Nghe và chạm hình')
     await expect(teacher.locator('.lesson-card').first().getByRole('img', { name: 'Hình minh họa của thẻ' })).toHaveAttribute('src', replacement)
-    await teacher.getByRole('radio', { name: '2 phương án' }).check()
+    await teacher.getByRole('radio', { name: '2 đáp án' }).check()
     await teacher.screenshot({ path: testInfo.outputPath('editor-desktop.png') })
     await teacher.getByRole('button', { name: 'Xem trước' }).click()
     await expect(teacher.getByRole('heading', { name: 'Xem trước' })).toBeVisible()
@@ -268,7 +270,7 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     await expect(owner.getByRole('textbox', { name: 'Tên bài' })).toHaveValue('Weather (bản sao)')
     await owner.goto(lessonURL)
     await owner.getByRole('textbox', { name: 'Từ hoặc cụm từ tiếng Anh' }).first().fill('snowy')
-    await owner.getByRole('button', { name: 'Gỡ hình' }).first().click()
+    await pictureAction(owner.locator('.lesson-card').first(), 'Gỡ hình')
     await owner.getByRole('button', { name: 'Lưu bài', exact: true }).click()
     await expect(owner.getByRole('status').filter({ hasText: 'Đã lưu' })).toBeVisible()
     await owner.goto(baseURL + '/lessons')
@@ -334,8 +336,8 @@ for (const [game, clue] of [['Nhìn hình, chọn từ', '☀️'], ['Đọc ngh
   test('Weather plays with three choices in ' + game, async ({ page, browser, baseURL }, testInfo) => {
     await startDraft(page, baseURL, 'Weather · ' + game)
     await addCues(page)
-    await page.getByRole('radio', { name: game }).check()
-    await page.getByRole('radio', { name: '3 phương án' }).check()
+    await pickGame(page, game)
+    await page.getByRole('radio', { name: '3 đáp án' }).check()
     await page.getByRole('button', { name: 'Xem trước' }).click()
     await expect(page.locator('.round-clue')).toHaveText(clue)
     await expect(page.locator('.option-grid button.animal-button')).toHaveCount(3)

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createFarmRoom, inviteLink, nameChild } from './room-entry.js'
-import { BRAND_ICON, BRAND_NAME, BRAND_TOUCH_ICON } from '../src/brand.js'
+import { BRAND_FAVICON, BRAND_ICON, BRAND_NAME, BRAND_TOUCH_ICON } from '../src/brand.js'
 
 const mascotAlt = 'Bạn đồng hành của ' + BRAND_NAME
 
@@ -23,7 +23,7 @@ test('home shows one mascot and preserves the custom logo, theme and lesson navi
     if (path.startsWith('/mascots/')) images.add(path)
   })
   await page.goto('/')
-  await expectMascot(page, 'waving.png')
+  await expectMascot(page, 'waving.webp')
   await expect(page.locator('.brand .brand-mark img')).toHaveAttribute('src', BRAND_ICON)
   await expect(page.getByRole('link', { name: BRAND_NAME, exact: true })).toBeVisible()
   await expect(page).toHaveTitle(BRAND_NAME)
@@ -39,9 +39,9 @@ test('home shows one mascot and preserves the custom logo, theme and lesson navi
     expect(links.y + links.height).toBeLessThanOrEqual(height)
   }
   await page.setViewportSize({ width: 360, height: 720 })
-  await expectMascot(page, 'waving.png')
+  await expectMascot(page, 'waving.webp')
   await expectFitsWidth(page)
-  expect([...images]).toEqual(['/mascots/waving.png'])
+  expect([...images]).toEqual(['/mascots/waving.webp'])
 
   await page.route('**/api/website-settings', route => route.fulfill({ json: {
     name: 'Lớp tiếng Anh của cô Mai', welcome: 'Học vui cùng cô!', logoUrl: '/art/classroom/sample-book.svg',
@@ -49,10 +49,10 @@ test('home shows one mascot and preserves the custom logo, theme and lesson navi
   } }))
   await page.reload()
   await expect(page.locator('.brand img')).toHaveAttribute('src', '/art/classroom/sample-book.svg')
-  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', BRAND_ICON)
+  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', BRAND_FAVICON)
   await expect(page.locator('html')).toHaveAttribute('data-website-palette', 'SKY')
   await expect(page.getByRole('heading', { name: 'Học vui cùng cô!' })).toBeVisible()
-  await expectMascot(page, 'waving.png')
+  await expectMascot(page, 'waving.webp')
   await page.getByRole('link', { name: 'Bắt đầu buổi học', exact: true }).click()
   await expect(page).toHaveURL(/view=study$/)
 })
@@ -76,7 +76,7 @@ test('join and lobby show the waving mascot without blocking the pupil controls'
     })
     const child = await mobile.newPage()
     await child.goto(await inviteLink(page))
-    await expectMascot(child, 'waving.png')
+    await expectMascot(child, 'waving.webp')
     await expect(child.getByText("Hello! What's your name?")).toBeVisible()
     await expect(child.locator('.quest-mascot-frame')).toHaveCSS('animation-name', 'none')
     await expectFitsWidth(child)
@@ -85,7 +85,7 @@ test('join and lobby show the waving mascot without blocking the pupil controls'
     await expect(child.getByText('Nice to meet you, An!')).toBeVisible()
     expect(await joinImage.evaluate(img => img.isConnected)).toBe(true)
     await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
-    await expect(child.locator('.classroom-sidekick img[data-loaded]')).toHaveAttribute('src', '/mascots/waving.png')
+    await expect(child.locator('.classroom-sidekick img[data-loaded]')).toHaveAttribute('src', '/mascots/waving.webp')
     await expect(child.getByText('Hello, An!')).toBeVisible()
     await expect(child.locator('.lobby-profile')).toContainText('An')
     await expect(child.locator('.lobby-classmates')).toHaveCount(0)
@@ -93,7 +93,7 @@ test('join and lobby show the waving mascot without blocking the pupil controls'
     await expectFitsWidth(child)
     await expect.poll(() => child.evaluate(() => window.lobbyTimers.size)).toBe(1)
     await child.evaluate(() => window.lobbyTimers.values().next().value())
-    await expect(child.locator('.classroom-sidekick img[data-loaded]')).toHaveAttribute('src', '/mascots/happy.png')
+    await expect(child.locator('.classroom-sidekick img[data-loaded]')).toHaveAttribute('src', '/mascots/happy.webp')
     await expect(child.getByText('Con sẵn sàng chưa?')).toBeVisible()
     expect(await child.evaluate(() => window.lobbyTimers.size)).toBe(0)
     const friendPage = await browser.newPage()
@@ -126,7 +126,7 @@ test('game preview displays the guide only alongside the rules', async ({ page }
   await expect(guide).toHaveCount(0)
   await page.getByRole('button', { name: 'Cách chơi' }).click()
   await expect(guide).toHaveAttribute('data-mascot-role', 'guide')
-  await expectMascot(page, 'encouraging.png')
+  await expectMascot(page, 'encouraging.webp')
   await expect(page.locator('.game-preview-body ol li').first()).toBeVisible()
   await expectFitsWidth(page)
   await page.getByRole('button', { name: 'Màn hình bé' }).click()
@@ -138,10 +138,10 @@ test('an unavailable expression falls back to default and two failed assets leav
   const room = await request.post('/api/rooms', { headers: { Origin: baseURL }, data: { teacherName: 'Mai' } })
   expect(room.ok()).toBe(true)
   const join = '/join/' + (await room.json()).room.code
-  await page.route('**/mascots/waving.png', route => route.fulfill({ status: 404 }))
+  await page.route('**/mascots/waving.webp', route => route.fulfill({ status: 404 }))
   await page.goto(join)
-  await expectMascot(page, 'happy.png')
-  await page.route('**/mascots/happy.png', route => route.fulfill({ status: 404 }))
+  await expectMascot(page, 'happy.webp')
+  await page.route('**/mascots/happy.webp', route => route.fulfill({ status: 404 }))
   await page.reload()
   await expect(page.locator('.quest-mascot-frame')).toBeVisible()
   await expect(page.locator('.quest-mascot-frame img')).toHaveCount(0)
@@ -156,14 +156,13 @@ test('settings preview loads poses on demand without moving or replaying on rere
     const path = new URL(request.url()).pathname
     if (path.startsWith('/mascots/')) assets.push(path)
   })
-  await page.goto('/website-settings')
-  await page.getByRole('tab', { name: 'Cá nhân hóa' }).click()
+  await page.goto('/website-settings?tab=brand')
   const preview = page.locator('.mascot-settings')
   await expect(preview).toBeVisible()
   expect(assets).toEqual([])
   await preview.locator('summary').click()
-  await expectMascot(page, 'happy.png')
-  expect(assets).toEqual(['/mascots/happy.png'])
+  await expectMascot(page, 'happy.webp')
+  expect(assets).toEqual(['/mascots/happy.webp'])
 
   const frame = preview.locator('.quest-mascot-frame')
   const geometry = () => frame.evaluate(node => [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight])
@@ -171,20 +170,20 @@ test('settings preview loads poses on demand without moving or replaying on rere
   const expression = preview.getByLabel('Biểu cảm mascot')
   let release
   const waiting = new Promise(resolve => { release = resolve })
-  await page.route('**/mascots/playful_wink_.png', async route => { await waiting; await route.continue() })
+  await page.route('**/mascots/playful_wink_.webp', async route => { await waiting; await route.continue() })
   try {
     await expression.selectOption('wink')
     await expect(page.locator('.quest-mascot-frame img')).toHaveCount(2)
-    await expectMascot(page, 'happy.png')
+    await expectMascot(page, 'happy.webp')
     expect(await geometry()).toEqual(dimensions)
   } finally {
     release()
   }
-  await expectMascot(page, 'playful_wink_.png')
+  await expectMascot(page, 'playful_wink_.webp')
   await expect(page.locator('.quest-mascot-frame img[data-loaded]')).toHaveAttribute('data-compact', 'true')
   expect(await geometry()).toEqual(dimensions)
   await expression.selectOption('trophy')
-  await expectMascot(page, 'proud.png')
+  await expectMascot(page, 'proud.webp')
   await expect(preview.getByText('You did it!')).toBeVisible()
   await expect(preview.getByText(/Dùng ảnh gần nhất/)).toContainText('Giơ ngón cái')
   expect(await geometry()).toEqual(dimensions)
@@ -199,7 +198,7 @@ test('settings preview loads poses on demand without moving or replaying on rere
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(frame).toHaveCSS('animation-name', 'none')
   await page.setViewportSize({ width: 360, height: 780 })
-  await expectMascot(page, 'proud.png')
+  await expectMascot(page, 'proud.webp')
   await expectFitsWidth(page)
   await expect(page.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled()
 })

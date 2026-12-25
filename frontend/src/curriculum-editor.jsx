@@ -4,6 +4,7 @@ import { assetUrl, choiceNames, codeOf, curriculumApi, fieldNames, groupNames, k
 import { actionErrorMessage, fetchJson, generationOf, isCurriculumBook, isRecoverableReadError, isUnconfirmedMutation } from './room.js'
 import { CardImage } from './card-image.jsx'
 import { ImageQualityHint, useImageQualityPreview } from './image-quality.jsx'
+import { enhanceImage } from './image-enhance.js'
 import { UnitCover } from './unit-cover.jsx'
 import { Icon } from './art.jsx'
 import { ImagePicker } from './image-picker.jsx'
@@ -48,6 +49,11 @@ export function ImageField({ assets, value, title, onChange, onUpload, uploading
   const unconfirmed = onPendingUpload ? pendingUpload : localUpload
   const setUnconfirmed = onPendingUpload ?? setLocalUpload
   const [open, setOpen] = useState(false)
+  const [improving, setImproving] = useState(false)
+  const improvement = useRef(null)
+  const latestChange = useRef(onChange)
+  latestChange.current = onChange
+  useEffect(() => () => improvement.current?.abort(), [])
   const fileInput = useRef(null)
   const pickerButton = useRef(null)
   const asset = assets.find(item => item.key === value)
@@ -75,6 +81,28 @@ export function ImageField({ assets, value, title, onChange, onUpload, uploading
     } finally { setUploading(false) }
   }
 
+  async function sendImage(file) {
+    const data = new FormData()
+    data.set('image', file)
+    data.set('name', title?.trim().slice(0, 100) || 'Ảnh minh họa')
+    if (title) data.set('tags', title.trim().slice(0, 240))
+    const uploaded = await fetchJson(curriculumApi + '/images', data, undefined, undefined,
+      { expected: asset => typeof asset?.key === 'string' && typeof asset.id === 'string' })
+    onUpload(uploaded)
+    return uploaded
+  }
+
+  // Optional step: the original is already attached, so skipping or failing simply keeps it.
+  async function sharpen(original) {
+    const controller = improvement.current = new AbortController()
+    setImproving(true)
+    try {
+      const file = await enhanceImage(assetUrl(original), controller.signal)
+      return file && !controller.signal.aborted ? await sendImage(file) : null
+    } catch { return null }
+    finally { setImproving(false) }
+  }
+
   async function upload(file, uploaded = null) {
     if (!file || uploading || readOnly || unconfirmed) return
     setUploading(true)
@@ -82,15 +110,14 @@ export function ImageField({ assets, value, title, onChange, onUpload, uploading
     setRetry(null)
     try {
       if (!uploaded) {
-        const data = new FormData()
-        data.set('image', file)
-        data.set('name', title?.trim().slice(0, 100) || 'Ảnh minh họa')
-        if (title) data.set('tags', title.trim().slice(0, 240))
-        uploaded = await fetchJson(curriculumApi + '/images', data, undefined, undefined,
-          { expected: asset => typeof asset?.key === 'string' && typeof asset.id === 'string' })
-        onUpload(uploaded)
+        uploaded = await sendImage(file)
       }
       await onChange(uploaded.key)
+      const sharper = await sharpen(uploaded)
+      if (sharper) {
+        uploaded = sharper
+        await latestChange.current(sharper.key)
+      }
     } catch (failure) {
       if (isUnconfirmedMutation(failure)) setUnconfirmed({ file, uploaded, association: Boolean(uploaded) })
       else setRetry({ file, uploaded })
@@ -100,7 +127,10 @@ export function ImageField({ assets, value, title, onChange, onUpload, uploading
     }
   }
 
-  return <fieldset className={'curriculum-images' + (unitEditor ? ' curriculum-unit-images' : '')} disabled={uploading || readOnly}>
+  return <>
+  {improving && <p className="ui-feedback" role="status">Ảnh gốc đã được gắn. Đang làm nét ảnh…
+    <button type="button" className="button quiet" onClick={() => improvement.current?.abort()}>Dùng ảnh gốc</button></p>}
+  <fieldset className={'curriculum-images' + (unitEditor ? ' curriculum-unit-images' : '')} disabled={uploading || readOnly}>
     <legend>{unitEditor ? 'Ảnh minh họa (không bắt buộc)' : illustration ? 'Ảnh minh họa' : 'Ảnh dùng chung'}</legend>
     <div className="curriculum-image-controls">
     <button type="button" className="button secondary curriculum-image-drop" disabled={Boolean(unconfirmed)} onClick={() => fileInput.current.click()}
@@ -134,13 +164,14 @@ export function ImageField({ assets, value, title, onChange, onUpload, uploading
       onUse={image => saveImage(image.key)} onCancel={closePicker} />}
     {retry && <button type="button" className="button secondary" onClick={() => upload(retry.file, retry.uploaded)}>
       {retry.uploaded ? 'Thử gắn lại ảnh đã tải' : 'Thử tải ảnh lại'}</button>}
-    {uploading && <LoadingState>Đang tải ảnh…</LoadingState>}
+    {uploading && !improving && <LoadingState>Đang tải ảnh…</LoadingState>}
     {(imageError || unconfirmed) && <p className="ui-feedback" data-tone="warning" role="alert">
       {imageError ? actionErrorMessage(imageError) : 'Chưa xác nhận được kết quả của lần trước.'}
       {unconfirmed?.association ? <> <a href={location.href} target="_blank" rel="noopener">Kiểm tra ảnh đã gắn trong tab khác</a></>
         : unconfirmed?.file ? <> Cô kiểm tra “{unconfirmed.file.name}” trong kho ảnh và chọn ảnh đã có.</> : null}
     </p>}
   </fieldset>
+  </>
 }
 
 function LessonLinks({ book, unit, links, onChange, disabled }) {

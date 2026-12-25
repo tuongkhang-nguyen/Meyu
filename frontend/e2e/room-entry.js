@@ -39,7 +39,7 @@ export async function openTeacherMenu(teacher, name = 'Phòng') {
 }
 
 export async function retryRound(teacher) {
-  const retry = teacher.getByRole('button', { name: 'Cho cả lớp thử lại', exact: true })
+  const retry = teacher.getByRole('button', { name: /^Cho (cả lớp|bé) thử lại$/ })
   if (!(await retry.isVisible())) await openTeacherMenu(teacher, 'Thêm')
   await retry.click()
 }

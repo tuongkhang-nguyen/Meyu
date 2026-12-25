@@ -340,7 +340,7 @@ export function roomRoute(path) {
   return match ? { page: match[1].toLowerCase(), code: match[2].toUpperCase() } : null
 }
 
-export function roomReportText({ report, lessonName, nameFor }) {
+export function roomReportText({ report, lessonName, nameFor, solo = false }) {
   const termText = ({ word, meaning }) => meaning ? word + ' (' + meaning + ')' : word
   const lines = ['Tổng kết · ' + lessonName]
   const early = Number.isInteger(report.completedRounds)
@@ -352,10 +352,17 @@ export function roomReportText({ report, lessonName, nameFor }) {
     lines.push(nameFor(player) + ' · ' + score + ' · ' + participation + mistakes)
   }
   if (report.hardWords.length) {
-    lines.push('Từ khó của cả lớp: ' + report.hardWords.map(item => termText(item.term)).join(', '))
+    lines.push((solo ? 'Từ cần ôn: ' : 'Từ khó của cả lớp: ') + report.hardWords.map(item => termText(item.term)).join(', '))
   }
   return lines.join('\n')
 }
+
+// Example sentences are stored with one ___ blank. Fill it only once the answer is public.
+export function completeSentence(sentence, word) {
+  const blanks = sentence?.match(/_{3,}/g)
+  return word && blanks?.length === 1 ? sentence.replace(blanks[0], () => word) : sentence
+}
+
 export function completedRoundsText({ completedRounds, totalRounds }) {
   return `${completedRounds} câu đã hoàn thành · ${totalRounds - completedRounds} câu bỏ qua`
 }

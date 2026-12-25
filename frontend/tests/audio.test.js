@@ -157,3 +157,87 @@ test('suspended effects recover from a refused resume and share the context', as
   assert.equal(created, 1)
   assert.deepEqual(notes, [660, 740, 330])
 })
+
+test('macOS novelty voices are skipped in favour of a natural English voice', t => {
+  const voice = (name, lang = 'en-US', extra) => ({ name, lang, voiceURI: 'com.apple.' + name, localService: true, ...extra })
+  const novelty = [voice('Albert'), voice('Bad News'), voice('Eddy (English (US))', 'en-US', { default: true })]
+  const samantha = voice('Samantha')
+  const { utterances, loadVoices } = mockSpeech(t, [...novelty, voice('Daniel', 'en-GB'), samantha])
+  speak('cat')
+  assert.equal(utterances[0].voice, samantha)
+  const enhanced = voice('Ava (Enhanced)')
+  loadVoices([...novelty, samantha, enhanced])
+  speak('cat')
+  assert.equal(utterances[1].voice, enhanced)
+  loadVoices(novelty)
+  speak('cat')
+  assert.equal(utterances[2].voice, novelty[2])
+  cancelSpeech()
+})
+
+let safariClock = performance.now()
+function mockSafari(t) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vendor: 'Apple Computer, Inc.' } })
+  let now = safariClock += 60000
+  t.mock.method(performance, 'now', () => now)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.after(() => original ? Object.defineProperty(globalThis, 'navigator', original) : delete globalThis.navigator)
+  return ms => { now += ms; t.mock.timers.tick(ms) }
+}
+
+test('Safari finishes stopping one word before the latest word starts', t => {
+  const advance = mockSafari(t)
+  const { utterances } = mockSpeech(t)
+  speak('cat')
+  assert.equal(utterances.length, 1)
+  speak('dog')
+  speak('bird')
+  assert.equal(utterances.length, 1)
+  advance(150)
+  assert.deepEqual(utterances.map(item => item.text), ['cat', 'bird'])
+  speak('fish')
+  cancelSpeech()
+  advance(200)
+  assert.equal(utterances.length, 2)
+})
+
+test('Safari repeats a word once when a stale stop ends it before it starts', t => {
+  const advance = mockSafari(t)
+  const { utterances } = mockSpeech(t)
+  const results = []
+  speak('cat', { onFinish: result => results.push(result) })
+  utterances[0].onerror({ error: 'interrupted' })
+  advance(150)
+  assert.equal(utterances.length, 2)
+  utterances[1].onstart()
+  utterances[1].onend()
+  assert.equal(utterances.length, 2)
+  assert.deepEqual(results, ['ended'])
+})
+
+test('countdown clips play through the unlocked context without a media element', async t => {
+  const { playLocalEffect, restoreEffects, unlockEffects } = await import('../src/audio-effects.js?clip')
+  let started = 0
+  let instance
+  globalThis.AudioContext = class {
+    state = 'suspended'
+    constructor() { instance = this }
+    async resume() { this.state = 'running' }
+    decodeAudioData(bytes, resolve) { resolve({ bytes }) }
+    createGain() { return { gain: {}, connect() {}, disconnect() {} } }
+    createBufferSource() { return { connect() {}, disconnect() {}, start() { started++ }, stop() {} } }
+  }
+  t.mock.method(globalThis, 'fetch', async () => new Response(new Uint8Array(4)))
+  t.after(() => { delete globalThis.AudioContext })
+  assert.equal(playLocalEffect('/clip.mp3', .1), undefined)
+  await unlockEffects()
+  playLocalEffect('/clip.mp3', .1)
+  playLocalEffect('/clip.mp3', .1)()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(started, 1)
+  assert.equal(globalThis.fetch.mock.callCount(), 1)
+  instance.state = 'interrupted'
+  restoreEffects()
+  assert.equal(instance.state, 'running')
+})
