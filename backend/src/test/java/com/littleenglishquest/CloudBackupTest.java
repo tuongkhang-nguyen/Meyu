@@ -457,6 +457,58 @@ class CloudBackupTest {
         }
     }
 
+    @Test
+    void preDeployBackupOutlastsADriveOutageAndLogsOnlyTheSafeReason() throws Exception {
+        String source = "1".repeat(40), target = "2".repeat(40);
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(GoogleDriveBackupClient.class);
+        // "publish" loses the READY acknowledgement after Drive has already stored it.
+        for (var mode : List.of("list", "publish", "permanent")) {
+            var logs = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+            logs.start();
+            logger.addAppender(logs);
+            try (var remote = new Drive()) {
+                var setup = setup(root.resolve(mode), false);
+                setup.lessons().create(new Lesson.Draft("Keep me", "", List.of()));
+                var drive = remote.client(clock, "refresh", "folder");
+                var cloud = cloud(setup, drive);
+                cloud.handoffWaits = List.of(Duration.ofMillis(5), Duration.ofMillis(5));
+                var deployment = deployment(setup, cloud, drive, source, false);
+                try {
+                    remote.outagePath = "/drive/v3/files/root";
+                    // Five rejections exceed the client's own four attempts.
+                    remote.outages.set(mode.equals("publish") ? 4 : 5);
+                    remote.outageAfterCommit = mode.equals("publish");
+                    if (mode.equals("permanent")) { remote.outageStatus = 404; remote.outageReason = "notFound"; }
+                    deployment.prepare(target);
+                    var result = deploymentFinished(deployment, target);
+                    var messages = logs.list.stream().map(event -> event.getFormattedMessage()).toList();
+                    if (mode.equals("permanent")) {
+                        assertThat(result.error()).isEqualTo("CLOUD_BACKUP_REMOTE");
+                        assertThat(remote.outages.get()).isEqualTo(4);
+                        assertThat(setup.maintenance().deploymentLocked()).isTrue();
+                        assertThat(messages).containsExactly(
+                            "Google Drive rejected a request (call=api method=GET status=404 reason=notFound)");
+                        remote.outages.set(0);
+                        deployment.release(target, true);
+                        assertThat(setup.maintenance().deploymentLocked()).isFalse();
+                        deployment.prepare(target);
+                        assertThat(deploymentFinished(deployment, target).state()).isEqualTo("VERIFIED");
+                    } else {
+                        assertThat(result.state()).isEqualTo("VERIFIED");
+                        assertThat(remote.inits.get()).isOne();
+                        assertThat(messages).hasSize(1).allMatch(line -> line.contains("status=503"));
+                    }
+                    assertThat(messages).noneMatch(line -> line.contains("private detail") || line.contains("http"));
+                    assertThat(drive.deploymentHistory("system")).extracting(GoogleDriveBackupClient.DeploymentArchive::state)
+                        .containsExactly("READY");
+                } finally {
+                    deployment.shutdown();
+                    cloud.shutdown();
+                }
+            } finally { logger.detachAppender(logs); }
+        }
+    }
+
     private static DeploymentBackup.Job deploymentFinished(DeploymentBackup deployment, String target) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
         while (System.nanoTime() < deadline) {
@@ -803,6 +855,10 @@ class CloudBackupTest {
         private final ConcurrentLinkedQueue<String> initIds = new ConcurrentLinkedQueue<>();
         private final CountDownLatch uploadEntered = new CountDownLatch(1);
         private final CountDownLatch resumeUpload = new CountDownLatch(1);
+        private final AtomicInteger outages = new AtomicInteger();
+        private volatile String outagePath = "", outageMethod = "GET", outageReason = "backendError";
+        private volatile int outageStatus = 503;
+        private volatile boolean outageAfterCommit;
         private volatile boolean revoked, lostResponse, pauseUpload, retryInit, retryChunk;
         private boolean creatingFolder, creatingSystemFolder;
         private volatile String error = "";
@@ -859,6 +915,10 @@ class CloudBackupTest {
                     else reply(exchange, 200, Map.of("access_token", "mock-access", "expires_in", 3600));
                 } else if (!"Bearer mock-access".equals(exchange.getRequestHeaders().getFirst("Authorization")) || revoked) {
                     reply(exchange, 401, Map.of());
+                } else if (!outageAfterCommit && method.equals(outageMethod) && path.equals(outagePath)
+                    && outages.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+                    reply(exchange, outageStatus, Map.of("error", Map.of("message", "private detail",
+                        "errors", List.of(Map.of("reason", outageReason)))));
                 } else if (path.equals("/drive/v3/about")) {
                     quotaCalls.incrementAndGet();
                     if (quota == null) reply(exchange, 403, Map.of());
@@ -976,7 +1036,8 @@ class CloudBackupTest {
                                 properties.set(property.getKey(), property.getValue());
                             metadata.put("appProperties", properties);
                             archives.put(id, metadata);
-                            reply(exchange, 200, metadata);
+                            boolean lost = outageAfterCommit && outages.getAndUpdate(left -> Math.max(0, left - 1)) > 0;
+                            reply(exchange, lost ? 503 : 200, lost ? Map.of() : metadata);
                         }
                     } else if ("alt=media".equals(exchange.getRequestURI().getQuery()) && archiveData.containsKey(id)) {
                         byte[] bytes = archiveData.get(id);

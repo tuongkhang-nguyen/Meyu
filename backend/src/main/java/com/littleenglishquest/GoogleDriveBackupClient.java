@@ -27,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Component
 final class GoogleDriveBackupClient {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GoogleDriveBackupClient.class);
     private static final String FOLDER_NAME = "Meyu Backups";
     private static final String FOLDER_TYPE = "application/vnd.google-apps.folder";
     private static final String FOLDER_TAG = "backup-folder-v1";
@@ -42,7 +43,10 @@ final class GoogleDriveBackupClient {
 
     static final class Failure extends RuntimeException {
         final String code;
-        Failure(String code) { super(code); this.code = code; }
+        /** Drive may accept the same request later. A full Drive shares its code with rate limiting but is not temporary. */
+        final boolean temporary;
+        Failure(String code) { this(code, code.equals("CLOUD_BACKUP_NETWORK") || code.equals("CLOUD_BACKUP_TIMEOUT")); }
+        Failure(String code, boolean temporary) { super(code); this.code = code; this.temporary = temporary; }
     }
 
     record Archive(UUID backupId, DataBackupService.CloudSnapshot snapshot, long size, String sha256, String md5) {}
@@ -303,6 +307,14 @@ final class GoogleDriveBackupClient {
         var item = deploymentArchive(metadata(id, FILE_FIELDS + ",createdTime"), parent);
         if (item == null || !item.operation().equals(target) || !item.state().equals("UPLOADING"))
             throw new Failure("CLOUD_BACKUP_INTEGRITY");
+        return item;
+    }
+
+    /** Safe to repeat: an earlier READY update may have reached Drive although its response was lost. */
+    DeploymentArchive publishDeployment(String parent, DeploymentArchive item) {
+        var ready = new DeploymentArchive(item.fileId(), item.backupId(), item.createdAt(), item.bytes(), item.sha256(),
+            item.source(), item.target(), item.operation(), "READY");
+        if (ready.equals(deploymentArchive(metadata(item.fileId(), FILE_FIELDS + ",createdTime"), parent))) return ready;
         return markDeployment(parent, item, "READY");
     }
 
@@ -504,7 +516,10 @@ final class GoogleDriveBackupClient {
                 if (status == 429 || status >= 500) {
                     if (attempt == 1) { waitBeforeRetry(attempt); continue; }
                 }
-                if (status != 200) throw new Failure("CLOUD_BACKUP_REMOTE");
+                if (status != 200) {
+                    LOG.warn("Google Drive rejected a request (call=download method=GET status={})", status);
+                    throw new Failure("CLOUD_BACKUP_REMOTE", status == 429 || status >= 500);
+                }
                 if (copied.get() != bytes || !sha256.equals(java.util.HexFormat.of().formatHex(digest.digest())))
                     throw new Failure("CLOUD_BACKUP_INTEGRITY");
                 return;
@@ -746,14 +761,30 @@ final class GoogleDriveBackupClient {
         catch (Failure ignored) { return ""; }
     }
 
+    /** Only a short Google reason token. Bodies, messages and URLs can carry credentials or file names. */
+    private String loggedReason(HttpResponse<byte[]> response) {
+        String reason = reason(response);
+        try {
+            var error = read(response).path("error");
+            if (reason.isEmpty()) reason = error.path("status").asText("");
+            if (reason.isEmpty()) reason = error.asText("");
+        } catch (Failure ignored) { return "none"; }
+        return reason.matches("[A-Za-z0-9_.-]{1,64}") ? reason : "none";
+    }
+
     private Failure rejection(HttpResponse<byte[]> response) {
+        var request = response.request();
+        String path = request.uri().getPath();
+        LOG.warn("Google Drive rejected a request (call={} method={} status={} reason={})",
+            path.equals(tokenEndpoint.getPath()) ? "token" : path.startsWith("/upload/") ? "upload" : "api",
+            request.method(), response.statusCode(), loggedReason(response));
         return new Failure(switch (response.statusCode()) {
             case 401 -> "CLOUD_BACKUP_AUTH";
             case 403 -> rateLimited(response) || "storageQuotaExceeded".equals(reason(response)) ||
                 "quotaExceeded".equals(reason(response)) ? "CLOUD_BACKUP_QUOTA" : "CLOUD_BACKUP_PERMISSION";
             case 429 -> "CLOUD_BACKUP_QUOTA";
             default -> "CLOUD_BACKUP_REMOTE";
-        });
+        }, temporary(response));
     }
 
     private JsonNode read(HttpResponse<byte[]> response) {

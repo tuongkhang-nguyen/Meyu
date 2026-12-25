@@ -16,6 +16,8 @@
 ## Xử lý lỗi triển khai
 
 - Khi backup chưa được xác minh, workflow dừng trước lệnh Render deploy. Khi trạng thái Render hoặc kết quả upload không rõ, giữ khóa ghi và kiểm tra Deploys của dịch vụ cùng log Meyu. Tránh bấm chạy lại hoặc deploy qua Dashboard để vượt qua khóa.
+- Khi Google Drive lỗi tạm thời (`CLOUD_BACKUP_REMOTE`, `CLOUD_BACKUP_NETWORK`, `CLOUD_BACKUP_TIMEOUT`), Meyu tự thử lại từng bước. Nếu vẫn lỗi, workflow kiểm tra Render không có deploy nào của commit đó, mở khóa ghi rồi thử lại, tối đa bốn lần. Nếu lần chạy trước để lại khóa vì các lỗi này, lần chạy sau cũng tự mở khóa. Các trường hợp khác vẫn cần kiểm tra thủ công như bên dưới.
+- Tìm `Google Drive rejected a request` trong log Meyu để xem mã HTTP và lý do của Google. Log không chứa token, URL hay nội dung phản hồi.
 - Chỉ mở khóa khi đã xác minh Render deploy không còn chạy, phiên bản đích chưa từng nhận traffic và endpoint đang trỏ tới instance nguồn. Khi đó gửi `POST /api/admin/deployment/<target-sha>/release` với header bearer deployment và JSON `{"confirmedInactive":true}`. Meyu đánh dấu bản backup đã hủy và giữ ZIP trên Drive. Dùng commit SHA mới cho lần triển khai tiếp theo.
 - Nếu Render đã báo `live` nhưng chưa có xác nhận recovery đúng ID, giữ nguyên dữ liệu và điều tra. Một lần khởi động mất dữ liệu sau deploy ưu tiên bản shutdown của instance gần nhất. Nếu bản đó thiếu hoặc hỏng, Meyu dùng bản hợp lệ mới nhất trong các bản shutdown cũ, pre-deploy và thủ công, ghi log `STARTUP_RECOVERY_OLDER_BACKUP` và cảnh báo trong phần sao lưu. Nếu không còn bản nào đọc được, Meyu giữ trạng thái chưa sẵn sàng. Dùng cửa sổ bảo trì và bản ZIP đã xác minh để khôi phục thủ công nếu cần.
 

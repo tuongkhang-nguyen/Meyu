@@ -252,6 +252,28 @@ final class CloudBackupService {
         return "BACKUP_IO";
     }
 
+    /** Waits between attempts of one pre-deploy Drive step, on top of the client's own sub-second retries. */
+    List<java.time.Duration> handoffWaits = List.of(java.time.Duration.ofSeconds(5), java.time.Duration.ofSeconds(15),
+        java.time.Duration.ofSeconds(30), java.time.Duration.ofSeconds(60));
+    private static final java.time.Duration HANDOFF_RETRY_LIMIT = java.time.Duration.ofMinutes(8);
+
+    private interface DriveStep<T> { T run() throws IOException; }
+
+    private <T> T patiently(long started, DriveStep<T> step) throws IOException {
+        for (int attempt = 0; ; attempt++) {
+            try { return step.run(); }
+            catch (GoogleDriveBackupClient.Failure failure) {
+                if (!failure.temporary || attempt >= handoffWaits.size() || maintenance.shuttingDown()
+                    || System.nanoTime() - started > HANDOFF_RETRY_LIMIT.toNanos()) throw failure;
+                try { Thread.sleep(handoffWaits.get(attempt)); }
+                catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    throw failure;
+                }
+            }
+        }
+    }
+
     GoogleDriveBackupClient.DeploymentArchive prepareDeployment(String target, String source) throws IOException {
         synchronized (this) {
             requireIdle();
@@ -261,15 +283,17 @@ final class CloudBackupService {
             if (snapshot.manifest().fileCount() == 0)
                 throw new RoomError(org.springframework.http.HttpStatus.CONFLICT, "DEPLOYMENT_EMPTY_SOURCE");
             long size = Files.size(snapshot.path());
-            String parent = drive.systemFolder(true);
-            for (var item : drive.deploymentHistory(parent)) {
+            long started = System.nanoTime();
+            String parent = patiently(started, () -> drive.systemFolder(true));
+            for (var item : patiently(started, () -> drive.deploymentHistory(parent))) {
                 if ("READY".equals(item.state()) || item.target().equals(target) && !"UPLOADING".equals(item.state()))
                     throw new RoomError(org.springframework.http.HttpStatus.CONFLICT, "DEPLOYMENT_ARCHIVE_PENDING");
             }
-            var available = drive.quota().available();
+            var available = patiently(started, drive::quota).available();
             if (available != null && size > available) throw new GoogleDriveBackupClient.Failure("CLOUD_BACKUP_QUOTA");
             var archive = new GoogleDriveBackupClient.Archive(UUID.randomUUID(), snapshot, size, snapshot.sha256(), snapshot.md5());
-            return drive.uploadDeployment(archive, parent, source, target);
+            var uploaded = patiently(started, () -> drive.uploadDeployment(archive, parent, source, target));
+            return patiently(started, () -> drive.publishDeployment(parent, uploaded));
         } finally {
             synchronized (this) { managing = false; }
         }
