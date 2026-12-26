@@ -50,6 +50,8 @@ final class DataMaintenance extends OncePerRequestFilter {
     boolean shuttingDown() { return shuttingDown; }
     void beginShutdown() { shuttingDown = true; }
     void startupCompleted() { startupReady = true; }
+    /** Requests wait until the Supabase data is loaded. */
+    void awaitDatabase() { startupReady = false; }
     boolean deploymentLocked() { return !Files.notExists(deploymentBarrier, LinkOption.NOFOLLOW_LINKS); }
 
     boolean recoveryRequired() {

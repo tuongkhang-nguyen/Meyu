@@ -426,7 +426,7 @@ final class DataBackupArchive {
 
     private static long cap(String path) { return path.endsWith(".json") ? MAX_DOCUMENT : MAX_IMAGE; }
 
-    private static boolean allowed(String path) {
+    static boolean allowed(String path) {
         return path != null && (path.equals("curriculum-images.json") || path.equals("website-settings.json")
             || VALID_PATH.matcher(path).matches());
     }

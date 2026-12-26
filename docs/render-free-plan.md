@@ -7,7 +7,7 @@ Lập ngày 25/12/2026 sau khi đo project trên cấu hình 512 MB RAM. Render 
 | 1 | Giới hạn bộ nhớ khi xử lý ảnh và PDF, tăng heap | Đã làm |
 | 2 | Cache ảnh và file tĩnh, nén hình và nhạc của Adventure | Đã làm |
 | 3 | Khôi phục từ bản sao lưu cũ hơn khi bản lúc tắt máy bị thiếu hoặc hỏng | Đã làm |
-| 4 | Chuyển dữ liệu sang PostgreSQL và Storage của Supabase | Chưa làm |
+| 4 | Chuyển dữ liệu sang PostgreSQL và Storage của Supabase | Code xong, chờ cấu hình project và chuyển production |
 
 ## Bước 1: bộ nhớ
 
@@ -27,14 +27,11 @@ Lập ngày 25/12/2026 sau khi đo project trên cấu hình 512 MB RAM. Render 
 - Mục Google Drive trong phần sao lưu hiện cảnh báo kèm thời điểm của bản đã dùng. Các chỉnh sửa sau thời điểm đó đã mất.
 - Meyu vẫn chưa mở web khi không còn bản nào đọc được, hoặc khi commit chưa từng chạy trên service này.
 
-## Bước 4: phần còn lại
+## Bước 4: Supabase
 
-Ba bước trên giảm rủi ro. Dữ liệu vẫn nằm trên ổ đĩa tạm cho đến khi xong bước này. Công việc là phase MT1.2B trong [kế hoạch migration](multi-teacher/MT1.0-migration-plan.md): web đọc và ghi giáo trình, bài học, ảnh, cài đặt qua PostgreSQL và bucket private.
+Làm theo [hướng dẫn Supabase](supabase-setup.md). Bật bằng `QUEST_SUPABASE_ENABLED=true`.
 
-Cần có trước khi bắt đầu:
-
-1. Một project Supabase dành cho thử nghiệm, có bucket private `meyu-private`.
-2. Docker Desktop hoặc PostgreSQL trên máy để chạy test với database thật.
-3. Bản ZIP sao lưu production mới nhất, đã thử khôi phục.
+- Các tài liệu JSON và danh mục ảnh nằm trong schema `meyu_runtime`. Ảnh nằm trong bucket private, đặt tên theo SHA-256. Ảnh chỉ được tải về ổ đĩa khi cần, vì tải cả 63 MB ở mỗi lần Render thức dậy sẽ dùng hết 5 GB băng thông sau khoảng 80 lần.
+- Cách này khác phase MT1.2B trong [kế hoạch nhiều giáo viên](multi-teacher/MT1.0-migration-plan.md). Các bảng quan hệ theo giáo viên trong schema `meyu` chưa được web dùng và vẫn dành cho phase đó. Bản ZIP của Meyu vẫn là nguồn cho công cụ migration.
 
 Không dùng PostgreSQL Free của Render vì database hết hạn sau 30 ngày.

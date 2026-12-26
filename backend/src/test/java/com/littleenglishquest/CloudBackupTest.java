@@ -520,6 +520,116 @@ class CloudBackupTest {
         }
     }
 
+    @Test
+    void firstSupabaseDeploymentUsesThePreDeployBackupAndLaterRestartsNeedOnlyTheDatabase() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(FakeSupabase.available(), "Set MEYU_SUPABASE_TEST_DB for real PostgreSQL verification");
+        String first = "1".repeat(40), second = "2".repeat(40), third = "3".repeat(40);
+        try (var remote = new Drive(); var supabase = new FakeSupabase()) {
+            var drive = remote.client(clock, "refresh", "folder");
+            // An earlier trial import is in the project but no production server has used it yet.
+            var trial = onDatabase("trial", supabase, drive, "4".repeat(40), false);
+            trial.setup().lessons().create(new Lesson.Draft("Trial data", "", List.of()));
+            trial.close();
+
+            var files = setup(root.resolve("files"), false);
+            files.lessons().create(new Lesson.Draft("Production data", "", List.of()));
+            var oldCloud = cloud(files, drive);
+            var old = deployment(files, oldCloud, drive, first, false);
+            old.prepare(second);
+            var backup = deploymentFinished(old, second);
+
+            var cutover = onDatabase("cutover", supabase, drive, second, true);
+            assertThat(cutover.deployment().recovery()).isEqualTo(
+                new DeploymentBackup.Recovery("RESTORED", second, second, backup.backupId(), backup.fileId()));
+            assertThat(cutover.setup().lessons().list()).extracting(Lesson.Summary::name).containsExactly("Production data");
+            cutover.setup().lessons().create(new Lesson.Draft("Saved online", "", List.of()));
+            cutover.close();
+
+            // Render wiped the disk without a shutdown backup.
+            var restarted = onDatabase("restarted", supabase, drive, second, true);
+            assertThat(restarted.setup().lessons().list()).hasSize(2);
+            restarted.deployment().prepare(third);
+            var next = deploymentFinished(restarted.deployment(), third);
+            assertThat(next.state()).isEqualTo("VERIFIED");
+
+            var deployed = onDatabase("deployed", supabase, drive, third, true);
+            assertThat(deployed.deployment().recovery()).isEqualTo(
+                new DeploymentBackup.Recovery("DATABASE", third, third, next.backupId(), next.fileId()));
+            assertThat(deployed.setup().lessons().list()).hasSize(2);
+            assertThat(drive.deploymentHistory("system")).extracting(GoogleDriveBackupClient.DeploymentArchive::state)
+                .containsOnly("RECOVERED");
+            restarted.close();
+
+            // Supabase is switched off for a while and then on again: the edits made in between must win.
+            String fourth = "4".repeat(40), fifth = "5".repeat(40);
+            deployed.deployment().prepare(fourth);
+            assertThat(deploymentFinished(deployed.deployment(), fourth).state()).isEqualTo("VERIFIED");
+            deployed.close();
+            var plain = setup(root.resolve("plain"), true);
+            var plainCloud = cloud(plain, drive);
+            var switchedOff = deployment(plain, plainCloud, drive, fourth, true);
+            switchedOff.run(null);
+            assertThat(plain.lessons().list()).hasSize(2);
+            plain.lessons().create(new Lesson.Draft("Without Supabase", "", List.of()));
+            switchedOff.prepare(fifth);
+            assertThat(deploymentFinished(switchedOff, fifth).state()).isEqualTo("VERIFIED");
+            switchedOff.shutdown();
+            plainCloud.shutdown();
+            var switchedOn = onDatabase("switched-on", supabase, drive, fifth, true);
+            assertThat(switchedOn.setup().lessons().list()).hasSize(3);
+            switchedOn.setup().lessons().create(new Lesson.Draft("Newest", "", List.of()));
+            switchedOn.close();
+
+            // Drive still offers the used ZIP, for example because marking it failed. The database stays in charge.
+            var used = drive.deploymentHistory("system").stream().filter(item -> item.target().equals(fifth)).findFirst().orElseThrow();
+            drive.markDeployment("system", used, "READY");
+            var again = onDatabase("again", supabase, drive, fifth, true);
+            assertThat(again.setup().lessons().list()).hasSize(4);
+            again.close();
+
+            FakeSupabase.sql("DROP SCHEMA meyu_runtime CASCADE");
+            var emptied = start("emptied", supabase, drive, "6".repeat(40), true);
+            Thread.sleep(1500);
+            assertThat(emptied.setup().maintenance().startupReady()).isFalse();
+            emptied.close();
+            old.shutdown();
+            oldCloud.shutdown();
+        }
+    }
+
+    private record OnDatabase(Setup setup, DurableStorage database, CloudBackupService cloud, DeploymentBackup deployment) {
+        void close() {
+            setup.maintenance().beginShutdown();
+            deployment.shutdown();
+            cloud.shutdown();
+            database.close();
+        }
+    }
+
+    private OnDatabase start(String disk, FakeSupabase supabase, GoogleDriveBackupClient drive, String commit, boolean recovery)
+            throws Exception {
+        Path directory = Files.createDirectories(root.resolve(disk));
+        var setup = setup(directory, recovery);
+        var database = new DurableStorage(supabase.config(), setup.maintenance(), json);
+        var cloud = cloud(setup, drive);
+        var deployment = recovery ? deployment(setup, cloud, drive, commit, true)
+            : new DeploymentBackup(setup.maintenance(), setup.backups(), cloud, drive, false, false, commit, new MockEnvironment());
+        deployment.useDatabase(database);
+        deployment.run(null);
+        return new OnDatabase(setup, database, cloud, deployment);
+    }
+
+    private OnDatabase onDatabase(String disk, FakeSupabase supabase, GoogleDriveBackupClient drive, String commit, boolean recovery)
+            throws Exception {
+        var started = start(disk, supabase, drive, commit, recovery);
+        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        while (!started.setup().maintenance().startupReady() || recovery && started.deployment().recovery().state().equals("PENDING")) {
+            assertThat(System.nanoTime()).as("startup").isLessThan(deadline);
+            Thread.sleep(20);
+        }
+        return started;
+    }
+
     private static DeploymentBackup.Job deploymentFinished(DeploymentBackup deployment, String target) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
         while (System.nanoTime() < deadline) {

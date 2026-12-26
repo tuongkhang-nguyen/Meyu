@@ -6,6 +6,7 @@
 - Giữ OAuth hiện có và scope `drive.file`. Đặt `QUEST_CLOUD_BACKUP_ENABLED=true`, `QUEST_DEPLOYMENT_BACKUP=true` và `QUEST_DEPLOYMENT_SECRET` bằng một secret ngẫu nhiên dài ít nhất 32 ký tự. Giữ các cấu hình production hiện có như `TEACHER_ACCESS_CODE` và `QUEST_PUBLIC_ORIGIN`.
 - Trong GitHub Environment `production`, tạo variables `MEYU_URL` (origin HTTPS, không có dấu gạch chéo cuối) và `RENDER_SERVICE_ID`. Tạo secrets `MEYU_DEPLOYMENT_SECRET` trùng với giá trị trên Render, và `RENDER_API_KEY` có quyền deploy, đọc trạng thái dịch vụ và đọc biến recovery. Đặt biến recovery trực tiếp trên service để workflow kiểm tra được. [Render API](https://api-docs.render.com/reference/retrieve-env-var)
 - Mỗi lần chạy **Deploy Meyu** dùng đúng SHA của ref được chọn. SHA đầy đủ cũng là operation ID cố định. Workflow lấy ID Render deploy và đối chiếu recovery với commit, operation và cả hai ID backup trước khi báo thành công.
+- Để dữ liệu không phụ thuộc ổ đĩa Render, dùng [Supabase](../docs/supabase-setup.md).
 
 ## Bootstrap lần đầu
 

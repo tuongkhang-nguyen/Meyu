@@ -9,7 +9,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
@@ -53,12 +52,12 @@ class LessonImages {
             var identifier = java.nio.ByteBuffer.wrap(hash);
             UUID id = new UUID(identifier.getLong(), identifier.getLong());
             Path target = imagePath(directory, id);
-            if (Files.isRegularFile(target)) return new Imported(id, false);
+            if (DurableStorage.exists(target)) return new Imported(id, false);
             Files.createDirectories(directory);
             Path temporary = Files.createTempFile(directory, "image-", ".tmp");
             try {
                 Files.write(temporary, png);
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+                DurableStorage.install(temporary, target);
             } finally {
                 Files.deleteIfExists(temporary);
             }
@@ -69,7 +68,7 @@ class LessonImages {
     }
 
     void removeUncommittedPdfImage(UUID id) throws IOException {
-        Files.deleteIfExists(imagePath(directory, id));
+        DurableStorage.delete(imagePath(directory, id));
     }
 
     static UUID storeImage(MultipartFile file, Path directory) {
@@ -82,7 +81,17 @@ class LessonImages {
         }
         byte[] bytes = read(file);
         if (bytes.length > MAX_UPLOAD) throw new RoomError(PAYLOAD_TOO_LARGE, "IMAGE_SIZE");
-        return HeavyWork.run("IMAGE_BUSY", () -> normalize(bytes, directory, maxSide));
+        UUID id = HeavyWork.run("IMAGE_BUSY", () -> normalize(bytes, directory, maxSide));
+        Path stored = imagePath(directory, id);
+        try {
+            DurableStorage.flush(stored);
+            return id;
+        } catch (IOException | RoomError failure) {
+            try { DurableStorage.delete(stored); }
+            catch (IOException | RoomError cleanup) { failure.addSuppressed(cleanup); }
+            if (failure instanceof RoomError changed) throw changed;
+            throw LessonStore.storageError();
+        }
     }
 
     private static UUID normalize(byte[] bytes, Path directory, int maxSide) {
@@ -116,7 +125,7 @@ class LessonImages {
                         throw LessonStore.storageError();
                     }
                 }
-                Files.move(temporary, imagePath(directory, id), StandardCopyOption.ATOMIC_MOVE);
+                DurableStorage.install(temporary, imagePath(directory, id));
             } finally {
                 Files.deleteIfExists(temporary);
             }
@@ -165,11 +174,16 @@ class LessonImages {
     }
 
     ImageMetadata metadata(UUID id) {
-        return ImageMetadata.inspect(imagePath(directory, id));
+        return ImageMetadata.inspect(DurableStorage.local(imagePath(directory, id)));
     }
 
     Path get(UUID id) {
         return requireImage(directory, id);
+    }
+
+    /** Loads images that are about to be used together. */
+    void prefetch(java.util.Collection<UUID> ids) {
+        DurableStorage.prefetch(ids.stream().map(id -> imagePath(directory, id)).toList());
     }
 
     boolean exists(UUID id) {
@@ -177,15 +191,15 @@ class LessonImages {
     }
 
     static boolean exists(Path directory, UUID id) {
-        return Files.isRegularFile(imagePath(directory, id), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        return DurableStorage.exists(imagePath(directory, id));
     }
 
     ObjectImageCache.Asset objectImage(UUID id, String fingerprint) {
-        return objectImages.prepare(imagePath(directory, id), fingerprint);
+        return objectImages.prepare(DurableStorage.local(imagePath(directory, id)), fingerprint);
     }
 
     ObjectImageCache.Asset objectImage(UUID id, String fingerprint, boolean generate) {
-        return objectImages.prepare(imagePath(directory, id), fingerprint, generate);
+        return objectImages.prepare(DurableStorage.local(imagePath(directory, id)), fingerprint, generate);
     }
 
     Path derivedObjectImage(String key) {
@@ -245,7 +259,7 @@ class LessonImages {
     }
 
     static Path requireImage(Path directory, UUID id) {
-        Path path = imagePath(directory, id);
+        Path path = DurableStorage.local(imagePath(directory, id));
         if (!Files.isRegularFile(path)) {
             throw new RoomError(NOT_FOUND, "IMAGE_NOT_FOUND");
         }
@@ -253,6 +267,8 @@ class LessonImages {
     }
 
     String fingerprint(UUID id) {
+        String known = DurableStorage.knownSha256(imagePath(directory, id));
+        if (known != null) return known;
         try (var input = Files.newInputStream(get(id))) {
             var digest = MessageDigest.getInstance("SHA-256");
             byte[] bytes = new byte[8192];

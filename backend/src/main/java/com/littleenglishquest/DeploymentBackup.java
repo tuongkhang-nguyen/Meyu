@@ -32,6 +32,7 @@ final class DeploymentBackup implements ApplicationRunner {
     private final DataBackupService backups;
     private final CloudBackupService cloud;
     private final GoogleDriveBackupClient drive;
+    private DurableStorage database;
     private final boolean enabled;
     private final boolean recoveryEnabled;
     private final boolean renderProduction;
@@ -66,6 +67,9 @@ final class DeploymentBackup implements ApplicationRunner {
             && !environment.getProperty("quest.local-development", Boolean.class, false);
         recovery = new Recovery(recoveryEnabled ? "PENDING" : "DISABLED", commit, null, null, null);
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void useDatabase(DurableStorage storage) { database = storage.active() ? storage : null; }
 
     synchronized Job prepare(String target) {
         if (!enabled || !renderProduction || !storage.startupReady() || storage.shuttingDown() || !GoogleDriveBackupClient.gitSha(commit))
@@ -162,9 +166,14 @@ final class DeploymentBackup implements ApplicationRunner {
 
     Recovery recovery() { return recovery; }
     ShutdownIdentity shutdownIdentity() { return shutdownIdentity; }
-    boolean canTrackShutdown() { return shutdownBackups && renderProduction && renderService.matches("srv-[A-Za-z0-9-]{1,60}"); }
+    /** With Supabase every change is already saved, so a shutdown has nothing left to copy. */
+    boolean canTrackShutdown() { return database == null && shutdownBackups && renderProduction && renderService.matches("srv-[A-Za-z0-9-]{1,60}"); }
 
     @Override public void run(ApplicationArguments arguments) {
+        if (database != null) {
+            worker.execute(this::startWithDatabase);
+            return;
+        }
         if (!recoveryEnabled && !canTrackShutdown()) return;
         try {
             if (!renderProduction || !GoogleDriveBackupClient.gitSha(commit))
@@ -176,6 +185,63 @@ final class DeploymentBackup implements ApplicationRunner {
         } catch (Exception failure) {
             if (recoveryEnabled) recovery = new Recovery("FAILED", commit, commit, null, null);
             LOG.error("STARTUP_RECOVERY_FAILED commit={} reason={}", commit, CloudBackupService.failureCode(failure));
+        }
+    }
+
+    /** The site stays closed while Supabase is unreachable. Serving an empty or old copy could lose edits. */
+    private void startWithDatabase() {
+        for (int attempt = 0; !storage.shuttingDown(); attempt++) {
+            try {
+                openDatabase();
+                storage.startupCompleted();
+                acknowledgeHandoff();
+                return;
+            } catch (Exception failure) {
+                String reason = failure instanceof RoomError || failure instanceof GoogleDriveBackupClient.Failure
+                    ? CloudBackupService.failureCode(failure) : failure.getClass().getSimpleName() + ": " + failure.getMessage();
+                LOG.error("STARTUP_DATABASE_FAILED attempt={} reason={}", attempt + 1, reason);
+                try { TimeUnit.SECONDS.sleep(Math.min(60, 5L << Math.min(attempt, 4))); }
+                catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    private void openDatabase() throws Exception {
+        database.connect();
+        boolean handoff = recoveryEnabled && renderProduction && GoogleDriveBackupClient.gitSha(commit);
+        String served = database.productionCommit();
+        // Once this commit has served from the database, a leftover ZIP can only be older than the database.
+        if (handoff && !commit.equals(served)) {
+            var backup = matching(drive.systemFolder(false), commit);
+            // The outgoing server kept its data elsewhere, so the backup taken while it was locked is newer.
+            if (backup != null && backup.state().equals("READY") && !backup.source().equals(served)) {
+                recover();
+                if (!"RESTORED".equals(recovery.state())) throw new RoomError(SERVICE_UNAVAILABLE, "DEPLOYMENT_RECOVERY_CONFIG");
+                database.claimProduction(commit);
+                return;
+            }
+            if (database.empty()) throw new RoomError(SERVICE_UNAVAILABLE, "DATABASE_EMPTY");
+        }
+        if (database.empty() && backups.startupStorage() == DataBackupService.Storage.EXISTING) backups.publishLocalData();
+        else backups.loadFromDatabase();
+        if (handoff && !database.empty()) database.claimProduction(commit);
+    }
+
+    /** Marks the pre-deploy ZIP as used. It is only an extra copy here, so Drive problems do not close the site. */
+    private void acknowledgeHandoff() {
+        if (!recoveryEnabled || !renderProduction || "RESTORED".equals(recovery.state())) return;
+        try {
+            String parent = drive.systemFolder(false);
+            var backup = matching(parent, commit);
+            if (backup != null && backup.state().equals("READY")) backup = drive.markDeployment(parent, backup, "RECOVERED");
+            recovery = new Recovery("DATABASE", commit, commit, backup == null ? null : backup.backupId(), backup == null ? null : backup.fileId());
+            if (backup != null) pruneDeployments(parent, backup);
+        } catch (RuntimeException failure) {
+            recovery = new Recovery("DATABASE", commit, commit, null, null);
+            LOG.warn("Pre-deploy backup could not be marked as used ({})", CloudBackupService.failureCode(failure));
         }
     }
 
@@ -233,6 +299,10 @@ final class DeploymentBackup implements ApplicationRunner {
                 LOG.warn("SHUTDOWN_BACKUP_SKIPPED reason={}", CloudBackupService.failureCode(failure));
             }
         }
+        pruneDeployments(parent, restored);
+    }
+
+    private void pruneDeployments(String parent, GoogleDriveBackupClient.DeploymentArchive restored) {
         try {
             var previous = drive.deploymentHistory(parent).stream().filter(item ->
                 !item.fileId().equals(restored.fileId()) && java.util.Set.of("RECOVERED", "ABORTED").contains(item.state())).toList();

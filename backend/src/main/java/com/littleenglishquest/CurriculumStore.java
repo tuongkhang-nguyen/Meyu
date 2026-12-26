@@ -7,7 +7,6 @@ import static org.springframework.http.HttpStatus.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -200,7 +199,7 @@ class CurriculumStore {
         Book old = get(code);
         if (old.revision() != revision) throw new RoomError(CONFLICT, "CURRICULUM_CHANGED");
         try {
-            Files.delete(path(code));
+            DurableStorage.delete(path(code));
         } catch (IOException failure) {
             throw LessonStore.storageError();
         }
@@ -263,7 +262,7 @@ class CurriculumStore {
             write(assetsFile, new Assets(List.copyOf(items)));
         } catch (RoomError error) {
             try {
-                Files.deleteIfExists(images.get(id));
+                images.removeUncommittedPdfImage(id);
             } catch (IOException | RoomError failure) {
                 error.addSuppressed(failure);
             }
@@ -311,7 +310,7 @@ class CurriculumStore {
             Path temporary = Files.createTempFile(parent, "curriculum-", ".tmp");
             try {
                 Files.write(temporary, json.writeValueAsBytes(value));
-                Files.move(temporary, target.toAbsolutePath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                DurableStorage.install(temporary, target.toAbsolutePath());
             } finally {
                 Files.deleteIfExists(temporary);
             }

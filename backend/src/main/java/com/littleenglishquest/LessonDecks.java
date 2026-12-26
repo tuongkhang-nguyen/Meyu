@@ -82,6 +82,7 @@ class LessonDecks {
         if (mode == GameDeck.Mode.FIND_OBJECTS) {
             var words = new java.util.HashSet<String>();
             var fingerprints = new java.util.HashSet<String>();
+            prefetch(source);
             var playable = new ArrayList<Lesson.Card>();
             var analyses = new HashMap<String, MysteryImage.Analysis>();
             var objectImages = new HashMap<String, FindObjects.PreparedAsset>();
@@ -116,12 +117,7 @@ class LessonDecks {
             var card = source.get(i);
             var picture = card.picture();
             if (picture != null && picture.kind() == Lesson.PictureKind.UPLOAD) {
-                try {
-                    images.get(UUID.fromString(picture.value()));
-                } catch (RoomError error) {
-                    if (!"IMAGE_NOT_FOUND".equals(error.code)) throw error;
-                    picture = null;
-                }
+                if (!images.exists(UUID.fromString(picture.value()))) picture = null;
             }
             if (mode == GameDeck.Mode.GUESS_PICTURE && (picture == null || picture.kind() == Lesson.PictureKind.PLACEHOLDER)) continue;
             if (mode == GameDeck.Mode.WORD_RACE && picture != null && picture.kind() != Lesson.PictureKind.PLACEHOLDER) {
@@ -152,6 +148,7 @@ class LessonDecks {
             ? images.fingerprint(UUID.fromString(picture.value())) : picture.value());
         var deck = GameDeck.build(mode, choiceCount, cards, false).withSourceCards(source).withDefaultImages(allowDefaultImages);
         if (mode != GameDeck.Mode.GUESS_PICTURE) return deck;
+        prefetch(cards);
         var analyses = new HashMap<String, MysteryImage.Analysis>();
         for (Lesson.Card card : cards) {
             var picture = card.picture();
@@ -293,6 +290,12 @@ class LessonDecks {
             issues.add(new Lesson.Issue(index, field, code));
         }
         return SPACES.matcher(value).matches() ? "" : value;
+    }
+
+    private void prefetch(List<Lesson.Card> cards) {
+        images.prefetch(cards.stream().map(Lesson.Card::picture)
+            .filter(picture -> picture != null && picture.kind() == Lesson.PictureKind.UPLOAD)
+            .map(picture -> UUID.fromString(picture.value())).distinct().toList());
     }
 
     static String key(String value) {

@@ -149,7 +149,7 @@ while (( SECONDS < deploy_deadline )); do
     live)
       if recovery=$(call "$MEYU_SECRET" "$meyu/recovery") &&
         jq -e --arg sha "$target" --arg backup "$backup" --arg file "$file" '
-          .state == "RESTORED" and .commit == $sha and .operationId == $sha and .backupId == $backup and .fileId == $file
+          (.state == "RESTORED" or .state == "DATABASE") and .commit == $sha and .operationId == $sha and .backupId == $backup and .fileId == $file
         ' <<< "$recovery" >/dev/null &&
         curl --silent --show-error --fail --max-time 30 "$MEYU_URL/healthz" >/dev/null; then
         echo "The tested commit is ready and restored the verified deployment backup."

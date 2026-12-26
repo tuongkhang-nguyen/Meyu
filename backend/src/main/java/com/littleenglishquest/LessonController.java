@@ -206,6 +206,7 @@ class LessonController {
     @PostMapping("/images/mystery-quality")
     ResponseEntity<Map<UUID, ImageQuality>> mysteryQuality(HttpServletRequest request, @RequestBody ImageQualityRequest body) {
         requireTeacherMutation(request);
+        images.prefetch(imageIds(body));
         var result = new java.util.LinkedHashMap<UUID, ImageQuality>();
         imageIds(body).forEach(id -> {
             var analysis = images.mysteryAnalysis(id);
@@ -218,6 +219,7 @@ class LessonController {
     @PostMapping("/images/objects")
     ResponseEntity<Map<UUID, ObjectImageCache.Asset>> objectImages(HttpServletRequest request, @RequestBody ImageQualityRequest body) {
         requireTeacherMutation(request);
+        images.prefetch(imageIds(body));
         var result = new java.util.LinkedHashMap<UUID, ObjectImageCache.Asset>();
         for (UUID id : imageIds(body)) {
             try {
@@ -258,6 +260,7 @@ class LessonController {
         if (ids.isEmpty() || ids.size() > 40 || ids.stream().anyMatch(java.util.Objects::isNull)) {
             throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
         }
+        images.prefetch(ids);
         var result = new java.util.LinkedHashMap<UUID, ImageMetadata>();
         ids.stream().distinct().forEach(id -> result.put(id, images.metadata(id)));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);

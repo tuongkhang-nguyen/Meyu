@@ -6,7 +6,6 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.text.Normalizer;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,7 +50,7 @@ class WebsiteSettingsStore {
             Path temporary = Files.createTempFile(root, "website-settings-", ".tmp");
             try {
                 Files.write(temporary, json.writeValueAsBytes(next));
-                Files.move(temporary, settings, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                DurableStorage.install(temporary, settings);
             } finally {
                 Files.deleteIfExists(temporary);
             }
@@ -127,7 +126,7 @@ class WebsiteSettingsStore {
         String name = text(brand.name(), 64);
         boolean legacy = WebsiteSettings.LEGACY_BRAND_NAME.equalsIgnoreCase(name);
         UUID logoId = legacy ? null : brand.logoId();
-        if (logoId != null && !Files.isRegularFile(LessonImages.imagePath(logos, logoId))) {
+        if (logoId != null && !LessonImages.exists(logos, logoId)) {
             throw invalid("WEBSITE_LOGO_INVALID");
         }
         String welcome = text(brand.welcome(), 110);

@@ -95,6 +95,7 @@ final class DataBackupService {
     private CloudSnapshot prepareCloudSnapshot(String generation, boolean deployment, long deadline) {
         return privileged(check -> {
             requireHealthy();
+            fetchImages();
             return exclusive(deadline, () -> {
                 boolean shutdown = deadline != 0;
                 if (!shutdown && maintenance.shuttingDown()) throw busy();
@@ -210,9 +211,56 @@ final class DataBackupService {
     Status status() {
         return privileged(check -> {
             if (maintenance.recoveryRequired()) return status(null, true);
-            return exclusive(() -> status(archive.inspect(maintenance.root,
-                archive.inventory(maintenance.root, check), false, check), false));
+            return exclusive(() -> {
+                var counts = archive.inspect(maintenance.root, archive.inventory(maintenance.root, check), false, check);
+                var database = DurableStorage.of(maintenance.root);
+                if (database != null) {
+                    var absent = database.absent();
+                    counts = new DataBackupArchive.Counts(counts.curriculumCount(), counts.lessonCount(), counts.vocabularyCount(),
+                        counts.imageCount() + absent.images(), counts.totalUncompressedBytes() + absent.bytes());
+                }
+                return status(counts, false);
+            });
         });
+    }
+
+    /** With Supabase the disk only holds the images used so far, but a ZIP must contain all of them. */
+    private void fetchImages() throws IOException {
+        var database = DurableStorage.of(maintenance.root);
+        if (database != null) database.fetchEverything();
+    }
+
+    /** Fills an empty Supabase project from the data already in this directory. */
+    void publishLocalData() {
+        privileged(check -> exclusive(() -> {
+            requireHealthy();
+            var paths = archive.inventory(maintenance.root, check);
+            archive.inspect(maintenance.root, paths, true, check);
+            DurableStorage.of(maintenance.root).replaceAll(paths);
+            return null;
+        }));
+    }
+
+    void loadFromDatabase() {
+        privileged(check -> exclusive(() -> {
+            loadLocked();
+            return null;
+        }));
+    }
+
+    private void loadLocked() throws IOException {
+        try { DurableStorage.of(maintenance.root).load(); }
+        catch (java.sql.SQLException failure) { throw new IOException("Supabase database unavailable"); }
+        maintenance.rotateGeneration();
+        invalidateCaches();
+    }
+
+    @Scheduled(fixedDelay = 2_000)
+    void reloadIfChangedElsewhere() {
+        var database = DurableStorage.of(maintenance.root);
+        if (database == null || !database.stale()) return;
+        try { loadFromDatabase(); }
+        catch (RoomError retryLater) { LOG.warn("Meyu could not reload the Supabase data yet ({})", retryLater.code); }
     }
 
     private Status status(DataBackupArchive.Counts counts, boolean recovery) {
@@ -226,6 +274,7 @@ final class DataBackupService {
                 if (!download.owner().equals(owner)) throw busy();
                 return downloadInfo(download);
             }
+            fetchImages();
             return exclusive(() -> {
                 Path directory = Files.createTempDirectory(maintenance.work, "download-");
                 try {
@@ -339,6 +388,12 @@ final class DataBackupService {
         Path stage = ticket.path().resolve("data");
         var recorded = recordedSettings(stage);
         var previous = recorded.complete() ? null : savedSettings();
+        var database = DurableStorage.of(maintenance.root);
+        if (database != null) {
+            if (previous != null && previous.branding().logoId() != null)
+                DurableStorage.local(LessonImages.imagePath(maintenance.root.resolve("website-logos"), previous.branding().logoId()));
+            database.replacing(true);
+        }
         Path tx = Files.createDirectory(maintenance.transaction);
         try {
             Path old = Files.createDirectory(tx.resolve("old"));
@@ -357,6 +412,8 @@ final class DataBackupService {
             WebsiteSettings restored = previous == null ? settings.get()
                 : settings.keepMissing(previous, old.resolve("website-logos"), recorded);
             check.run();
+            // Last step that can fail: until here a rollback leaves both the disk and Supabase as they were.
+            if (database != null) database.replaceAll(archive.inventory(maintenance.root, check));
             Files.createFile(tx.resolve("committed"));
             try { retireTransaction(); }
             catch (IOException failure) { throw recoveryError(); }
@@ -370,6 +427,8 @@ final class DataBackupService {
                 throw recoveryError();
             }
             throw new RoomError(INTERNAL_SERVER_ERROR, "BACKUP_ROLLED_BACK");
+        } finally {
+            if (database != null) database.replacing(false);
         }
     }
 

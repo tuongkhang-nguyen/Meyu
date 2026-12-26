@@ -5,7 +5,6 @@ import static org.springframework.http.HttpStatus.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -115,7 +114,7 @@ class LessonStore {
     synchronized void delete(UUID id, Long revision) {
         requireRevision(id, revision);
         try {
-            if (!Files.deleteIfExists(lessonPath(id))) {
+            if (!DurableStorage.delete(lessonPath(id))) {
                 throw new RoomError(NOT_FOUND, "LESSON_NOT_FOUND");
             }
         } catch (IOException exception) {
@@ -147,8 +146,7 @@ class LessonStore {
             Path temporary = Files.createTempFile(directory, "lesson-", ".tmp");
             try {
                 Files.write(temporary, json.writeValueAsBytes(lesson));
-                Files.move(temporary, lessonPath(lesson.id()), StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
+                DurableStorage.install(temporary, lessonPath(lesson.id()));
             } finally {
                 Files.deleteIfExists(temporary);
             }
