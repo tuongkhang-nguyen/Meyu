@@ -47,9 +47,19 @@ Kiểm tra bài học, ảnh, theme. Log có `STARTUP_RECOVERY_SUCCESS`. Sửa m
 - Phòng đang chơi và phiên đăng nhập vẫn nằm trong RAM và mất khi Render khởi động lại.
 - Đừng sửa trực tiếp các bảng `meyu_runtime` hoặc tệp trong `runtime/` của bucket.
 
+## Tự giữ project hoạt động
+
+Workflow **Keep Meyu ready** chạy mỗi 6 giờ. Nó mở Meyu để Meyu đọc database. Nếu project đã tạm dừng, nó gọi Supabase để khôi phục rồi đợi web sẵn sàng. Workflow không deploy và không ghi dữ liệu.
+
+1. Supabase → **Account → Access Tokens**: tạo token cho Meyu. Đặt hạn dài nhất có thể và ghi lại ngày hết hạn.
+2. GitHub → **Settings → Secrets and variables → Actions**: tạo **Repository secret** `SUPABASE_ACCESS_TOKEN`, và **Repository variable** `SUPABASE_PROJECT_REF` là phần `<ref>` trong `https://<ref>.supabase.co`.
+3. **Actions → Keep Meyu ready → Run workflow**. Log đúng có `Supabase project is active.` và `Meyu is ready.`
+
+Token này quản lý được tài khoản Supabase, chỉ lưu trong GitHub secret. Thiếu token thì workflow vẫn giữ Meyu hoạt động, nhưng không tự khôi phục được. GitHub gửi email khi workflow lỗi.
+
 ## Giới hạn gói Free
 
-- Project tạm dừng sau khoảng một tuần không hoạt động. Khi đó web không mở được. Vào dashboard và chọn **Restore project**.
+- Project tạm dừng sau khoảng một tuần ít hoạt động. Workflow **Keep Meyu ready** ngăn việc này và tự khôi phục. Nếu workflow báo lỗi, vào dashboard và chọn **Restore project**.
 - Storage 1 GB, database 500 MB, băng thông 5 GB mỗi tháng. Dữ liệu tháng 12/2026 có khoảng 63 MB ảnh. Ảnh chỉ tải về Render khi được xem. Mỗi lần tạo ZIP hoặc deploy cần tải các ảnh chưa có trên ổ đĩa, tối đa khoảng 63 MB.
 - Gói Free không có bản sao lưu database để tải về. Tiếp tục giữ ZIP của Meyu.
 - Ảnh đã xóa hoặc bị thay khi khôi phục ZIP vẫn còn trong bucket.

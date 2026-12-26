@@ -7,7 +7,7 @@ Lập ngày 25/12/2026 sau khi đo project trên cấu hình 512 MB RAM. Render 
 | 1 | Giới hạn bộ nhớ khi xử lý ảnh và PDF, tăng heap | Đã làm |
 | 2 | Cache ảnh và file tĩnh, nén hình và nhạc của Adventure | Đã làm |
 | 3 | Khôi phục từ bản sao lưu cũ hơn khi bản lúc tắt máy bị thiếu hoặc hỏng | Đã làm |
-| 4 | Chuyển dữ liệu sang PostgreSQL và Storage của Supabase | Code xong, chờ cấu hình project và chuyển production |
+| 4 | Chuyển dữ liệu sang PostgreSQL và Storage của Supabase | Đã chuyển production ngày 26/12/2026 |
 
 ## Bước 1: bộ nhớ
 
