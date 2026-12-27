@@ -33,7 +33,7 @@ class CurriculumController {
     record PlayRequest(Curriculum.Selection selection, GameDeck.Mode mode, int choiceCount, String teacherName,
                        boolean introduceWords, Boolean autoReview, boolean oneToOne, MissingLetters.Settings letters,
                        Boolean allowDefaultImages, MysteryGame.Settings mystery, FindObjects.Settings findObjects, LuckyWheel.Settings wheel,
-                       SentenceBuilder.Settings sentence, Integer raceQuestions, WordRace.Settings raceSettings, Boolean autoReveal) {}
+                       SentenceBuilder.Settings sentence, Integer raceQuestions, WordRace.Settings raceSettings, Boolean autoReveal, List<UUID> pupilIds) {}
 
     private final TeacherSessions teachers;
     private final CurriculumStore curricula;
@@ -176,7 +176,7 @@ class CurriculumController {
         }
         return created(rooms.create(teacher, new RoomService.GameSetup(game.deck().withMysterySettings(body.mystery()).withFindSettings(body.findObjects())
             .withWheelSettings(body.wheel()), game.lessonName(), game.introduceWords(), body.selection(), body.choiceCount(),
-            body.raceQuestions(), body.autoReveal()), body.teacherName(), body.oneToOne() || body.mode() == GameDeck.Mode.WORD_RACE, !site.reduceMotion(), site.look(), site.sound()));
+            body.raceQuestions(), body.autoReveal()), body.teacherName(), body.oneToOne() || body.mode() == GameDeck.Mode.WORD_RACE, !site.reduceMotion(), site.look(), site.sound(), body.pupilIds()));
     }
 
     private String requireMutation(HttpServletRequest request) {

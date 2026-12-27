@@ -37,7 +37,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 final class DataBackupArchive {
-    static final List<String> ROOTS = List.of("curricula", "lessons", "images", "website-logos",
+    static final List<String> ROOTS = List.of("curricula", "lessons", "images", "website-logos", "pupils",
         "curriculum-images.json", "website-settings.json");
     private static final String MANIFEST = "manifest.json";
     private static final String APPLICATION = "Meyu";
@@ -48,7 +48,7 @@ final class DataBackupArchive {
     private static final int MAX_IMAGE = 64 * 1024 * 1024;
     private static final String ID = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
     private static final Pattern VALID_PATH = Pattern.compile(
-        "curricula/book-[a-z0-9][a-z0-9_-]{0,79}\\.json|lessons/" + ID + "\\.json|(?:images|website-logos)/" + ID + "\\.png");
+        "curricula/book-[a-z0-9][a-z0-9_-]{0,79}\\.json|(?:lessons|pupils)/" + ID + "\\.json|(?:images|website-logos)/" + ID + "\\.png");
 
     record Counts(long curriculumCount, long lessonCount, long vocabularyCount, long imageCount, long totalUncompressedBytes) {}
     record Entry(String path, long size, String sha256) {}
@@ -255,6 +255,11 @@ final class DataBackupArchive {
                 }
                 lessons++;
                 words += lesson.draft().cards().size();
+            } else if (path.startsWith("pupils/")) {
+                var pupil = read(file, Pupil.class);
+                try {
+                    if (!path.equals("pupils/" + Pupil.validate(pupil).id() + ".json")) throw invalid();
+                } catch (RoomError failure) { throw invalid(); }
             } else if (path.equals("website-settings.json") && validate) {
                 var settings = read(file, WebsiteSettings.class);
                 try { WebsiteSettingsStore.validate(settings, root.resolve("website-logos")); }

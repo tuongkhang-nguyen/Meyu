@@ -13,7 +13,7 @@ interface RoomView {
                     RoundTiming timing, Instant expiresAt, boolean canExtend, boolean teacherSpeaking, long pauseVersion,
                     int capacity, boolean prefer3d, WebsiteSettings.Look appearance, WebsiteSettings.Sound sound, MissingLetters.Settings lettersSettings,
                     Integer sourceCardCount, boolean usingDefaultImages, MysteryGame.Settings mysterySettings,
-                    String curriculumTitle, Race race) {}
+                    String curriculumTitle, Race race, boolean spaceOpen) {}
     record Race(UUID pupilId, String questionType, double progress, List<String> masteredQuestions,
                 List<String> reviewQuestions, List<String> unfinishedQuestions, boolean complete, int requestedQuestions,
                 UUID questionId, List<WordRace.ReviewItem> reviewItems, String revealedText, AdventureRace.View adventure,
@@ -44,7 +44,10 @@ interface RoomView {
                         List<Integer> order, List<Integer> manualOpened, String speaker, boolean self) {}
     record Player(UUID id, String avatar, String name, String selection, String selectedWord, Boolean correct,
                   Boolean spokenReady, Boolean speakingMark, MissingLetters.View letters,
-                  RoomRewards.View rewards) {}
+                  RoomRewards.View rewards, Savings savings) {}
+    /** Stars the child keeps between lessons. Only for a child the teacher chose for this room. */
+    record Savings(UUID pupilId, int wallet, String wish) {}
+    record Seat(UUID id, String avatar, String name, boolean taken) {}
     record AvatarStatus(UUID id, String avatar, boolean submitted) {}
     record Classmate(UUID id, String avatar, String name) {}
     record Classroom(UUID selfId, List<Classmate> members) {}
@@ -92,14 +95,15 @@ interface RoomView {
     record Relay(RelayStage stage, RelayPerson finder, RelayPerson receiver, boolean canAct,
                  RelayTile carried, List<RelaySlot> slots) {}
 
-    record Guest(RoomInfo room, List<String> avatars, boolean full, String reason) implements RoomView {
+    /** With seats, the teacher already chose the children and a guest only picks their own one. */
+    record Guest(RoomInfo room, List<String> avatars, boolean full, String reason, List<Seat> seats) implements RoomView {
         public String getRole() { return "guest"; }
     }
 
     record Teacher(RoomInfo room, Round round, String prompt, String answer,
                    List<Player> players, String lessonName, Intro intro, Boolean roundPassed,
                    Report report, List<FinishedGame> pastGames, Relay relay, UUID invitedSpeakerId,
-                   AdventureLearning.Summary learningSummary, RevealedCard revealedCard) implements RoomView {
+                   AdventureLearning.Summary learningSummary, RevealedCard revealedCard, List<Seat> seats) implements RoomView {
         public String getRole() { return "teacher"; }
     }
 
@@ -108,7 +112,7 @@ interface RoomView {
                  String answerWord, Boolean correct, List<String> avatars, Intro intro,
                  List<AvatarStatus> readiness, Boolean spokenReady, ChildResult result, Relay relay,
                  Classroom classroom, SpeakingTurn speakingTurn,
-                 RoomRewards.View rewards, AdventureLearning.Victory victorySummary) implements RoomView {
+                 RoomRewards.View rewards, AdventureLearning.Victory victorySummary, Savings savings) implements RoomView {
         public String getRole() { return "child"; }
     }
 

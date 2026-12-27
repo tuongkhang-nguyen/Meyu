@@ -845,7 +845,7 @@ class RoomServiceTest {
         assertThat(replay.room().gameId()).isNotEqualTo(game);
         assertThat(replay.room().race().progress()).isZero();
         assertThat(replay.players().getFirst().rewards().gameStars()).isZero();
-        assertThat(replay.players().getFirst().rewards().sessionStars()).isEqualTo(missed.rewards().sessionStars());
+        assertThat(replay.players().getFirst().rewards().sessionStars()).isEqualTo(missed.rewards().sessionStars() + RoomRewards.POLICY.finishStars());
     }
 
     @ParameterizedTest
@@ -920,15 +920,15 @@ class RoomServiceTest {
         assertThat(picked.answer()).isNull();
         assertThat(picked.rewards().sessionStars()).isEqualTo(1);
         var wrongReveal = reveal(code, round);
-        assertThat(wrongReveal.players().getFirst().rewards().sessionStars()).isEqualTo(2);
+        assertThat(wrongReveal.players().getFirst().rewards().sessionStars()).isEqualTo(1);
         var retry = ((RoomView.Teacher) rooms.command(code, "teacher", RETRY, round.roundId(), round.attemptId())).round();
         rooms.choose(code, "an", retry.roundId(), retry.attemptId(), answer);
         assertThat(((RoomView.Child) rooms.snapshot(code, "an")).rewards().sessionStars()).isEqualTo(1);
         var published = reveal(code, retry);
-        assertThat(published.players().getFirst().rewards()).isEqualTo(new RoomRewards.View(10, 2, 3, 1, 1, 1, 1, 1));
+        assertThat(published.players().getFirst().rewards()).isEqualTo(new RoomRewards.View(10, 1, 2, 1, 0, 0, 1, 1));
         assertThat(reveal(code, retry)).isEqualTo(published);
         var next = next(code, published);
-        assertThat(next.players().getFirst().rewards()).isEqualTo(new RoomRewards.View(10, 2, 3, 1, 1, 1, 1, 1));
+        assertThat(next.players().getFirst().rewards()).isEqualTo(new RoomRewards.View(10, 1, 2, 1, 0, 0, 1, 1));
         assertThat(next.players().getLast().rewards().sessionStars()).isZero();
     }
 
@@ -973,9 +973,9 @@ class RoomServiceTest {
             var last = (RoomView.Child) rooms.choose(code, "wrong", round.roundId(), round.attemptId(), other);
             assertThat(last.room().state()).isEqualTo(autoReveal ? ROUND_REVEALED : ROUND_OPEN);
             var published = reveal(code, round);
-            assertThat(published.players()).extracting(player -> player.rewards().gameStars()).containsExactly(2, 1);
+            assertThat(published.players()).extracting(player -> player.rewards().gameStars()).containsExactly(2, 0);
             var next = next(code, published);
-            assertThat(next.players()).extracting(player -> player.rewards().gameStars()).containsExactly(2, 1);
+            assertThat(next.players()).extracting(player -> player.rewards().gameStars()).containsExactly(2, 0);
             assertThat(next.players()).extracting(player -> player.rewards().score()).containsExactly(10, 0);
         }
     }
@@ -1054,7 +1054,7 @@ class RoomServiceTest {
             LuckyWheel.Mark.SKIPPED, nextPupil.round().wheel().controlId());
         var finished = (RoomView.Teacher) rooms.command(code, "teacher", NEXT, next.round().roundId(), next.round().attemptId(), null, null, gameId);
         assertThat(finished.report().wheel().counts()).isEqualTo(new LuckyWheel.Counts(1, 0, 0, 1));
-        assertThat(finished.players()).extracting(player -> player.rewards().gameStars()).containsExactly(2, 0);
+        assertThat(finished.players()).extracting(player -> player.rewards().gameStars()).containsExactly(5, 4);
         var replay = (RoomView.Teacher) rooms.command(code, "teacher", WHEEL_REPLAY, null, null, null, null, gameId);
         assertThat(replay.room().gameId()).isNotEqualTo(gameId);
         assertThat(replay.round().wheel().wheelId()).isNotEqualTo(same.wheelId());
@@ -1093,7 +1093,7 @@ class RoomServiceTest {
             assertThat(choice.round().findObjects().target()).isEqualTo(controlled ? null : target);
             assertThat(((RoomView.Child) rooms.snapshot(code, "bao")).round().findObjects().target()).isNull();
             assertThat(choice.round().findObjects().self().correct()).isEqualTo(controlled ? null : false);
-            assertThat(choice.rewards().sessionStars()).isEqualTo(controlled ? 0 : 1);
+            assertThat(choice.rewards().sessionStars()).isZero();
             var repeated = (RoomView.Child) rooms.choose(code, "an", question.roundId(), question.attemptId(), wrong, null, 0, run);
             assertThat(repeated.room().revision()).isEqualTo(choice.room().revision());
             assertError("FIND_ALREADY_ANSWERED", () -> rooms.choose(code, "an", question.roundId(), question.attemptId(), target, null, 1, run));
@@ -1114,7 +1114,7 @@ class RoomServiceTest {
             var next = (RoomView.Teacher) rooms.command(code, "teacher", NEXT, question.roundId(), question.attemptId(), null, null, run);
             assertThat(next.round().number()).isEqualTo(2);
             assertThat(next.room().stars()).isZero();
-            assertThat(next.players()).extracting(player -> player.rewards().gameStars()).containsExactly(1, 1);
+            assertThat(next.players()).extracting(player -> player.rewards().gameStars()).containsExactly(0, 0);
             rooms.command(code, "teacher", SKIP_ROUND, next.round().roundId(), next.round().attemptId(), null, null, run);
             var result = (RoomView.Child) rooms.snapshot(code, "an");
             assertThat(result.result().findSummary()).isEqualTo(new RoomView.FindSummary(0, 1, 0, 1, 1));
@@ -1177,7 +1177,7 @@ class RoomServiceTest {
                 }
                 assertThat(feedback.round().mystery().clock().phase()).isEqualTo(MysteryGame.Phase.FEEDBACK);
                 assertThat(feedback.round().mystery().response().selectionCorrect()).isFalse();
-                assertThat(feedback.rewards().sessionStars()).isEqualTo(1);
+                assertThat(feedback.rewards().sessionStars()).isZero();
                 var duplicate = (RoomView.Child) rooms.mysteryAnswer(code, "child", game.gameId(), ready.roundId(), ready.attemptId(), version, right.id());
                 assertThat(duplicate.room().revision()).isEqualTo(feedback.room().revision());
                 clock.advance(Duration.ofMillis(750));
@@ -1198,8 +1198,8 @@ class RoomServiceTest {
                     correct = (RoomView.Child) rooms.snapshot(code, "child");
                 }
                 assertThat(correct.room().state()).isEqualTo(ROUND_REVEALED);
-                assertThat(correct.rewards().gameStars()).isEqualTo(2);
-                assertThat(((RoomView.Child) rooms.snapshot(code, "other")).rewards().gameStars()).isZero();
+                assertThat(correct.rewards().gameStars()).isEqualTo(RoomRewards.POLICY.fixedStars());
+                assertThat(((RoomView.Child) rooms.snapshot(code, "other")).rewards().gameStars()).isEqualTo(RoomRewards.POLICY.cheerStars());
                 assertThat(correct.round().mystery().response().method()).isEqualTo(mode == MysteryGame.AnswerMode.HYBRID
                     ? MysteryGame.Method.HINT : MysteryGame.Method.CHOICE);
             }
@@ -1471,7 +1471,7 @@ class RoomServiceTest {
         var finishedMoved = (RoomView.Child) rooms.rejoin(code, "last-browser", finishedTicket.code());
         assertThat(finishedMoved.result()).isEqualTo(finished.result());
         assertThat(finishedMoved.rewards()).isEqualTo(finished.rewards());
-        assertThat(finishedMoved.rewards().sessionStars()).isEqualTo(2);
+        assertThat(finishedMoved.rewards().sessionStars()).isEqualTo(2 + RoomRewards.POLICY.finishStars());
         assertThat(finishedMoved.result().correctCount()).isOne();
     }
 
@@ -2091,7 +2091,7 @@ class RoomServiceTest {
         assertThat(lobby.room().submittedCount()).isZero();
         assertThat(lobby.players()).extracting(RoomView.Player::id).containsExactlyElementsOf(
             finished.players().stream().map(RoomView.Player::id).toList());
-        assertThat(lobby.players()).extracting(player -> player.rewards().sessionStars()).containsExactly(2, 1);
+        assertThat(lobby.players()).extracting(player -> player.rewards().sessionStars()).containsExactly(5, 3);
         assertThat(lobby.players()).allSatisfy(player -> assertThat(player.rewards().gameStars()).isZero());
         assertThat(lobby.pastGames()).singleElement().satisfies(game -> assertThat(game.report()).isEqualTo(finished.report()));
         assertThat(rooms.reviewLesson(code, "teacher", gameId).cards()).extracting(Lesson.Card::word).containsExactly(farmCard(second).word());
@@ -2109,7 +2109,7 @@ class RoomServiceTest {
         var newFinished = (RoomView.Teacher) rooms.command(code, "teacher", SKIP_ROUND,
             newLast.round().roundId(), newLast.round().attemptId());
         assertThat(newFinished.report().players()).extracting(RoomView.PlayerResult::firstCorrect).containsExactly(0, 1);
-        assertThat(newFinished.players()).extracting(player -> player.rewards().sessionStars()).containsExactly(2, 3);
+        assertThat(newFinished.players()).extracting(player -> player.rewards().sessionStars()).containsExactly(8, 8);
     }
 
     @Test

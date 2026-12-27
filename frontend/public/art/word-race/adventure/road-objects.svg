@@ -75,10 +75,11 @@
   <g transform="translate(0 240)">
     <ellipse cx="60" cy="107" rx="43" ry="9" fill="url(#shadow)"/>
     <circle cx="60" cy="61" r="57" fill="url(#glow)"/>
-    <use href="#star" transform="translate(2 5)" fill="#c77928" stroke="#9b5b25" stroke-width="2"/>
-    <use href="#star" fill="url(#gold)" stroke="#fff3ad" stroke-width="2.2"/>
-    <path d="m60 29 10 24 25 1-21 4-14 24V54L42 51Z" fill="#fff1a0"/>
-    <path d="m25 49 23-2 10-21" fill="none" stroke="#fffde2" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="62" cy="66" r="42" fill="#c77928" stroke="#9b5b25" stroke-width="2"/>
+    <circle cx="60" cy="61" r="42" fill="url(#gold)" stroke="#fff3ad" stroke-width="2.2"/>
+    <circle cx="60" cy="61" r="29" fill="none" stroke="#c77928" stroke-width="4"/>
+    <path d="M60 46v30" fill="none" stroke="#b5691f" stroke-width="9" stroke-linecap="round"/>
+    <path d="M29 48q8-17 26-20" fill="none" stroke="#fffde2" stroke-width="4" stroke-linecap="round"/>
     <path d="m95 21 3 6 7 3-7 3-3 6-3-6-7-3 7-3Z" fill="#fff9c5"/>
   </g>
   <g transform="translate(120 240)">

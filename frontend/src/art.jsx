@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { isKidAvatar, kidPicture, kidView } from './kid-avatar.js'
 
 export const animalNames = {
   rabbit: 'Thỏ', duck: 'Vịt', cow: 'Bò', pig: 'Heo',
@@ -25,7 +26,7 @@ export const avatarCategories = [
   } },
 ]
 const extraAvatars = Object.assign({}, ...avatarCategories.map(category => category.characters))
-export const avatarName = id => animalNames[id] ?? extraAvatars[id] ?? 'Nhân vật'
+export const avatarName = id => isKidAvatar(id) ? 'Bé' : animalNames[id] ?? extraAvatars[id] ?? 'Nhân vật'
 
 export function participantName({ name, avatar }) {
   return name || 'Bạn ' + avatarName(avatar)
@@ -39,6 +40,9 @@ export function participantLabels(players) {
 export const animalArt = { rabbit: 'a1', duck: 'a2', cow: 'a3', pig: 'a4', sheep: 'a5', chick: 'a6', horse: 'a7', goat: 'a8' }
 
 export function Animal({ animal, className = '' }) {
+  if (isKidAvatar(animal)) return <svg className={className} viewBox={kidView.join(' ')} aria-hidden="true">
+    <image href={kidPicture(animal)} x={kidView[0]} y={kidView[1]} width={kidView[2]} height={kidView[3]} />
+  </svg>
   return <svg className={className} viewBox="0 0 120 120" aria-hidden="true">
     <use href={Object.hasOwn(extraAvatars, animal)
       ? '/art/avatars.svg#' + animal : '/art/animals.svg#' + (animalArt[animal] ?? animal)} />

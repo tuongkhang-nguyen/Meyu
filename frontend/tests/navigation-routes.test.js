@@ -12,11 +12,12 @@ test('active navigation follows deep links, aliases, legacy redirects and traili
     ['/lessons?view=games&game=WORD_RACE', 'games'], ['/vocabulary?view=study&source=lessons', 'study'],
     ['/lessons?view=curricula&start=1', 'study'], ['/lessons?view=curricula&games=1', 'games'],
     ['/lessons?view=curricula&games=1&book=english', 'study'], ['/website-settings/', 'settings'],
+    ['/lessons?view=world', 'world'],
   ]
   for (const [url, section] of routes) assert.equal(workspaceRoute(url)?.section, section, url)
   assert.equal(workspaceRoute('/join/ABCDEFGH'), null)
   assert.equal(workspaceRoute('/api/lessons'), null)
-  assert.equal(new Set(workspaceLinks.map(item => item.section)).size, 5)
+  assert.equal(new Set(workspaceLinks.map(item => item.section)).size, 6)
 })
 
 test('only supported local workspace and teacher room links are intercepted', () => {

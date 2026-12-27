@@ -4,6 +4,7 @@ import { RewardMedal } from './reward-art.jsx'
 import { Picture } from './play.jsx'
 import { RelayBoard } from './relay.jsx'
 import { LuckyWheelSummary } from './lucky-wheel.jsx'
+import { SavingsGoal } from './savings-goal.jsx'
 import './child-results.css'
 
 function MissedQuestions({ questions, room }) {
@@ -60,7 +61,12 @@ export function ChildResults({ view, animate, onLobby }) {
           <dt>Điểm của con</dt>
           <dd>{score}</dd>
         </div>}
+        {view.savings && <div>
+          <dt>Ví của con</dt>
+          <dd><RewardMedal />{view.savings.wallet}</dd>
+        </div>}
       </dl>}
+      <SavingsGoal savings={view.savings} avatar={view.avatar} />
       <button type="button" className="button primary student-completion-return" onClick={onLobby}>
         <Icon name="arrow" /> Về phòng chờ
       </button>

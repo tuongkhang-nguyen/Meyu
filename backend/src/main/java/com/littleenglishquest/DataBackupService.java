@@ -58,6 +58,7 @@ final class DataBackupService {
     private final CurriculumPdfImports imports;
     private final WebsiteSettingsStore settings;
     private final LessonImages images;
+    private final PupilStore pupils;
     private final Clock clock;
     private final long maxCompressed;
     private final long maxUncompressed;
@@ -133,7 +134,7 @@ final class DataBackupService {
     }
 
     DataBackupService(DataMaintenance maintenance, JsonMapper json, RoomService rooms, CurriculumPdfImports imports,
-                      WebsiteSettingsStore settings, LessonImages images, Clock clock,
+                      WebsiteSettingsStore settings, LessonImages images, PupilStore pupils, Clock clock,
                       @Value("${quest.backup.max-archive-bytes}") long maxCompressed,
                       @Value("${quest.backup.max-uncompressed-bytes}") long maxUncompressed,
                       @Value("${quest.backup.max-entries}") int maxEntries,
@@ -149,6 +150,7 @@ final class DataBackupService {
         this.imports = imports;
         this.settings = settings;
         this.images = images;
+        this.pupils = pupils;
         this.clock = clock;
         this.maxCompressed = maxCompressed;
         this.maxUncompressed = maxUncompressed;
@@ -332,6 +334,8 @@ final class DataBackupService {
                     warnings.add("Bản sao lưu được tạo trên phiên bản Meyu khác. Định dạng vẫn tương thích.");
                 if (!recordedSettings(stage).complete())
                     warnings.add("Bản sao lưu này thiếu một số cài đặt website. Meyu sẽ giữ cài đặt hiện tại cho phần còn thiếu.");
+                if (!recordsPupils(manifest) && archive.inventory(maintenance.root, check).stream().anyMatch(path -> path.startsWith("pupils/")))
+                    warnings.add("Bản sao lưu này chưa có hồ sơ của các bé. Meyu sẽ giữ hồ sơ và sao hiện tại.");
                 return new Preview(preview.token(), name, manifest.createdAt(), manifest.applicationVersion(),
                     preview.expiresAt(), manifest.counts(), true, List.copyOf(warnings));
             } finally {
@@ -378,6 +382,22 @@ final class DataBackupService {
             sound.hasNonNull("effects") && sound.hasNonNull("music") && sound.hasNonNull("rewardMotion"));
     }
 
+    private static boolean recordsPupils(DataBackupArchive.Manifest manifest) {
+        return manifest.files().stream().anyMatch(file -> file.path().startsWith("pupils/"));
+    }
+
+    /** A ZIP from before the children had profiles must not erase what they earned. Copies, so a rollback still finds the originals. */
+    private static void keepPupils(Path previous, Path target, Runnable check) throws IOException {
+        if (!Files.isDirectory(previous, NOFOLLOW_LINKS)) return;
+        Files.createDirectories(target);
+        try (var files = Files.list(previous)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                check.run();
+                if (file.getFileName().toString().endsWith(".json")) Files.copy(file, target.resolve(file.getFileName()));
+            }
+        }
+    }
+
     private WebsiteSettings savedSettings() {
         if (Files.notExists(maintenance.root.resolve("website-settings.json"), NOFOLLOW_LINKS)) return null;
         try { return settings.get(); }
@@ -407,6 +427,7 @@ final class DataBackupService {
                 check.run();
                 moveIfPresent(stage.resolve(name), maintenance.root.resolve(name));
             }
+            if (!recordsPupils(ticket.manifest())) keepPupils(old.resolve("pupils"), maintenance.root.resolve("pupils"), check);
             archive.verifyInstalled(maintenance.root, ticket.manifest(), check);
             invalidateCaches();
             WebsiteSettings restored = previous == null ? settings.get()
@@ -474,6 +495,7 @@ final class DataBackupService {
     private void invalidateCaches() {
         settings.invalidate();
         images.invalidateAnalysis();
+        pupils.invalidate();
     }
 
     private static List<String> replacementRoots() {

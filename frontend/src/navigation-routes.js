@@ -16,6 +16,7 @@ export function workspaceRoute(url) {
     return { section: 'study', label: 'Bắt đầu buổi học' }
   if (view === 'curricula') return { section: 'curricula', label: 'Giáo trình' }
   if (view === 'games') return { section: 'games', label: 'Trò chơi', game: params.get('game') }
+  if (view === 'world') return { section: 'world', label: 'Không gian của bé' }
   return { section: 'lessons', label: 'Thư viện bài học' }
 }
 
@@ -24,6 +25,7 @@ export const workspaceLinks = [
   { section: 'curricula', href: curriculumPath, label: 'Giáo trình', icon: 'book', description: 'Quản lý chủ đề, bài học và học liệu.' },
   { section: 'lessons', href: '/lessons', label: 'Bài học của tôi', icon: 'edit', description: 'Soạn và quản lý bài học riêng.' },
   { section: 'games', href: gamesPath, label: 'Trò chơi', icon: 'hand', description: 'Chọn hoạt động theo kỹ năng muốn luyện.' },
+  { section: 'world', href: '/lessons?view=world', label: 'Không gian của bé', icon: 'heart', description: 'Tạo nhân vật cho bé, xem sao và những món bé đã đổi.', preview: true },
   { section: 'settings', href: '/website-settings', label: 'Cài đặt', icon: 'more', description: 'Cá nhân hóa giao diện và phòng học.' },
 ]
 

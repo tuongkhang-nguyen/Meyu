@@ -34,7 +34,7 @@ class RoomController {
     }
 
     record CreateRequest(String accessCode, GameDeck.Mode mode, List<GameDeck.Entry> entries, String teacherName,
-                         Boolean introduceWords, Boolean autoReview, Boolean autoReveal) {
+                         Boolean introduceWords, Boolean autoReview, Boolean autoReveal, List<UUID> pupilIds) {
         @Override
         public String toString() {
             return "CreateRequest[accessCode=redacted]";
@@ -44,7 +44,8 @@ class RoomController {
         @Override
         public String toString() { return "UnlockRequest[accessCode=redacted]"; }
     }
-    record JoinRequest(String avatar, String name) {}
+    record JoinRequest(String avatar, String name, UUID pupilId) {}
+    record PupilsRequest(List<UUID> pupilIds) {}
     record RejoinRequest(String code) {
         @Override
         public String toString() { return "RejoinRequest[code=redacted]"; }
@@ -80,9 +81,10 @@ class RoomController {
     private final LessonDecks decks;
     private final WebsiteSettingsStore website;
     private final CurriculumDecks curriculumDecks;
+    private final PupilStore pupils;
 
     RoomController(RoomService rooms, TeacherSessions teachers, LessonImages images, LessonStore lessons, LessonDecks decks,
-                   WebsiteSettingsStore website, CurriculumDecks curriculumDecks) {
+                   WebsiteSettingsStore website, CurriculumDecks curriculumDecks, PupilStore pupils) {
         this.rooms = rooms;
         this.teachers = teachers;
         this.images = images;
@@ -90,6 +92,7 @@ class RoomController {
         this.decks = decks;
         this.website = website;
         this.curriculumDecks = curriculumDecks;
+        this.pupils = pupils;
     }
 
     @GetMapping("/reward-policy")
@@ -118,7 +121,7 @@ class RoomController {
         var game = GameDeck.prepare(body.mode(), body.entries());
         var site = website.get();
         return created(rooms.create(sessionId, new RoomService.GameSetup(game, null, Boolean.TRUE.equals(body.introduceWords()),
-            null, null, null, body.autoReveal()), body.teacherName(), false, !site.reduceMotion(), site.look(), site.sound()));
+            null, null, null, body.autoReveal()), body.teacherName(), false, !site.reduceMotion(), site.look(), site.sound(), body.pupilIds()));
     }
 
     @GetMapping("/rooms/{code}")
@@ -190,7 +193,13 @@ class RoomController {
         OriginPolicy.require(request);
         teachers.checkRoomEntry(request);
         rooms.requireKnownRoom(code);
-        return ok(teachers.join(request, session -> rooms.join(code, session, body.avatar(), body.name())));
+        return ok(teachers.join(request, session -> rooms.join(code, session, body.avatar(), body.name(), body.pupilId())));
+    }
+
+    @PostMapping("/rooms/{code}/pupils")
+    ResponseEntity<RoomView> assignPupils(HttpServletRequest request, @PathVariable String code, @RequestBody PupilsRequest body) {
+        OriginPolicy.require(request);
+        return ok(rooms.assignPupils(code, teachers.requireTeacher(request), body.pupilIds()));
     }
 
     @PostMapping("/rooms/{code}/players/{playerId}/rejoin-code")
@@ -234,6 +243,29 @@ class RoomController {
         OriginPolicy.require(request);
         return ok(rooms.mysteryAnswer(code, TeacherSessions.sessionId(request), body.gameId(), body.roundId(), body.attemptId(),
             body.mysteryVersion(), body.option()));
+    }
+
+    record SpaceRequest(Boolean open) {}
+
+    @PostMapping("/rooms/{code}/space")
+    ResponseEntity<RoomView> openSpace(HttpServletRequest request, @PathVariable String code, @RequestBody SpaceRequest body) {
+        OriginPolicy.require(request);
+        if (body.open() == null) throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
+        return ok(rooms.openSpace(code, TeacherSessions.sessionId(request), body.open()));
+    }
+
+    /** The child's own belongings, while the teacher keeps the space open. */
+    @GetMapping("/rooms/{code}/my-space")
+    ResponseEntity<Pupil> mySpace(HttpServletRequest request, @PathVariable String code) {
+        return ok(pupils.get(rooms.spacePupil(code, TeacherSessions.sessionId(request), false)).forChild());
+    }
+
+    @PostMapping("/rooms/{code}/my-space")
+    ResponseEntity<Pupil> saveMySpace(HttpServletRequest request, @PathVariable String code,
+                                      @RequestBody PupilController.StateRequest body) {
+        OriginPolicy.require(request);
+        // The room is only asked who the child is; saving happens outside its lock, so a slow database never holds up the class.
+        return ok(pupils.saveState(rooms.spacePupil(code, TeacherSessions.sessionId(request), true), body.revision(), body.state()).forChild());
     }
 
     record RewardRequest(UUID requestId) {}

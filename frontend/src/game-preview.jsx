@@ -53,17 +53,17 @@ function previewTotals(policy, outcomes, manualStars) {
       totals.evaluated++
       totals.combo++
       totals.highestCombo = Math.max(totals.highestCombo, totals.combo)
-      totals.gameStars += policy.correctStars + (policy.comboBonus[totals.combo] ?? 0)
+      totals.gameStars += policy.correctStars + (totals.combo % policy.streakLength ? 0 : policy.streakBonus)
     } else if (outcome === 'COMPLETED') {
       totals.gameStars += policy.completionStars
     } else {
       totals.combo = 0
       if (outcome === 'INCORRECT') {
         totals.evaluated++
-        totals.gameStars += policy.effortStars
       }
     }
   }
+  totals.gameStars = Math.min(policy.gameLimit, totals.gameStars)
   totals.sessionStars += totals.gameStars
   return totals
 }

@@ -100,7 +100,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     for (const page of [child, friend]) {
       await expect(page.getByText('Câu 3/3', { exact: true })).toBeVisible()
       await expect(page.locator('.option-grid')).toHaveCount(0)
-      await expect(page.locator('.reward-strip').getByText((page === child ? 2 : 1) + ' sao trò chơi', { exact: true })).toBeVisible()
+      await expect(page.locator('.reward-strip').getByText((page === child ? 2 : 0) + ' sao trò chơi', { exact: true })).toBeVisible()
     }
   } finally {
     await Promise.all(sessions.map(context => context.close()))

@@ -96,7 +96,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
   gap: .75rem;
 }
-.workspace-home .workspace-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.workspace-home .workspace-links { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .study-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .workspace-home .workspace-links a,
 .workspace-game-card {

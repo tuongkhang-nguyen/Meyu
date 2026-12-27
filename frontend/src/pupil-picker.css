@@ -1,0 +1,49 @@
+.pupil-picker { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pupil-picker legend { padding: 0; margin-bottom: 6px; font-weight: var(--weight-bold); }
+dialog .pupil-picker[data-titled] legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pupil-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-height: 15rem; overflow-y: auto; padding: 3px; }
+.pupil-choices label { position: relative; display: flex; align-items: center; gap: 8px; min-height: 56px; max-width: 100%; padding: 4px 16px 4px 6px;
+  border: 2px solid var(--line); border-radius: 16px; background: var(--surface-raised); cursor: pointer; }
+.pupil-choices label:has(:checked) { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.pupil-choices label:has(:focus-visible) { outline: 3px solid var(--brand-strong); outline-offset: 2px; }
+.pupil-choices label:has(:disabled) { cursor: default; }
+.pupil-choices label:has(:disabled:not(:checked)) { opacity: .55; }
+.pupil-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.pupil-choices svg:first-of-type { flex: none; }
+.pupil-choices label > svg { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); }
+.pupil-choices span { min-width: 0; }
+.pupil-choices strong, .pupil-choices small { display: block; overflow-wrap: anywhere; }
+.pupil-choices small { color: var(--ink-muted); font-size: var(--text-sm); }
+.pupil-choices a { min-height: 48px; }
+.pupil-picker .pupil-hint { margin: 6px 0 0; color: var(--ink-muted); font-size: var(--text-sm); }
+
+.room-seats { display: grid; gap: 8px; margin-block: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; text-align: start; }
+.room-seats h3 { margin: 0; }
+.room-seats ul { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+.room-seats li { display: flex; align-items: center; gap: 8px; }
+.room-seats li svg { width: 40px; height: 40px; border-radius: 50%; background: var(--brand-soft); }
+.room-seats li span { display: grid; }
+.room-seats li small { color: var(--ink-muted); }
+.room-seats .create-actions { justify-content: start; margin: 0; }
+
+.kid-seats { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 16px; min-width: 0; }
+.kid-seats h2 { flex: 1 1 100%; margin: 0; text-align: center; }
+.kid-seat { display: grid; justify-items: center; gap: 6px; width: min(calc(50% - 8px), 11rem); padding: 14px 10px; border: 3px solid var(--brand); border-radius: 26px;
+  background: var(--surface-raised); color: var(--ink); font: inherit; cursor: pointer; }
+.kid-seat > svg { width: 100%; max-width: 8rem; height: auto; aspect-ratio: 1; border-radius: 50%; background: var(--brand-soft); }
+.kid-seat > span svg { flex: none; }
+.kid-seat strong { font-size: 1.35rem; overflow-wrap: anywhere; }
+.kid-seat > span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 4px 18px; border-radius: 999px;
+  background: var(--brand); color: #fff; font-size: 1.125rem; font-weight: 800; white-space: nowrap; }
+.kid-seat:disabled { border-color: var(--line); cursor: default; }
+.kid-seat:disabled > span { background: none; color: var(--ink-muted); }
+.kid-seat:focus-visible { outline: 4px solid var(--brand-strong); outline-offset: 3px; }
+.kid-seats[data-solo] .kid-seat { width: min(100%, 17rem); }
+.kid-seats[data-solo] .kid-seat > svg { max-width: 13rem; }
+.lobby-space { min-height: 56px; margin: .4rem auto .6rem; font-size: 1.25rem; }
+.room-frame:has(.room-space) > .topbar { display: none; }
+.room-frame:has(.room-space) > .child-room-content { width: min(1500px, calc(100% - 20px)); padding-block: 6px; }
+.lobby-savings { margin: .2rem 0; font-size: 1.125rem; font-weight: 700; }
+
+.room-space-open { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.room-space-open svg { flex: none; }

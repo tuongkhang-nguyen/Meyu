@@ -29,7 +29,7 @@ class LessonController {
                        Boolean introduceWords, Boolean autoReview, Boolean oneToOne, MissingLetters.Settings letters,
                        Boolean allowDefaultImages, Long revision, MysteryGame.Settings mystery, FindObjects.Settings findObjects,
                        LuckyWheel.Settings wheel, SentenceBuilder.Settings sentence, Curriculum.Selection curriculum,
-                       Integer raceQuestions, WordRace.Settings raceSettings, Boolean autoReveal) {}
+                       Integer raceQuestions, WordRace.Settings raceSettings, Boolean autoReveal, List<UUID> pupilIds) {}
     record RaceOptionsRequest(Curriculum.Selection curriculum, UUID lessonId, Lesson.Draft draft) {}
     record SentenceSource(UUID lessonId, Lesson.Draft draft) {}
     record UpdateRequest(Lesson.Draft draft, Long revision) {}
@@ -194,7 +194,7 @@ class LessonController {
         return created(rooms.create(teacher, new RoomService.GameSetup(deck, draft.name(), Boolean.TRUE.equals(body.introduceWords()),
             null, deck.mode() == GameDeck.Mode.WORD_RACE ? body.choiceCount() : null, body.raceQuestions(), body.autoReveal()),
             teacherName, oneToOne || deck.mode() == GameDeck.Mode.WORD_RACE,
-            !site.reduceMotion(), site.look(), site.sound()));
+            !site.reduceMotion(), site.look(), site.sound(), body.pupilIds()));
     }
 
     @PostMapping("/images")

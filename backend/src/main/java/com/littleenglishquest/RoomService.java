@@ -69,6 +69,7 @@ class RoomService {
     private static final Duration MAX_EXTENSION = Duration.ofHours(2);
     private static final Duration MAX_PAUSE = Duration.ofMinutes(2);
     private static final Duration PAUSE_WITHOUT_TEACHER = Duration.ofSeconds(30);
+    private static final Duration SPACE_GRACE = Duration.ofSeconds(30);
     private static final List<String> AVATARS = List.of(
         "rabbit", "duck", "cow", "pig", "sheep", "chick", "horse", "goat",
         "robot", "princess", "ninja", "astronaut", "superhero", "witch", "pirate", "detective",
@@ -81,14 +82,21 @@ class RoomService {
     private final Duration lifetime;
     private final Duration previewTime;
     private final ApplicationEventPublisher events;
+    private final PupilStore pupils;
 
+    RoomService(Clock clock, Duration lifetime, Duration previewTime, ApplicationEventPublisher events) {
+        this(clock, lifetime, previewTime, events, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     RoomService(Clock clock, @Value("${quest.room-lifetime}") Duration lifetime,
                 @Value("${quest.round-preview-time}") Duration previewTime,
-                ApplicationEventPublisher events) {
+                ApplicationEventPublisher events, PupilStore pupils) {
         this.clock = clock;
         this.lifetime = lifetime;
         this.previewTime = previewTime;
         this.events = events;
+        this.pupils = pupils;
     }
 
     RoomView create(String sessionId, GameDeck game) {
@@ -119,9 +127,15 @@ class RoomService {
         return create(sessionId, game, teacherName, oneToOne, prefer3d, appearance, WebsiteSettings.Sound.defaults());
     }
 
+    RoomView create(String sessionId, GameSetup game, String teacherName, boolean oneToOne, boolean prefer3d,
+                    WebsiteSettings.Look appearance, WebsiteSettings.Sound sound) {
+        return create(sessionId, game, teacherName, oneToOne, prefer3d, appearance, sound, null);
+    }
+
     synchronized RoomView create(String sessionId, GameSetup game, String teacherName, boolean oneToOne, boolean prefer3d,
-                                 WebsiteSettings.Look appearance, WebsiteSettings.Sound sound) {
+                                 WebsiteSettings.Look appearance, WebsiteSettings.Sound sound, List<UUID> pupilIds) {
         requirePlayableMode(game.deck().mode());
+        var chosen = choosePupils(pupilIds, oneToOne ? 1 : CAPACITY);
         if (rooms.size() >= MAX_RETAINED_ROOMS || rooms.values().stream()
                 .filter(room -> room.isTeacher(sessionId)).count() >= MAX_ACTIVE_ROOMS_PER_TEACHER) {
             throw new RoomError(TOO_MANY_REQUESTS, "ROOM_CREATE_LIMIT");
@@ -134,9 +148,99 @@ class RoomService {
                 code.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
             }
             room = new Room(code.toString(), sessionId, clock.instant().plus(lifetime), game, name,
-                clock, previewTime, oneToOne ? 1 : CAPACITY, prefer3d, appearance, sound);
+                clock, previewTime, oneToOne ? 1 : CAPACITY, prefer3d, appearance, sound, pupils);
+            chosen.forEach(room::addSeat);
         } while (rooms.putIfAbsent(room.code, room) != null);
         return snapshot(room.code, sessionId);
+    }
+
+    private List<Pupil> choosePupils(List<UUID> ids, int capacity) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        if (pupils == null || ids.stream().anyMatch(Objects::isNull)) throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
+        var distinct = ids.stream().distinct().toList();
+        if (distinct.size() > capacity) throw new RoomError(CONFLICT, "PUPILS_TOO_MANY");
+        return distinct.stream().map(pupils::get).toList();
+    }
+
+    /** Lets the teacher correct the choice at any time. A child who already joined keeps the seat. */
+    RoomView assignPupils(String code, String sessionId, List<UUID> pupilIds) {
+        int capacity = access(code, room -> {
+            room.requireActive();
+            room.requireTeacher(sessionId);
+            return room.capacity;
+        });
+        var chosen = choosePupils(pupilIds, capacity);
+        return access(code, room -> {
+            room.requireActive();
+            room.requireTeacher(sessionId);
+            var ids = chosen.stream().map(Pupil::id).toList();
+            if (room.seats.values().stream().anyMatch(seat -> room.isTaken(seat) && !ids.contains(seat.pupil)))
+                throw new RoomError(CONFLICT, "PUPIL_IN_ROOM");
+            long others = room.players.keySet().stream().filter(player -> room.seatOf(player) == null).count();
+            if (ids.size() + others > capacity) throw new RoomError(CONFLICT, "PUPILS_TOO_MANY");
+            if (List.copyOf(room.seats.keySet()).equals(ids)) return room.view(sessionId);
+            var previous = new LinkedHashMap<>(room.seats);
+            room.seats.clear();
+            for (var pupil : chosen) {
+                var seat = previous.get(pupil.id());
+                if (seat == null) room.addSeat(pupil);
+                else room.seats.put(pupil.id(), seat);
+            }
+            room.revision++;
+            return room.view(sessionId);
+        });
+    }
+
+    /** The teacher changed a child's name or clothes in the child's space. */
+    @org.springframework.context.event.EventListener
+    void pupilChanged(PupilStore.Changed event) {
+        var pupil = event.pupil();
+        for (var candidate : rooms.values()) {
+            access(candidate, room -> {
+                var seat = room.seats.get(pupil.id());
+                if (seat == null || room.state == CLOSED) return null;
+                // Painting a wall or petting a cat changes nothing in the classroom, so nobody needs a new view.
+                var shown = List.<Object>of(pupil.name(), pupil.avatar(), pupil.wallet(), pupil.state().wish());
+                if (shown.equals(seat.shown)) return null;
+                seat.shown = shown;
+                boolean renamed = !seat.name.equals(pupil.name());
+                seat.name = pupil.name();
+                seat.avatar = pupil.avatar();
+                if (room.isTaken(seat)) {
+                    var player = room.players.get(seat.player);
+                    room.rememberPlayer(seat.player, seat.avatar, renamed ? seat.name : player.name(), player.joinedAt());
+                }
+                room.revision++;
+                return null;
+            });
+        }
+    }
+
+    /** Only the teacher opens the children's spaces, and only between games. Starting a game closes them. */
+    RoomView openSpace(String code, String sessionId, boolean open) {
+        return access(code, room -> {
+            room.requireActive();
+            room.requireTeacher(sessionId);
+            if (open == room.spaceOpen()) return room.view(sessionId);
+            if (open) {
+                room.requireState(LOBBY, FINISHED);
+                if (room.seats.values().stream().noneMatch(room::isTaken)) throw new RoomError(CONFLICT, "SPACE_NO_PUPIL");
+                room.spaceOpen = true;
+            } else room.closeSpace();
+            room.revision++;
+            return room.view(sessionId);
+        });
+    }
+
+    /** The child this browser may shop for. finishing: also accept what the child chose just before the teacher closed the space. */
+    UUID spacePupil(String code, String sessionId, boolean finishing) {
+        return access(code, room -> {
+            room.requireActive();
+            var seat = room.seatOf(room.requireChildKey(sessionId));
+            boolean late = finishing && room.spaceClosedAt != null && clock.instant().isBefore(room.spaceClosedAt.plus(SPACE_GRACE));
+            if (seat == null || !room.spaceOpen() && !late) throw new RoomError(CONFLICT, "SPACE_CLOSED");
+            return seat.pupil;
+        });
     }
 
     RoomView snapshot(String code, String sessionId) {
@@ -307,6 +411,10 @@ class RoomService {
     }
 
     RoomView join(String code, String sessionId, String avatar, String name) {
+        return join(code, sessionId, avatar, name, null);
+    }
+
+    RoomView join(String code, String sessionId, String avatar, String name, UUID pupil) {
         return access(code, room -> {
             room.requireActive();
             if (room.isTeacher(sessionId)) {
@@ -318,13 +426,21 @@ class RoomService {
             room.requireState(LOBBY, INTRO, ROUND_OPEN, ROUND_REVEALED);
             if (room.mode == GameDeck.Mode.WORD_RACE && (!room.players.isEmpty() || room.state != LOBBY))
                 throw new RoomError(CONFLICT, "RACE_SOLO_ONLY");
+            var seat = pupil == null ? null : room.seats.get(pupil);
+            if (seat == null && (pupil != null || !room.seats.isEmpty())) throw new RoomError(CONFLICT, "PUPIL_NOT_IN_ROOM");
+            if (seat != null && room.isTaken(seat)) throw new RoomError(CONFLICT, "PUPIL_TAKEN");
             if (room.players.size() >= room.capacity) {
                 throw new RoomError(CONFLICT, "ROOM_FULL");
             }
-            room.requireAvatar(avatar);
-            String displayName = requirePlayerName(name);
-            String player = room.playerKeys.computeIfAbsent(sessionId, unused -> UUID.randomUUID().toString());
-            room.rememberPlayer(player, avatar, displayName, clock.instant());
+            String player;
+            if (seat != null) {
+                player = room.takeSeat(seat, sessionId);
+            } else {
+                room.requireAvatar(avatar);
+                String displayName = requirePlayerName(name);
+                player = room.playerKeys.computeIfAbsent(sessionId, unused -> UUID.randomUUID().toString());
+                room.rememberPlayer(player, avatar, displayName, clock.instant());
+            }
             room.clearDesk();
             room.removedPlayers.remove(sessionId);
             room.refreshRelayRoles();
@@ -371,6 +487,7 @@ class RoomService {
             String playerKey = room.requireChildKey(sessionId);
             Participant player = room.players.get(playerKey);
             room.requireState(LOBBY);
+            if (room.seatOf(playerKey) != null) throw new RoomError(CONFLICT, "PUPIL_FIXED");
             if (!player.avatar().equals(avatar)) {
                 room.requireAvatar(avatar);
                 room.rememberPlayer(playerKey, avatar, player.name(), player.joinedAt());
@@ -395,6 +512,7 @@ class RoomService {
             room.requireActive();
             String player = room.requireChildKey(sessionId);
             room.requireState(LOBBY);
+            if (room.seatOf(player) != null) throw new RoomError(CONFLICT, "PUPIL_FIXED");
             room.renamePlayer(player, name);
             return room.view(sessionId);
         });
@@ -552,6 +670,7 @@ class RoomService {
                     if (room.players.isEmpty()) {
                         throw new RoomError(CONFLICT, "NO_PLAYERS");
                     }
+                    room.closeSpace();
                     if (command == Command.REPLAY) {
                         room.prepareGame(new GameSetup(room.game, room.lessonName, room.introduceWords, room.curriculum,
                             room.configuredChoiceCount, room.raceQuestionLimit, room.autoReveal));
@@ -853,8 +972,10 @@ class RoomService {
                     if (wheel.phase(now) == LuckyWheel.Phase.READY && wheel.pupil != null) wheel.requireControl(controlId);
                     if (!wheel.assess(mark, now)) return room.view(sessionId);
                     room.rewards.grade(room.questionIndex, wheel.pupil.id(), RoomRewards.Outcome.valueOf(mark.name()));
-                    if (mark == LuckyWheel.Mark.CORRECT || mark == LuckyWheel.Mark.COMPLETED)
+                    if (mark == LuckyWheel.Mark.CORRECT || mark == LuckyWheel.Mark.COMPLETED) {
                         room.passedRounds.add(room.questionIndex);
+                        room.rewardFriends();
+                    }
                     room.state = ROUND_REVEALED;
                     room.clearPause();
                 }
@@ -1069,6 +1190,7 @@ class RoomService {
                     return action.apply(room);
                 } finally {
                     changed = room.revision != previous;
+                    if (changed) room.saveStars();
                 }
             }
         } finally {
@@ -1163,10 +1285,16 @@ class RoomService {
         Instant teacherSeenAt;
         long pauseVersion;
         RoomRelay relay;
+        final PupilStore pupils;
+        private boolean spaceOpen;
+        Instant spaceClosedAt;
+        /** The children the teacher chose for this room, by their id. */
+        final Map<UUID, Seat> seats = new LinkedHashMap<>();
 
         Room(String code, String teacher, Instant expiresAt, GameSetup game, String teacherName,
              Clock clock, Duration previewTime, int capacity, boolean prefer3d,
-             WebsiteSettings.Look appearance, WebsiteSettings.Sound sound) {
+             WebsiteSettings.Look appearance, WebsiteSettings.Sound sound, PupilStore pupils) {
+            this.pupils = pupils;
             this.code = code;
             this.teacher = teacher;
             this.expiresAt = expiresAt;
@@ -1270,7 +1398,74 @@ class RoomService {
             revealedRounds.clear();
             difficultCards.clear();
             results.reset(players);
-            rewards.nextGame();
+            rewards.nextGame(List.of(mode, game.sourceCards().stream().map(Lesson.Card::word).sorted().toList()));
+        }
+
+        boolean spaceOpen() { return spaceOpen && (state == LOBBY || state == FINISHED); }
+
+        void closeSpace() {
+            if (!spaceOpen) return;
+            spaceOpen = false;
+            spaceClosedAt = clock.instant();
+        }
+
+        private static final class Seat {
+            final UUID pupil;
+            String name;
+            String avatar;
+            String player; // Key in players; kept after leaving so the child returns to the same place.
+            UUID participant;
+            int savedStars;
+            List<Object> shown;
+            Seat(Pupil pupil) {
+                this.pupil = pupil.id();
+                name = pupil.name();
+                avatar = pupil.avatar();
+            }
+        }
+
+        void addSeat(Pupil pupil) { seats.put(pupil.id(), new Seat(pupil)); }
+
+        boolean isTaken(Seat seat) { return seat.player != null && players.containsKey(seat.player); }
+
+        Seat seatOf(String player) {
+            return seats.values().stream().filter(seat -> player.equals(seat.player)).findFirst().orElse(null);
+        }
+
+        String takeSeat(Seat seat, String sessionId) {
+            if (seat.player == null) seat.player = UUID.randomUUID().toString();
+            else playerKeys.values().removeIf(seat.player::equals);
+            playerKeys.put(sessionId, seat.player);
+            rememberPlayer(seat.player, seat.avatar, seat.name, clock.instant());
+            seat.participant = players.get(seat.player).id();
+            return seat.player;
+        }
+
+        /** Stars reach the child's wallet as soon as they are earned. Repeating a question never takes any back. */
+        void saveStars() {
+            for (var seat : seats.values()) {
+                if (seat.participant == null) continue;
+                int stars = rewards.view(seat.participant).sessionStars();
+                if (stars <= seat.savedStars) continue;
+                pupils.credit(seat.pupil, stars - seat.savedStars, 0);
+                seat.savedStars = stars;
+                seat.shown = null; // The wallet moved, so the next purchase must be shown even if it lands on an old amount.
+            }
+        }
+
+        RoomView.Savings savings(String player) {
+            var seat = seatOf(player);
+            if (seat == null) return null;
+            saveStars();
+            Pupil pupil;
+            try { pupil = pupils.find(seat.pupil); }
+            catch (RoomError unreadable) { return null; } // A storage problem must not interrupt the lesson.
+            return pupil == null ? null : new RoomView.Savings(seat.pupil, pupil.wallet(), pupil.state().wish());
+        }
+
+        List<RoomView.Seat> seatViews() {
+            return seats.isEmpty() ? null : seats.values().stream()
+                .map(seat -> new RoomView.Seat(seat.pupil, seat.avatar, seat.name, isTaken(seat))).toList();
         }
 
         boolean isTeacher(String sessionId) {
@@ -1695,6 +1890,9 @@ class RoomService {
             if (state == FINISHED) return;
             choicesOpenAt = null;
             state = FINISHED;
+            for (var seat : seats.values()) if (isTaken(seat)) pupils.credit(seat.pupil, 0, 1);
+            if (completedRounds == null && (adventure == null || adventure.complete()))
+                players.values().forEach(player -> rewards.finish(player.id()));
             if (relay != null) return;
             var playedCards = runQuestions.stream().map(question -> game.cards().get(question.sourceIndex())).toList();
             report = results.summarize(playedCards, difficultCards, totalRounds, findPlan != null, rewards);
@@ -1826,6 +2024,9 @@ class RoomService {
             if (pupil != null) rewards.grade(questionIndex, pupil.id(), outcome);
         }
 
+        /** On a turn game only one child answers. The friends who watched share the joy. */
+        void rewardFriends() { players.keySet().forEach(player -> rewardPlayer(player, RoomRewards.Outcome.CHEER)); }
+
         void settleRound() {
             if (mystery != null || wheel != null || currentReview != null) return;
             if (relay != null) {
@@ -1899,6 +2100,7 @@ class RoomService {
                 }
                 mysteryOutcomes.forEach(this::rewardPlayer);
                 if (!mysteryCorrect && pupil != null) rewardPlayer(pupil, RoomRewards.Outcome.SKIPPED);
+                if (mysteryCorrect && pupil != null) rewardFriends();
                 mystery.reveal(mysteryCorrect, clock.millis());
                 String mark = mysteryCorrect ? question().answer() : "mystery-unanswered";
                 var targets = mysteryCorrect && pupil != null
@@ -1975,6 +2177,8 @@ class RoomService {
         }
 
         void end(String reason, Instant now) {
+            saveStars();
+            seats.clear();
             clearPause();
             clearDesk();
             invitedSpeaker = null;
@@ -2204,10 +2408,10 @@ class RoomService {
             if (state != CLOSED && !teacher && participant == null) {
                 var info = new RoomView.RoomInfo(code, gameId, state, revision, 0, mode, 0,
                     teacherName, 0, players.size(), false, null, expiresAt, false, false, 0,
-                    capacity, prefer3d, appearance, sound, null, null, false, null, null, null);
+                    capacity, prefer3d, appearance, sound, null, null, false, null, null, null, false);
                 boolean finished = state == FINISHED;
-                return new RoomView.Guest(info, finished ? List.of() : AVATARS, players.size() >= capacity,
-                    finished ? "ROOM_FINISHED" : removedPlayers.contains(sessionId) ? "PLAYER_REMOVED" : null);
+                return new RoomView.Guest(info, finished || !seats.isEmpty() ? List.of() : AVATARS, players.size() >= capacity,
+                    finished ? "ROOM_FINISHED" : removedPlayers.contains(sessionId) ? "PLAYER_REMOVED" : null, finished ? null : seatViews());
             }
             boolean speaking = mode == GameDeck.Mode.SAY_IT;
             boolean spelling = mode == GameDeck.Mode.MISSING_LETTERS && (state == ROUND_OPEN || state == ROUND_REVEALED);
@@ -2223,7 +2427,7 @@ class RoomService {
                 expiresAt, canExtend(), pauseExpiresAt != null, pauseVersion, capacity, prefer3d, appearance, sound,
                 game == null ? null : game.lettersSettings(), game == null ? null : game.sourceCards().size(),
                 game != null && game.usesDefaultImages(), teacher && game != null ? game.mysterySettings() : null,
-                curriculum == null ? null : lessonName, state != CLOSED && game != null && mode == GameDeck.Mode.WORD_RACE ? raceView(teacher) : null);
+                curriculum == null ? null : lessonName, state != CLOSED && game != null && mode == GameDeck.Mode.WORD_RACE ? raceView(teacher) : null, spaceOpen());
             if (state == CLOSED) {
                 boolean ownsVictory = sessionId != null && (sessionId.equals(closedAdventureTeacher) || sessionId.equals(closedAdventureStudent));
                 return new RoomView.Ended(info, endReason, ownsVictory ? closedAdventure : null);
@@ -2299,7 +2503,7 @@ class RoomService {
                         ? puzzle.view(letterProgress.get(entry.getKey()), false, revealed) : null;
                     return new RoomView.Player(member.id(), member.avatar(), member.name(), speaking || findRound != null ? null : selection,
                         selectedWord, revealed && findRound == null ? mark : null, speaking && playing ? spokenReady.contains(entry.getKey()) : null,
-                        speaking ? mark : null, letters, rewards.view(member.id()));
+                        speaking ? mark : null, letters, rewards.view(member.id()), savings(entry.getKey()));
                 }).toList();
                 var history = state == LOBBY || state == FINISHED ? completedGames.values().stream().map(CompletedGame::summary)
                     .filter(item -> item != null && !item.gameId().equals(gameId)).toList() : null;
@@ -2310,7 +2514,7 @@ class RoomService {
                     speaker == null ? null : speaker.id(), learning,
                     showAnswer && mystery == null && mode != GameDeck.Mode.WORD_RACE
                         ? new RoomView.RevealedCard(question.answerWord(), question.answerMeaning(), question.answerPrompt(), question.answerPicture())
-                        : null);
+                        : null, seatViews());
             }
             String selection = playing ? choices.get(playerKey) : null;
             Boolean correct = (showAnswer || speaking) && selection != null ? question.answer().equals(selection) : null;
@@ -2331,14 +2535,14 @@ class RoomService {
                 showAnswer ? question.answerPrompt() : null,
                 showAnswer ? question.answerPicture() : null,
                 showAnswer ? question.answerWord() : null, correct,
-                state == LOBBY ? AVATARS.stream().filter(avatar -> !avatar.equals(participant.avatar())).toList() : null,
+                state == LOBBY && seatOf(playerKey) == null ? AVATARS.stream().filter(avatar -> !avatar.equals(participant.avatar())).toList() : null,
                 intro, readiness,
                 speaking && playing ? spokenReady.contains(playerKey) : null,
                 state == FINISHED && relay == null && adventure == null ? (wheel == null ? results.forChild(playerKey, findPlan == null ? null : totalRounds)
                     : wheelChildResult(participant.id())) : null, relayView,
                 classroom,
                 speaker == null ? null : new RoomView.SpeakingTurn(speaker.name(), playerKey.equals(invitedSpeaker)),
-                rewards.view(participant.id()), learning == null || !participant.id().equals(learning.studentId()) ? null : learning.gameplay());
+                rewards.view(participant.id()), learning == null || !participant.id().equals(learning.studentId()) ? null : learning.gameplay(), savings(playerKey));
         }
 
         RoomView.ChildResult wheelChildResult(UUID player) {

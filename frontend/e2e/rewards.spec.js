@@ -61,7 +61,7 @@ test('room rewards stay private until grading and survive duplicate frames and r
     expect(hidden).not.toHaveProperty('players')
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     await answerStars(child, 2)
-    await answerStars(friend, 1)
+    await answerStars(friend, 0)
     await sessionStars(child, 3)
     const revealed = await (await child.request.get(api)).json()
     expect(revealed.rewards).toMatchObject({ gameStars: 2, score: 10, combo: 1 })

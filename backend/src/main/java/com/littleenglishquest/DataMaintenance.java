@@ -89,6 +89,7 @@ final class DataMaintenance extends OncePerRequestFilter {
 
     private static boolean storageRoute(HttpServletRequest request, String path) {
         return within(path, "/api/lessons") || within(path, "/api/curricula") || within(path, "/api/website-settings")
+            || within(path, "/api/pupils")
             || path.equals("/api/scene-templates/find-preview")
             || path.startsWith("/api/rooms/") && path.contains("/images/")
             || "POST".equals(request.getMethod()) && within(path, "/api/rooms")

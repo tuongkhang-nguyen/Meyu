@@ -38,6 +38,24 @@ class RoomControllerTest {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired RoomService rooms;
+    @Autowired org.springframework.scheduling.TaskScheduler background;
+
+    @Test
+    void aSlowDatabaseDoesNotStopTheRaces() throws Exception {
+        // Saving stars and reloading from Supabase can both wait for the network while races move four times a second.
+        var database = new java.util.concurrent.CountDownLatch(1);
+        var waiting = new java.util.concurrent.CountDownLatch(2);
+        var raceMoved = new java.util.concurrent.CountDownLatch(1);
+        try {
+            for (int i = 0; i < 2; i++) background.schedule(() -> {
+                waiting.countDown();
+                try { database.await(); } catch (InterruptedException stopped) { Thread.currentThread().interrupt(); }
+            }, Instant.now());
+            assertThat(waiting.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            background.schedule(raceMoved::countDown, Instant.now());
+            assertThat(raceMoved.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        } finally { database.countDown(); }
+    }
 
     @Test
     void adventureLearningReportIsOnlyAvailableToTheAuthenticatedRoomTeacher() throws Exception {

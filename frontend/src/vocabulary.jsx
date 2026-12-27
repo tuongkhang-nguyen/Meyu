@@ -24,6 +24,7 @@ import { confirmNavigation, go, lessonLibraryPath, restoreScroll, useNavigationG
 import { queryPath, workspaceRoute } from './navigation-routes.js'
 import { WorkspaceCrumbs, useWorkspaceTitle } from './workspace-navigation.jsx'
 import { curriculumApi, gamesPath, studyPath } from './curriculum-data.js'
+import { PupilPicker } from './pupil-picker.jsx'
 import { ImagePicker } from './image-picker.jsx'
 import { CardImage } from './card-image.jsx'
 import { enhanceImage } from './image-enhance.js'
@@ -109,6 +110,8 @@ function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption,
     || mode === 'WORD_RACE' && !raceCount(options.raceSettings, raceAvailability)
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
   const [accessCode, setAccessCode] = useState('')
+  const [pupilIds, setPupilIds] = useState([])
+  const pupilCapacity = options.oneToOne ? 1 : 6
   const isWheel = mode === 'LUCKY_WHEEL'
   const teacherFields = <>
     <TeacherNameField value={teacherName} setValue={setTeacherName} />
@@ -124,11 +127,12 @@ function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption,
       if (!name || needsWords) return
       sessionStorage.setItem(teacherNameKey, name)
       dialogRef.current.close()
-      onCreate(name, accessCode)
+      onCreate(name, pupilIds.slice(0, pupilCapacity))
       setAccessCode('')
     }}>
       <h2 id="host-name-title">Đặt tên giáo viên</h2>
       {!isWheel && teacherFields}
+      <PupilPicker value={pupilIds} onChange={setPupilIds} capacity={pupilCapacity} />
       <RoomOptionFields options={options} setOption={setOption} mode={mode} cards={cards} raceAvailability={raceAvailability}>
         {isWheel && teacherFields}
       </RoomOptionFields>
@@ -437,6 +441,9 @@ function QuickRoom({ busy, openRoom, cardCount, settings, updateSettings, allowe
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
   const [options, setOptions] = useState(() => roomOpeningOptions(cardCount))
   const isRace = mode === 'WORD_RACE'
+  const [pupilIds, setPupilIds] = useState([])
+  const oneToOne = isRace || mode !== 'RELAY' && options.oneToOne
+  const pupilCapacity = oneToOne ? 1 : 6
   const raceAvailability = useRaceOptions(isRace, raceScope ?? (sentenceLessonId && { lessonId: sentenceLessonId }))
   const playOptions = { ...options, autoReveal: Boolean(options.autoReveal), allowDefaultImages: false, letters: options.letters ?? defaultLetters,
     ...(isRace && { raceSettings: options.raceSettings ?? mixedRace }),
@@ -463,8 +470,9 @@ function QuickRoom({ busy, openRoom, cardCount, settings, updateSettings, allowe
     openRoom({ mode, choiceCount: choices, teacherName: name, ...playOptions, findObjects,
       ...(findObjects && { autoReveal: findObjects.revealMode === 'AUTO' }),
       ...(isSentence && { sentence: { kind: sentenceKind }, allowDefaultImages: false }),
-      wheel: mode === 'LUCKY_WHEEL' ? playOptions.wheel : undefined, oneToOne: mode === 'WORD_RACE' || mode !== 'RELAY' && options.oneToOne }, useCurrent)
+      wheel: mode === 'LUCKY_WHEEL' ? playOptions.wheel : undefined, oneToOne, pupilIds: pupilIds.slice(0, pupilCapacity) }, useCurrent)
   }}>
+    <PupilPicker value={pupilIds} onChange={setPupilIds} capacity={pupilCapacity} disabled={busy} />
     {!isWheel && teacherField}
     {showModePicker && !findObjects && <label>Kiểu chơi
       <select value={mode} disabled={busy} onChange={event => updateSettings({ mode: event.target.value })}>
@@ -496,7 +504,7 @@ function QuickRoom({ busy, openRoom, cardCount, settings, updateSettings, allowe
       {isWheel && teacherField}
     </RoomOptionFields>
     <div className="create-actions study-room-actions">{actions}</div>
-    {existingRoom && <p className="study-room-hint">Dùng phòng hiện tại để giữ các bé trong cùng một phòng học.</p>}
+    {existingRoom && <p className="study-room-hint">Dùng phòng hiện tại thì giữ nguyên các bé đang ở trong phòng. Bé cô chọn ở trên chỉ áp dụng khi mở phòng mới.</p>}
   </form>
 }
 
@@ -1048,7 +1056,7 @@ function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
     return issues.find(item => (item.cardIndex ?? null) === index && item.field === field)
   }
 
-  async function submit(operation, teacherName) {
+  async function submit(operation, teacherName, pupilIds) {
     if (submitting.current || (!['preview', 'check'].includes(operation) && (unconfirmed || conflict))) return
     submitting.current = true
     setOperation(operation)
@@ -1093,7 +1101,7 @@ function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
           roomEndpoint = endpoint + '/' + saved.id + '/rooms'
         }
         const view = await fetchJson(roomEndpoint, {
-          ...(lessonId && dirty ? { ...play, revision } : settings), teacherName, ...roomOptions,
+          ...(lessonId && dirty ? { ...play, revision } : settings), teacherName, ...roomOptions, pupilIds,
         }, undefined, generation, { expected: isRoomSnapshot })
         go('/teacher/' + view.room.code, { saved: true })
       }
@@ -1124,7 +1132,7 @@ function LessonEditor({ lesson, generation = generationOf(lesson), onReturn }) {
   }
 
   const openRoom = () => preview ? hostDialog.current.showModal() : submit('check')
-  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} mode={mode} cards={cards} onCreate={teacherName => submit('room', teacherName)}
+  const nameDialog = <TeacherNameDialog dialogRef={hostDialog} mode={mode} cards={cards} onCreate={(teacherName, pupilIds) => submit('room', teacherName, pupilIds)}
     options={roomOptions} setOption={(option, value) => setRoomOverrides(current => ({ ...current, [option]: value }))} />
   const validationPopup = <ValidationDialog error={validationError} onDismiss={() => {
     if (validationError?.issues?.length) hostDialog.current?.close()

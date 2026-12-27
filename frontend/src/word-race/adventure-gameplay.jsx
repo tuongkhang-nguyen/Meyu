@@ -189,7 +189,7 @@ function AdventureSummary({ adventure, rewards, total, percent }) {
   const count = outcome => adventure.learning.filter(value => value === outcome).length
   return <dl className="wr-summary adventure-summary">
     <div><dt>Quãng đường</dt><dd>{percent}%</dd></div>
-    <div><dt>Sao đường đua</dt><dd>{adventure.telemetry.stars}</dd></div>
+    <div><dt>Xu đường đua</dt><dd>{adventure.telemetry.stars}</dd></div>
     <div><dt>Trạm hoàn thành</dt><dd>{adventure.completedStations}/{adventure.stations}</dd></div>
     <div><dt>Đúng lần đầu</dt><dd>{count('FIRST_CORRECT')}/{total}</dd></div>
     <div><dt>Có hỗ trợ</dt><dd>{count('ASSISTED')}</dd></div>
@@ -369,7 +369,7 @@ export function AdventureGameplay({ view, connected, choose, steer, pendingChoic
       <Meter icon="fuel" label="Nhiên liệu" value={Math.ceil(fuel)} warning={fuel <= 25} />
       <Meter icon="condition" label="Tình trạng xe" value={condition} warning={lowCondition} />
       <Meter icon="race" label="Đường đua" value={percent} />
-      <span className="adventure-counter" data-counter="star"><AdventureIcon name="star" /><span>Sao đường đua <strong>{telemetry.stars}</strong></span></span>
+      <span className="adventure-counter" data-counter="star"><AdventureIcon name="coin" /><span>Xu đường đua <strong>{telemetry.stars}</strong></span></span>
       <span className="adventure-counter" data-counter="station"><AdventureIcon name="station" /><span>Trạm <strong>{adventure.completedStations}/{adventure.stations}</strong></span></span>
       {station && pupil?.rewards && <span className="adventure-learning-stars">{pupil.rewards.gameStars} sao học tập</span>}
     </div>
@@ -400,7 +400,7 @@ export function AdventureGameplay({ view, connected, choose, steer, pendingChoic
               if (roadEffect.eventId == null) setEffect(current => current === roadEffect ? null : current)
               else setRoadPickups(current => current.filter(item => item !== roadEffect))
             }}>
-            {roadEffect.kind === 'impact' ? <><i /><i /><i /></> : <><AdventureIcon name={roadEffect.kind} />
+            {roadEffect.kind === 'impact' ? <><i /><i /><i /></> : <><AdventureIcon name={roadEffect.kind === 'star' ? 'coin' : roadEffect.kind} />
               {roadEffect.kind === 'star' && <b>+{roadEffect.amount ?? 1}</b>}
               {roadEffect.treasure && roadEffect.kind === 'fuel' && roadEffect.amount > 0 && <b>+{roadEffect.amount}%</b>}</>}
           </span>)}

@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LoadingState, PendingLabel } from './loading-state.jsx'
 import { createRoot } from 'react-dom/client'
 import { Animal, avatarCategories, avatarName, Icon, participantName } from './art.jsx'
@@ -7,6 +7,7 @@ import { RewardStrip } from './rewards.jsx'
 import { classroomReaction, TeachingClassroom } from './teaching-classroom.jsx'
 import { RoomSoundProvider, useSoundSettings } from './sound-settings.js'
 import { ChildResults } from './child-results.jsx'
+import { SavingsGoal } from './savings-goal.jsx'
 import { sentenceKind, SentenceRound } from './sentence-round.jsx'
 import { MissingLettersBoard } from './missing-letters.jsx'
 import { FindRound } from './find-round.jsx'
@@ -31,6 +32,7 @@ import { useWebsiteBranding, WebsiteBrandingProvider } from './website.jsx'
 import { themeArt } from './themes.js'
 import { ThemeMotifs, ThemeWaitingRoom } from './theme-motifs.jsx'
 import { RaceGameplay } from './word-race/race-gameplay.jsx'
+import './pupil-picker.css'
 import './word-race/adventure.css'
 import '@fontsource-variable/nunito'
 import './design-tokens.css'
@@ -50,7 +52,11 @@ import { useReducedMotion } from './use-reduced-motion.js'
 const Teacher = lazyFeature(() => import('./teacher.jsx').then(module => ({ default: module.Teacher })))
 const AdventureGameplay = lazyFeature(() => import('./word-race/adventure-gameplay.jsx').then(module => ({ default: module.AdventureGameplay })))
 const WordRacePreview = lazyFeature(() => import('./word-race/word-race-preview.jsx').then(module => ({ default: module.WordRacePreview })))
+const RoomSpace = lazyFeature(() => import('./kid-world/room-space.jsx').then(module => ({ default: module.RoomSpace })))
+const WorldPreview = lazyFeature(() => import('./kid-world/world-preview.jsx').then(module => ({ default: module.WorldPreview })))
 
+// Chức năng xem thử chỉ có ở trang chủ, chưa vào thanh điều hướng.
+const headerLinks = workspaceLinks.filter(item => !item.preview)
 const workspaceSections = workspaceLinks.filter(item => item.section !== 'study')
 
 function Header({ avatar, name, child = false, showName = true, theme, workspace = false, active }) {
@@ -63,7 +69,7 @@ function Header({ avatar, name, child = false, showName = true, theme, workspace
       <Animal animal={avatar} />{showName && <span>{participantName({ name, avatar })}</span>}
     </div>}
     {workspace && active !== 'home' && <nav className="workspace-nav" aria-label="Điều hướng giáo viên">
-      {workspaceLinks.map(item => <a key={item.section} href={item.href}
+      {headerLinks.map(item => <a key={item.section} href={item.href}
         aria-current={active === item.section ? 'page' : undefined}>{item.label}</a>)}
     </nav>}
   </header>
@@ -126,6 +132,19 @@ function AvatarChoices({ avatars, current, disabled, select, heading = 'Chọn n
   </section>
 }
 
+// Cô đã chọn bé cho phòng này, nên bé chỉ cần bấm vào nhân vật của mình.
+function KidSeats({ seats, disabled, join }) {
+  const solo = seats.length === 1
+  return <section className="kid-seats" data-solo={solo || undefined} aria-label="Nhân vật của con">
+    {!solo && <h2>Con là bạn nào?</h2>}
+    {seats.map(seat => <button key={seat.id} type="button" className="kid-seat" disabled={disabled || seat.taken}
+      aria-label={seat.taken ? seat.name + ' đã vào lớp' : 'Vào lớp: ' + seat.name} onClick={() => join(seat)}>
+      <Animal animal={seat.avatar} /><strong>{seat.name}</strong>
+      <span>{seat.taken ? <><Icon name="check" size={18} /> Đã vào lớp</> : <>Vào lớp <Icon name="arrow" size={20} /></>}</span>
+    </button>)}
+  </section>
+}
+
 function RejoinForm({ action, connected, pending }) {
   const [code, setCode] = useState('')
   const valid = /^[A-HJ-NP-Z2-9]{6}$/.test(code.trim().toUpperCase())
@@ -152,6 +171,22 @@ function Guest({ view, action, connected, pending }) {
     {rejoin}
   </Notice>
   if (view.full) return <Notice code={view.room.capacity === 1 ? 'ROOM_FULL_ONE_TO_ONE' : 'ROOM_FULL'} detail={view.reason}>{rejoin}</Notice>
+  if (view.seats) {
+    const only = view.seats.length === 1 ? view.seats[0].name : null
+    return <section className="child-page guest-welcome">
+      <div className="guest-welcome-intro">
+        <QuestMascot variant="guide" className="welcome-banner" expression="welcome" animation="pop"
+          message={only ? 'Hello, ' + only + '!' : 'Hello! Who are you?'}>
+          <h1>Chào {only ?? 'con'}!</h1>
+          {view.room.teacherName && <p className="room-host">Giáo viên · <strong>{view.room.teacherName}</strong></p>}
+        </QuestMascot>
+        {view.reason && <p className="guest-note" role="status">{messageFor(view.reason)}</p>}
+        <p className="join-name-hint">Con bấm vào nhân vật của mình để vào lớp nhé!</p>
+        {rejoin}
+      </div>
+      <KidSeats seats={view.seats} disabled={!connected || pending} join={seat => action('join', { pupilId: seat.id })} />
+    </section>
+  }
   const validName = isPlayerName(name)
   return <section className="child-page guest-welcome">
     <div className="guest-welcome-intro">
@@ -175,7 +210,7 @@ function Guest({ view, action, connected, pending }) {
   </section>
 }
 
-function ChildLobby({ view, action, disabled, showResults, panel, setPanel, connected = true }) {
+function ChildLobby({ view, action, disabled, showResults, panel, setPanel, enterSpace, connected = true }) {
   const { room } = view
   const [name, setName] = useState(view.name ?? '')
   const classmates = view.classroom?.members.filter(member => member.id !== view.classroom.selfId) ?? []
@@ -196,13 +231,16 @@ function ChildLobby({ view, action, disabled, showResults, panel, setPanel, conn
       <span key={view.avatar} className={'animal-disc ' + view.avatar}><Animal animal={view.avatar} /></span>
       <div><strong>{participantName(view)}</strong><span className="lobby-joined"><Icon name="check" size={17} /> Đã vào phòng</span></div>
     </div>
+    {view.savings && <p className="lobby-savings">Con có <strong>{view.savings.wallet}</strong> sao để đổi đồ</p>}
+    <SavingsGoal savings={view.savings} avatar={view.avatar} />
+    {enterSpace && <button type="button" className="button primary lobby-space" onClick={enterSpace}><Icon name="home" /> Vào phòng của con</button>}
     <p className="lobby-wait-status">
       <span className="lobby-wait-dots" aria-hidden="true"><i /><i /><i /></span>
       {!connected ? 'Mình chờ kết nối lại nhé!' : showResults ? "Đang chờ cô mở lượt tiếp theo..." : "Đang chờ cô bắt đầu..."}
     </p>
     {showResults ? <button type="button" className="button secondary lobby-results-link" onClick={showResults}>
       <Icon name="book" /> Xem lại kết quả
-    </button> : <>
+    </button> : !view.savings && <>
       <div className="lobby-actions">
         <button type="button" className="button secondary" aria-label="Đổi nhân vật" disabled={disabled}
           aria-expanded={panel === 'AVATAR'} aria-controls="lobby-avatar-options"
@@ -312,6 +350,19 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
     previousRound.current = { gameId: room.gameId, number: round?.number, attempt }
   }, [room.gameId, round?.number, attempt])
 
+  // Cô mở không gian thì bé vào thẳng. Cô đóng hoặc bắt đầu trò mới thì bé về phòng chờ, đồ đã đổi được giữ lại.
+  const spaceOpen = Boolean(!preview && room.spaceOpen && view.savings)
+  const [leftSpace, setLeftSpace] = useState(false)
+  const leaveSpace = useCallback(() => setLeftSpace(true), [])
+  useEffect(() => {
+    if (!spaceOpen) return setLeftSpace(false)
+    if (room.state === 'FINISHED') setFinishedPage({ gameId: room.gameId, waiting: true })
+  }, [spaceOpen, room.gameId, room.state])
+  if (spaceOpen && !leftSpace) return <Suspense fallback={<LoadingState variant="page" student>MeYu đang mở phòng của con…</LoadingState>}>
+    <RoomSpace code={room.code} wallet={view.savings.wallet} calm={reducedMotion} onLeave={leaveSpace} />
+  </Suspense>
+  const enterSpace = spaceOpen ? () => setLeftSpace(false) : undefined
+
   let stage
   if (room.mode === 'WORD_RACE' && (room.state.startsWith('ROUND_') ||
       room.state === 'FINISHED' && (!room.race.adventure || panel !== 'WAITING'))) {
@@ -333,10 +384,10 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
   }
   if (room.state === 'FINISHED') {
     const openPage = waiting => setFinishedPage({ gameId: room.gameId, waiting })
-    stage = panel === 'WAITING' ? <ChildLobby view={view} connected={connected} showResults={() => openPage(false)} />
+    stage = panel === 'WAITING' ? <ChildLobby view={view} connected={connected} showResults={() => openPage(false)} enterSpace={enterSpace} />
       : <ChildResults view={view} animate={liveFinish && !returned && !reducedMotion && rewardMotion !== 'OFF'} onLobby={() => openPage(true)} />
   } else if (room.state === 'LOBBY') {
-    stage = <ChildLobby view={view} connected={connected} action={action} disabled={!connected || pending} panel={panel}
+    stage = <ChildLobby view={view} connected={connected} action={action} disabled={!connected || pending} panel={panel} enterSpace={enterSpace}
       setPanel={value => setEditPanel(value ? { gameId: room.gameId, value } : null)} />
   } else if (room.state === 'INTRO') {
     stage = <section className="child-page play-board classroom-intro">
@@ -640,6 +691,11 @@ function App() {
       return <ErrorBoundary workspace fallbackHeader={<Header workspace active="games" />} key={pathname + ':race'}><Suspense fallback={<LoadingState variant="page">Đang mở Word Race…</LoadingState>}><WordRacePreview /></Suspense></ErrorBoundary>
     }
     const active = workspace?.section
+    if (active === 'world') {
+      const header = <Header workspace active={active} />
+      return <ErrorBoundary workspace fallbackHeader={header} key="world"><Suspense fallback={<>{header}<LoadingState variant="page">Đang mở không gian của bé…</LoadingState></>}>
+        <WorldPreview header={header} /></Suspense></ErrorBoundary>
+    }
     return <><Header workspace active={active} /><ErrorBoundary workspace key={pathname + ':' + mode}>
       <TeacherLibrary lessonId={lesson?.[1]} />
     </ErrorBoundary></>

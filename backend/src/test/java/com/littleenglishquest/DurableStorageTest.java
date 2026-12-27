@@ -52,7 +52,8 @@ class DurableStorageTest {
         var curricula = new CurriculumStore(root.toString(), json, images, lessons);
         var settings = new WebsiteSettingsStore(root.toString(), json);
         var backups = new DataBackupService(maintenance, json, new RoomService(clock, Duration.ofHours(1), Duration.ZERO, event -> {}),
-            new CurriculumPdfImports(curricula, clock, maintenance), settings, images, clock, 8_000_000, 16_000_000, 200, Duration.ofSeconds(60));
+            new CurriculumPdfImports(curricula, clock, maintenance), settings, images,
+            new PupilStore(root.toString(), json, clock, maintenance, event -> {}), clock, 8_000_000, 16_000_000, 200, Duration.ofSeconds(60));
         database.connect();
         backups.loadFromDatabase();
         return new Meyu(root, database, backups, lessons, images, curricula, settings);

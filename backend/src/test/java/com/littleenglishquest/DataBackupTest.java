@@ -53,9 +53,36 @@ class DataBackupTest {
         var settings = new WebsiteSettingsStore(root, json);
         var rooms = new RoomService(clock, Duration.ofHours(2), Duration.ZERO, event -> {});
         var imports = new CurriculumPdfImports(curricula, clock, paths);
-        var service = new DataBackupService(paths, json, rooms, imports, settings, images, clock,
+        var service = new DataBackupService(paths, json, rooms, imports, settings, images, new PupilStore(root, json, clock, paths, event -> {}), clock,
             4_000_000, 8_000_000, 100, Duration.ofSeconds(30));
         return new Installation(paths, service, rooms, lessons, curricula, images, settings);
+    }
+
+    @Test
+    void childrenKeepTheirStarsThroughNewAndOldBackups() throws Exception {
+        var state = new Pupil.State(Map.of("hair", "bob"), List.of("rug"), List.of("bedroom"), Map.of(), "", Map.of(), "", 0);
+        var source = install("with-children");
+        seed(source);
+        var stored = new PupilStore(source.paths.root.toString(), json, clock, source.paths, event -> {});
+        var an = stored.create("An", "lớp thứ 7", "girl", state);
+        stored.gift(an.id());
+        byte[] bytes = backup(source);
+
+        var target = install("newer");
+        seed(target);
+        var children = new PupilStore(target.paths.root.toString(), json, clock, target.paths, event -> {});
+        var bo = children.create("Bo", "", "boy", state);
+        target.service.restore("teacher", preview(target, bytes).token());
+        children.invalidate();
+        assertThat(children.list()).extracting(Pupil::name).containsExactly("An");
+        assertThat(children.get(an.id()).wallet()).isOne();
+        assertThat(children.find(bo.id())).isNull();
+
+        var old = install("before-children");
+        seed(old);
+        target.service.restore("teacher", preview(target, backup(old)).token());
+        children.invalidate();
+        assertThat(children.get(an.id()).wallet()).isOne();
     }
 
     @Test

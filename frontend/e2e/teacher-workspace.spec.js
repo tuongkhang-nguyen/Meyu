@@ -43,7 +43,7 @@ test('teacher workspace keeps management separate and fits 16 units and 29 compa
   await studyData(page, baseURL)
   await page.goto('/')
   const home = page.getByRole('navigation', { name: 'Khu giáo viên' })
-  await expect(home.getByRole('link')).toHaveCount(4)
+  await expect(home.getByRole('link')).toHaveCount(5)
   await home.getByRole('link', { name: 'Giáo trình', exact: true }).click()
   await page.getByLabel('Tìm giáo trình, chủ đề').fill('english')
   await expect(page.locator('.curriculum-card')).toHaveCount(2)

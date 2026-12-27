@@ -16,7 +16,7 @@ test('home navigation and lesson catalog reflow without hiding links', async ({ 
   ] }))
   await page.goto('/')
   const home = page.getByRole('navigation', { name: 'Khu giáo viên' })
-  await expect(home.getByRole('link')).toHaveCount(4)
+  await expect(home.getByRole('link')).toHaveCount(5)
   for (const [width, height] of viewports) {
     await fit(page, width, height)
     await expect(page.getByRole('link', { name: 'Bắt đầu buổi học', exact: true })).toBeVisible()

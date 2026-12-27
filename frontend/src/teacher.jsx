@@ -16,6 +16,7 @@ import { connectionMessages, fetchJson, isPlayerName, isUnconfirmedMutation, max
 import { ScreenStatus, useScreenPolling } from './student-screen.jsx'
 import { BrandMark, BrandName } from './brand.jsx'
 import { useWebsiteBranding } from './website.jsx'
+import { PupilPicker, worldPath } from './pupil-picker.jsx'
 import { ThemeMotifs } from './theme-motifs.jsx'
 import { teacherQuickActions } from './teacher-quick-actions.js'
 import { TeacherActionMenu, TeacherGameplayLayout, TeacherPrimaryActions, TeacherRoundActions } from './teacher-controls.jsx'
@@ -115,6 +116,48 @@ function TeacherHeader({ room, lessonName, connected, connection, lobby, roomMen
       {roomMenu}
     </div>
   </header>
+}
+
+function RoomSeats({ seats, block, choose }) {
+  return <section className="room-seats" aria-labelledby="room-seats-title">
+    <h3 id="room-seats-title">Bé học hôm nay</h3>
+    {seats ? <ul>{seats.map(seat => <li key={seat.id}><Animal animal={seat.avatar} />
+      <span><strong>{seat.name}</strong><small>{seat.taken ? 'Đã vào phòng' : 'Đang chờ bé vào'}</small></span></li>)}</ul>
+      : <p>Cô chưa chọn bé. Bé sẽ tự nhập tên, và sao không được giữ lại sau buổi học.</p>}
+    <div className="create-actions"><button type="button" className="button secondary" disabled={block} onClick={choose}>
+      <Icon name="users" size={18} /> {seats ? 'Đổi bé' : 'Chọn bé'}</button></div>
+  </section>
+}
+
+// Bé chỉ vào được không gian của mình khi cô mở. Bắt đầu trò mới thì không gian tự đóng.
+function SpaceSwitch({ room, seats, block, operation, action }) {
+  if (!seats) return null
+  const inside = seats.some(seat => seat.taken), pending = operation?.endpoint === 'space'
+  return <button type="button" className={'button ' + (room.spaceOpen ? 'primary' : 'secondary')} disabled={block || !room.spaceOpen && !inside}
+    title={inside ? undefined : 'Chờ bé vào phòng rồi cô mở nhé.'} onClick={() => action('space', { open: !room.spaceOpen })}>
+    <Icon name={room.spaceOpen ? 'lock' : 'heart'} size={18} /> {pending ? room.spaceOpen ? 'Đang đóng…' : 'Đang mở…' : room.spaceOpen ? 'Đóng không gian của bé' : 'Mở không gian của bé'}</button>
+}
+
+function SeatsDialog({ seats, capacity, block, action, onClose }) {
+  const dialog = useRef(null)
+  useEffect(() => { dialog.current.showModal() }, [])
+  const taken = (seats ?? []).filter(seat => seat.taken).map(seat => seat.id)
+  const [chosen, setChosen] = useState(() => (seats ?? []).map(seat => seat.id))
+  return <dialog ref={dialog} className="close-room-dialog" aria-labelledby="seats-dialog-title" onClose={onClose}>
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (block) return
+      dialog.current.close()
+      action('pupils', { pupilIds: [...new Set([...taken, ...chosen])] })
+    }}>
+      <h2 id="seats-dialog-title">Chọn bé học hôm nay</h2>
+      <PupilPicker value={chosen} onChange={setChosen} capacity={capacity} locked={taken} titled />
+      <div className="create-actions">
+        <button type="button" className="button secondary" onClick={() => dialog.current.close()}>Hủy</button>
+        <button className="button primary" disabled={block}>Lưu lựa chọn</button>
+      </div>
+    </form>
+  </dialog>
 }
 
 export function RoundStage() {
@@ -277,6 +320,7 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, connected
             {connected && !player.letters && <ScreenStatus screen={screens.get(player.id)} />}
             {!wheel && player.rewards && <span className="roster-rewards">
               {player.rewards.sessionStars} sao buổi học{player.rewards.score > 0 && <> · {player.rewards.score} điểm</>}
+              {player.savings && <> · ví {player.savings.wallet} sao</>}
             </span>}
             {wheel?.progress && <span className="wheel-roster-status">
               <span>{wheelTurns ? `${wheelTurns} lượt` : 'Chưa chơi'}</span>
@@ -306,8 +350,9 @@ function Roster({ code, players, round, speaking, imageRoot, revealed, connected
               aria-label={'Thưởng sao cho ' + displayName} title="Thưởng sao" onClick={event => giveStar(event, player)}><Star />+1</button>
             <TeacherActionMenu buttonId={'player-menu-' + player.id} buttonClass="roster-menu-toggle"
               label={'Tùy chọn của ' + displayName} triggerContent="⋯">
-              <button type="button" className="button quiet" disabled={block} aria-label={'Sửa tên ' + displayName}
-                onClick={() => openPlayerDialog(player, editDialog)}>Đổi tên</button>
+              {player.savings ? <a className="button quiet" href={worldPath(player.savings.pupilId)} target="_blank" rel="noopener">Không gian của bé</a>
+                : <button type="button" className="button quiet" disabled={block} aria-label={'Sửa tên ' + displayName}
+                  onClick={() => openPlayerDialog(player, editDialog)}>Đổi tên</button>}
               <button type="button" className="button quiet" disabled={block}
                 onClick={() => openPlayerDialog(player, rejoinDialog)}>Tạo mã vào lại</button>
               <button type="button" className="button quiet danger-action" disabled={block} aria-label={'Mời bạn ra · ' + displayName}
@@ -406,6 +451,7 @@ export function Teacher({ view, connected, connection, action, operation, action
   const stopDialog = useRef(null)
   const revealDialog = useRef(null)
   const finishEarlyDialog = useRef(null)
+  const [choosingSeats, setChoosingSeats] = useState(false)
   const { data: screenList } = useScreenPolling(connected && players.length ? '/api/rooms/' + room.code + '/screens' : null)
   const screens = new Map((screenList ?? []).map(screen => [screen.playerId, screen]))
   const names = participantLabels(players)
@@ -592,9 +638,11 @@ export function Teacher({ view, connected, connection, action, operation, action
     FIND_OBJECTS: 'FIND_REPLAY', LUCKY_WHEEL: 'WHEEL_REPLAY', WORD_RACE: 'RACE_REPLAY' }[room.mode] ?? 'REPLAY'
 
   return <>
+    {choosingSeats && <SeatsDialog seats={view.seats} capacity={room.capacity ?? 6} block={block} action={action} onClose={() => setChoosingSeats(false)} />}
     <TeacherPointerOverlay view={view} connected={pointerOn} listener={localPointer} stage={teachingStage} immediate />
     <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection} lobby={lobby}
       roomMenu={<TeacherMenu label="Phòng">
+        {!lobby && <button type="button" className="button quiet" disabled={block} onClick={() => setChoosingSeats(true)}>Chọn bé học</button>}
         {!finished && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM') && <label className="reading-setting">
           <input type="checkbox" role="switch" checked={pendingReadingPrompt ?? room.showReadingPrompt ?? true} disabled={block}
             onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
@@ -625,6 +673,8 @@ export function Teacher({ view, connected, connection, action, operation, action
       </button>}
     </div>}
     {actionError && <p className="error action-error" role="alert">{actionError}</p>}
+    {room.spaceOpen && <p className="ui-feedback room-space-open" data-tone="success" role="status"><Icon name="heart" size={20} />
+      <span><strong>{solo ? 'Bé đang ở trong không gian của mình.' : 'Các bé đang ở trong không gian của mình.'}</strong> Khi cô đóng lại hoặc bắt đầu trò mới, bé về lớp và giữ nguyên đồ đã đổi.</span></p>}
     <dialog ref={stopDialog} className="close-room-dialog" aria-labelledby="stop-game-title">
       <form method="dialog">
         <h2 id="stop-game-title">Dừng trò chơi?</h2>
@@ -710,16 +760,18 @@ export function Teacher({ view, connected, connection, action, operation, action
                   <h3>{players.length >= (room.mode === 'RELAY' ? 2 : 1) ? 'Sẵn sàng bắt đầu' : players.length ? 'Chờ thêm học sinh' : 'Gửi link qua Google Meet'}</h3>
                   <p>{players.length >= (room.capacity ?? 6) ? (solo ? 'Bé đã vào phòng.' : 'Phòng đã đủ bé.') + ' Cô bấm Bắt đầu khi sẵn sàng nhé!'
                     : players.length ? 'Cô vẫn có thể mời thêm bé qua Meet.'
-                    : `Dán link vào phần trò chuyện của Meet. ${solo ? 'Bé' : 'Các bé'} chọn nhân vật để vào phòng.`}</p>
+                    : `Dán link vào phần trò chuyện của Meet. ${solo ? 'Bé' : 'Các bé'} ${view.seats ? 'bấm vào nhân vật của mình' : 'chọn nhân vật'} để vào phòng.`}</p>
                   <Invite code={room.code} primary={players.length === 0} label="Sao chép link mời" />
                 </div>
               </div>
+              <RoomSeats seats={view.seats} block={block} choose={() => setChoosingSeats(true)} />
               {room.mode === 'RELAY' && players.length === 1 &&
                 <p role="status">Cần thêm một bé để bắt đầu tiếp sức.</p>}
               <TeacherRoundActions><div className="teacher-actions lobby-game-actions">
                 {players.length >= (room.mode === 'RELAY' ? 2 : 1) && <button type="button" className="button primary" disabled={block} onClick={start}>
                   {pendingCommand === 'START' ? 'Đang bắt đầu…' : 'Bắt đầu'} <Icon name="arrow" />
                 </button>}
+                <SpaceSwitch {...{ room, block, operation, action }} seats={view.seats} />
                 <RoomGamePicker room={room} lessonName={lessonName} action={action}
                   blocked={block} pending={operation?.endpoint === 'game'} />
               </div></TeacherRoundActions>
@@ -778,6 +830,7 @@ export function Teacher({ view, connected, connection, action, operation, action
             <button type="button" className="button primary" disabled={block || !players.length} onClick={() => command(replay)}>
               <Icon name="retry" /> Chơi lại
             </button>
+            <SpaceSwitch {...{ room, block, operation, action }} seats={view.seats} />
             <RoomGamePicker room={room} lessonName={lessonName} finished action={action} blocked={block} pending={operation?.endpoint === 'game'} />
           </div> : adventure && !lobby && !intro
             ? <Suspense>

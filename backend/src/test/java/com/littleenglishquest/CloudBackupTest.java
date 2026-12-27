@@ -61,7 +61,7 @@ class CloudBackupTest {
         var imports = new CurriculumPdfImports(curricula, clock, maintenance);
         var rooms = new RoomService(clock, Duration.ofHours(1), Duration.ZERO, event -> {});
         var backups = new DataBackupService(maintenance, json, rooms, imports, new WebsiteSettingsStore(storage, json), images,
-            clock, 4_000_000, 8_000_000, 100, Duration.ofSeconds(30));
+            new PupilStore(storage, json, clock, maintenance, event -> {}), clock, 4_000_000, 8_000_000, 100, Duration.ofSeconds(30));
         return new Setup(maintenance, backups, lessons, rooms);
     }
 
