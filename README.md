@@ -13,13 +13,45 @@
   <img src="https://img.shields.io/badge/WebSocket-Realtime-45566C" alt="WebSocket realtime">
 </p>
 
-MeYu là nền tảng hỗ trợ giáo viên dạy tiếng Anh trực tuyến cho học sinh nhỏ tuổi. Giáo viên chuẩn bị từ vựng, hình và câu luyện tập một lần, sau đó dùng lại cho nhiều trò trong cùng buổi học. Các con tham gia bằng link hoặc mã phòng. Giáo viên điều phối câu hỏi, xem bé nào đã trả lời và chọn lúc công bố đáp án. Buổi học có thể chạy song song với Google Meet.
+<p align="center">
+  <a href="https://meyu-30rx.onrender.com/demo"><strong>▶ Dùng thử, không cần tài khoản</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://meyu-30rx.onrender.com/">Website chính thức</a>
+</p>
 
-[Chức năng](#chức-năng) · [Trò chơi](#trò-chơi) · [Kiến trúc](#kiến-trúc) · [Điểm kỹ thuật](#điểm-kỹ-thuật) · [Chạy local](#chạy-local)
+<img src="docs/screenshots/home.webp" alt="Trang chủ MeYu với mascot cô giáo và năm khu vực chính">
 
-<img src="docs/screenshots/home.webp" alt="Trang chủ MeYu với mascot và lối vào khu vực giáo viên">
+## Giới thiệu
 
-*Trang chủ MeYu, từ bản chạy local với dữ liệu minh họa.*
+**MeYu là ứng dụng web giúp giáo viên dạy tiếng Anh trực tuyến cho trẻ nhỏ bằng trò chơi.** Cô mở phòng học, gửi link cho bé, rồi cùng chơi trong lúc gọi Google Meet. Màn hình của cô và của bé cập nhật cùng lúc.
+
+- **Vấn đề:** trẻ nhỏ dễ mất tập trung khi học qua màn hình, còn giáo viên tốn thời gian soạn lại nội dung cho từng trò chơi.
+- **Giải pháp:** giáo viên chuẩn bị từ vựng, hình và câu một lần, rồi dùng lại cho 11 trò chơi luyện nghe, đọc, nói và đánh vần. Bé tích sao trong lớp để trang trí không gian riêng.
+- **Vai trò:** dự án cá nhân, tôi thực hiện một mình toàn bộ sản phẩm.
+- **Phạm vi:** sản phẩm hoàn chỉnh đang chạy trên Internet, gồm giao diện, máy chủ, cơ sở dữ liệu, kiểm thử tự động và quy trình triển khai.
+
+### Xem nhanh sản phẩm
+
+| | Địa chỉ | Ghi chú |
+| --- | --- | --- |
+| **Bản dùng thử** | **<https://meyu-30rx.onrender.com/demo>** | Mở khu vực giáo viên với dữ liệu mẫu, không cần mã. Có thể thoải mái thêm, sửa, xóa. |
+| **Website chính thức** | <https://meyu-30rx.onrender.com/> | Khu vực giáo viên cần mã truy cập để bảo vệ dữ liệu lớp học. |
+
+> Dự án chạy trên máy chủ miễn phí nên lần mở đầu tiên có thể mất vài phút. Trang dùng thử sẽ tự chuyển khi sẵn sàng.
+
+**Gợi ý trải nghiệm trong 3 phút:** mở bản dùng thử → chọn **Bắt đầu buổi học** → tạo phòng → sao chép link mời và mở bằng điện thoại hoặc cửa sổ ẩn danh để đóng vai học sinh.
+
+### Điểm nổi bật
+
+| Năng lực | Thể hiện trong dự án |
+| --- | --- |
+| **Full-stack** | Giao diện React 19, máy chủ Java 21 và Spring Boot 4, dữ liệu trên PostgreSQL (Supabase). |
+| **Thời gian thực** | Đồng bộ phòng học qua WebSocket, tự kết nối lại khi mất mạng. |
+| **Trải nghiệm người dùng** | Giao diện riêng cho giáo viên và trẻ nhỏ, dùng được trên điện thoại và bằng bàn phím. |
+| **Chất lượng** | Hơn 500 ca kiểm thử tự động cho máy chủ, giao diện và luồng trên trình duyệt. |
+| **Vận hành** | Đóng gói bằng Docker, triển khai lên Render qua GitHub Actions, sao lưu dữ liệu trước mỗi lần triển khai. |
+
+[Chức năng](#chức-năng) · [Trò chơi](#trò-chơi) · [Công nghệ](#công-nghệ) · [Kiến trúc](#kiến-trúc) · [Điểm kỹ thuật](#điểm-kỹ-thuật) · [Chạy local](#chạy-local)
 
 ## Chức năng
 
@@ -29,10 +61,15 @@ MeYu là nền tảng hỗ trợ giáo viên dạy tiếng Anh trực tuyến ch
 | Trích xuất ảnh từ PDF, xem trước vùng cắt, chọn ảnh đưa vào kho và kiểm tra những ảnh cần cải thiện. | Nghe từ, chạm hình, ghép chữ, xếp câu hoặc lái kart tùy trò. Giao diện hỗ trợ thao tác chạm và thích ứng với màn hình nhỏ. |
 | Cấu hình trò theo học liệu, xem tiến độ từng bé, công bố đáp án tự động hoặc thủ công ở chế độ hỗ trợ, đổi Unit và trò trong cùng phòng. | Nhận phản hồi bằng hình ảnh, biểu cảm mascot, điểm và sao. Xem tổng kết của mình và về phòng chờ để chơi tiếp. |
 | Hoàn tác và làm lại thao tác cấu trúc thẻ trong bản nháp. Tùy chỉnh màu, chủ đề, logo và chuyển động. Tải hoặc khôi phục dữ liệu bằng ZIP. | Tiếp tục câu hiện tại khi kết nối được khôi phục. |
+| Tạo nhân vật cho từng bé, xem số sao đã tích và mở không gian của bé ngay trong phòng học. | Dùng sao để đổi trang phục, đồ dùng và thú cưng, đồng thời học tên tiếng Anh của từng món. |
 
 <img src="docs/screenshots/teacher-classroom.webp" alt="Màn hình giáo viên với bảng câu hỏi, danh sách học sinh và nút công bố đáp án">
 
-*Phòng học đang chơi. Giáo viên xem tiến độ từng bé ngay cạnh bảng câu hỏi.*
+*Phòng học trong bản dùng thử. Giáo viên xem tiến độ của bé ngay cạnh bảng câu hỏi.*
+
+<img src="docs/screenshots/kid-space.webp" alt="Không gian của bé với nhân vật, thú cưng và các món đồ đổi bằng sao">
+
+*Không gian của bé. Mỗi món đồ là một từ tiếng Anh, đổi bằng sao kiếm được trong lớp.*
 
 <details>
 <summary>Xem quản lý học liệu, chuẩn bị bài và tổng kết</summary>
@@ -126,7 +163,7 @@ Giáo viên có thể giới thiệu từ trước khi chơi, chọn cách công
 | Frontend | React 19, Vite 8, JavaScript và CSS. Vite proxy `/api` và `/ws` khi chạy local. |
 | Backend | Java 21, Spring Boot 4.0.10, Spring MVC, Tomcat và Maven Wrapper. |
 | Realtime | REST cho lệnh và truy vấn. Spring WebSocket cho snapshot phòng, tín hiệu con trỏ và cập nhật đường đua. |
-| Lưu trữ | Tệp JSON và PNG trong `QUEST_DATA_DIR`. Trạng thái phòng và kết quả theo buổi nằm trong RAM. |
+| Lưu trữ | Trên production, học liệu và cài đặt nằm trong PostgreSQL, ảnh nằm trong Storage riêng tư của Supabase. Khi chạy local, dữ liệu là tệp JSON và PNG trong `QUEST_DATA_DIR`. Trạng thái phòng đang chơi nằm trong RAM. |
 | Hình ảnh | Java2D và ImageIO để chuẩn hóa, kiểm tra và xử lý ảnh. TwelveMonkeys bổ sung đọc WebP. PDFBox 3 hỗ trợ trích xuất và render PDF. |
 | Nhập và xuất tệp | Đọc Excel `.xlsx`, trích xuất ảnh PDF, sao lưu ZIP có manifest và SHA-256. |
 | Kiểm thử | JUnit và MockMvc cho backend, Node Test Runner cho frontend, Playwright cho luồng trình duyệt. |
@@ -145,7 +182,7 @@ flowchart LR
         R --> C["Giáo trình và thư viện bài học"]
         C --> G
         C --> I["Xử lý ảnh và PDF"]
-        C --> D["JSON và PNG"]
+        C --> D["Supabase: PostgreSQL và Storage<br/>hoặc tệp JSON và PNG khi chạy local"]
         I --> D
         P --> M["Trạng thái phòng trong RAM"]
     end
@@ -179,7 +216,7 @@ render.yaml   Blueprint Render
 
 ## Chạy local
 
-Cần **JDK 21**, **Node.js 22.12 trở lên** và npm. Maven Wrapper nằm trong repository. Để clone từ GitHub, dùng tài khoản đã được cấp quyền truy cập.
+Cần **JDK 21**, **Node.js 22.12 trở lên** và npm. Maven Wrapper nằm trong repository.
 
 ```bash
 git clone https://github.com/tuongkhang-nguyen/Meyu.git

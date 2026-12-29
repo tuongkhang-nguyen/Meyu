@@ -18,7 +18,16 @@ async function measure(page) {
     const label = range.getBoundingClientRect()
     const box = card.getBoundingClientRect()
     const badge = card.querySelector('.tile-badge')?.getBoundingClientRect()
+    // A word that occupies two lines was broken in the middle.
+    const text = document.createTreeWalker(word, NodeFilter.SHOW_TEXT).nextNode()
+    const broken = [...text.data.matchAll(/\S+/g)].some(({ index, 0: part }) => {
+      const letters = document.createRange()
+      letters.setStart(text, index)
+      letters.setEnd(text, index + part.length)
+      return new Set([...letters.getClientRects()].map(rect => Math.round(rect.top))).size > 1
+    })
     return {
+      broken,
       text: word.textContent,
       x: label.x + label.width / 2 - box.x - box.width / 2,
       y: label.y + label.height / 2 - box.y - box.height / 2,
@@ -35,7 +44,7 @@ async function centered(page, count) {
   for (const item of layout) {
     expect(Math.abs(item.x), item.text).toBeLessThanOrEqual(2)
     expect(Math.abs(item.y), item.text).toBeLessThanOrEqual(2)
-    expect(item.overlap || item.clipped, JSON.stringify(item)).toBe(false)
+    expect(item.overlap || item.clipped || item.broken, JSON.stringify(item)).toBe(false)
     expect(Math.abs(item.height - layout[0].height)).toBeLessThanOrEqual(1)
   }
   return layout

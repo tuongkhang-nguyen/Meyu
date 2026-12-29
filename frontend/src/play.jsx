@@ -166,6 +166,11 @@ export function choiceLabel(round, choice) {
   return round.labels?.[choice] ?? animalNames[choice]
 }
 
+// Every answer of a round gets the same size, so the size does not hint at the answer.
+const letterWidth = letter => /[MW]/.test(letter) ? 1.05 : /[mw]/.test(letter) ? .9 : /[ijltfrI'’.,!-]/.test(letter) ? .42 : /[A-Z]/.test(letter) ? .86 : .61
+const wordWidth = word => [...word].reduce((width, letter) => width + letterWidth(letter), 0)
+const longestWord = round => Math.max(1, ...(round.options ?? []).flatMap(choice => String(choiceLabel(round, choice)).split(/\s+/).map(wordWidth))).toFixed(2)
+
 export function ChoiceContent({ round, choice, mode, imageRoot, lamp }) {
   const picture = round.pictures?.[choice]
   if (picture) return <Picture picture={picture} imageRoot={imageRoot} lamp={lamp} />
@@ -173,7 +178,7 @@ export function ChoiceContent({ round, choice, mode, imageRoot, lamp }) {
   if (mode === 'TRUE_FALSE') return <span className="choice-word"><Icon name={choice === 'true' ? 'check' : 'close'} /> {label}</span>
   if (!round.labels) return <><Animal animal={choice} /><span>{label}</span></>
   if (mode === 'LISTEN_PICTURE') return <span className="choice-picture">{label}</span>
-  return <span className="choice-word" lang="en">{label}</span>
+  return <span className="choice-word" lang="en" style={{ '--longest-word': longestWord(round) }}><span>{label}</span></span>
 }
 
 export const centeredChoiceModes = ['PICTURE_WORD', 'MEANING_WORD', 'TRUE_FALSE']

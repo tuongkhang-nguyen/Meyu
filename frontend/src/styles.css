@@ -477,6 +477,12 @@ button.animal-button:not(:disabled) { cursor: pointer; }
   text-align: center;
   line-height: 1.2;
   overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+/* Shrink the text until the longest word fits on one line. play.jsx estimates its width in em. */
+.option-grid .answer-option-card .choice-word > span {
+  min-inline-size: 0;
+  font-size: max(.8rem, min(1em, 100cqi / var(--longest-word, 1)));
 }
 .focus-pictures .play-option { grid-template-rows: 1fr; }
 .focus-pictures.vocabulary-options .animal-button { min-height: clamp(132px, 23vw, 210px); }
