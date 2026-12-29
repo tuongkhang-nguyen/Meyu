@@ -98,6 +98,18 @@ class DemoSiteTest {
         org.mockito.Mockito.verify(backups).restoreSample(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void healthChecksKeepTheDemoOpenWithoutDelayingFreshData() throws Exception {
+        var backups = org.mockito.Mockito.mock(DataBackupService.class);
+        var visits = new DemoVisits(backups, new DataMaintenance(real.toString()), Duration.ofMillis(300));
+        Thread.sleep(350);
+        visit(visits, new org.springframework.mock.web.MockHttpServletRequest("HEAD", "/demo/healthz"));
+        assertTrue(visits.idleFor().compareTo(Duration.ofMillis(300)) < 0);
+        org.mockito.Mockito.verifyNoInteractions(backups);
+        visit(visits, new org.springframework.mock.web.MockHttpServletRequest("GET", "/demo/"));
+        org.mockito.Mockito.verify(backups).restoreSample(org.mockito.ArgumentMatchers.any());
+    }
+
     private static void visit(DemoVisits visits, jakarta.servlet.http.HttpServletRequest request) throws Exception {
         visits.doFilter(request, new org.springframework.mock.web.MockHttpServletResponse(), (ignored, response) -> {});
     }

@@ -51,6 +51,7 @@ Trong frontend, mọi địa chỉ API và trang phải bắt đầu bằng `bas
 ## Vòng đời
 
 - Bản dùng thử khởi động ở lượt truy cập đầu tiên và tắt sau 30 phút không có ai dùng, để trả lại bộ nhớ.
+- Để demo luôn mở sẵn, cho UptimeRobot gọi `/demo/healthz` mỗi 5 phút. Lượt gọi này giữ demo chạy nhưng không tính là khách, nên dữ liệu vẫn tự làm mới. Không dùng `/demo` để gọi, vì địa chỉ đó được tính là khách.
 - Mọi người xem dùng chung một bộ dữ liệu. Dữ liệu tự làm mới khi có khách mới và 10 phút trước đó không có ai dùng. Người xem cũng có nút **Làm mới dữ liệu**.
 - Ảnh tải lên bị chặn khi tổng dung lượng vượt 200 MB, vì ổ đĩa dùng chung với web chính.
 - Bản dùng thử và lớp học thật dùng chung CPU và 512 MB RAM. Có thể tắt bản dùng thử khi không cần.

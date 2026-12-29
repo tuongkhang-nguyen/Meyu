@@ -38,6 +38,7 @@ class DemoVisits extends OncePerRequestFilter implements ApplicationRunner {
     /** After such a pause the previous visitor has left: an open classroom sends a request every few seconds. */
     private final Duration quietLimit;
     private volatile long lastRequest = System.nanoTime();
+    private volatile long lastVisit = lastRequest;
 
     DemoVisits(DataBackupService backups, DataMaintenance storage, @Value("${quest.demo.quiet-limit}") Duration quietLimit) {
         this.backups = backups;
@@ -47,7 +48,10 @@ class DemoVisits extends OncePerRequestFilter implements ApplicationRunner {
 
     @Override public void run(ApplicationArguments arguments) throws IOException { restore(); }
 
-    Duration idleFor() { return Duration.ofNanos(System.nanoTime() - lastRequest); }
+    /** Includes health checks, so an uptime monitor keeps the demo open. */
+    Duration idleFor() { return since(lastRequest); }
+
+    private static Duration since(long moment) { return Duration.ofNanos(System.nanoTime() - moment); }
 
     void restore() throws IOException {
         try (var sample = new ClassPathResource("demo/meyu-demo.zip").getInputStream()) {
@@ -58,8 +62,11 @@ class DemoVisits extends OncePerRequestFilter implements ApplicationRunner {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        boolean newVisit = idleFor().compareTo(quietLimit) >= 0 && request.getSession(false) == null;
         lastRequest = System.nanoTime();
+        // An uptime monitor is not a visitor: it neither resets the data nor delays the reset for the next visitor.
+        boolean visitor = !request.getRequestURI().endsWith("/healthz");
+        boolean newVisit = visitor && since(lastVisit).compareTo(quietLimit) >= 0 && request.getSession(false) == null;
+        if (visitor) lastVisit = System.nanoTime();
         if (newVisit) {
             try { restore(); }
             catch (RoomError keepCurrentData) { LOG.warn("The demo data was not reset ({})", keepCurrentData.code); }
