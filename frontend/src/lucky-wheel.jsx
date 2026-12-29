@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import { useReducedMotion } from './use-reduced-motion.js'
 import { useSoundSettings } from './sound-settings.js'
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -171,7 +172,7 @@ export function LuckyWheelOptions({ value, onChange, cards: inputCards, disabled
       </div>
       {segments.length >= 2 && <figure className="wheel-config-preview">
         <figcaption>Xem trước vòng quay</figcaption>
-        <WheelFace segments={segments} imageRoot="/api/lessons/images/" />
+        <WheelFace segments={segments} imageRoot={base + '/api/lessons/images/'} />
       </figure>}
     </div>
   </fieldset>

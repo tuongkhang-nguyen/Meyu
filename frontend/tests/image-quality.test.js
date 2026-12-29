@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { batches, imageQuality, qualityCounts, qualityForRow, qualityMatches, qualityRows } from '../src/image-quality.js'
+import { batches, imageQuality, qualityCounts, qualityForRow, qualityRows } from '../src/image-quality.js'
 
 const row = (fields, lessons = []) => ({ fields, lessons })
 
@@ -28,8 +28,6 @@ test('missing, unreadable and unknown metadata do not masquerade as low-resoluti
   assert.deepEqual(items.map(item=>item.quality), ['low','missing','broken','unknown','missing','missing'])
   assert.equal(items[0].bytes, 123)
   assert.equal(qualityCounts(items).missing, 3)
-  assert.deepEqual(items.filter(item=>qualityMatches(item.quality,'attention')).map(item=>item.quality), ['low','missing','broken','missing','missing'])
-  assert.equal(items.filter(item=>qualityMatches(item.quality,'')).length,6)
 })
 
 test('batches deduplicate shared image references and never exceed request limits', () => {

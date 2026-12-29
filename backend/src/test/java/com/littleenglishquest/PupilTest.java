@@ -54,6 +54,55 @@ class PupilTest {
         assertThatThrownBy(action).isInstanceOfSatisfying(RoomError.class, error -> assertThat(error.code).isEqualTo(code));
     }
 
+    private static RoomSockets.Place at(String space, Boolean touched, Boolean out) {
+        return new RoomSockets.Place("home", space, space, null, "cat", null, "rug", 4, 50.0, 80.0, null, null, List.of("lamp"), null, touched, out);
+    }
+
+    @Test
+    void theTeacherFollowsEachChildAndPointsForOneAtATime() {
+        var an = child("An");
+        var bo = child("Bo");
+        String code = room(false, an.id(), bo.id());
+        rooms.join(code, "an", null, null, an.id());
+        rooms.join(code, "bo", null, null, bo.id());
+        var game = teacher(code).room().gameId();
+        assertThat(rooms.childPlace(code, "an", at("bedroom", true, null))).isNull();
+        var early = new RoomSockets.Pointer(game, an.id(), "LOBBY", "kid:card:rug", .5, .5, true, null);
+        assertThat(rooms.pointerAudience(code, TEACHER, early)).isEmpty();
+
+        rooms.openSpace(code, TEACHER, true);
+        var update = rooms.childPlace(code, "an", at("kitchen", null, null));
+        assertThat(update.teacher()).isEqualTo(TEACHER);
+        assertThat(update.place().p()).isEqualTo(an.id());
+        assertThat(update.place().f().s()).isEqualTo("kitchen");
+        rejects("CHILD_ONLY", () -> rooms.childPlace(code, TEACHER, at("kitchen", true, null)));
+        rejects("CHILD_ONLY", () -> rooms.childPlace(code, "stranger", at("kitchen", true, null)));
+        assertThat(rooms.childPlaces(code, TEACHER)).extracting(RoomService.ChildPlace::p).containsExactly(an.id());
+        assertThat(rooms.childPlaces(code, "bo")).isEmpty();
+
+        for (String target : java.util.Arrays.asList(null, "board:kid-stage", "kid:card:rug"))
+            assertThat(rooms.pointerAudience(code, TEACHER, new RoomSockets.Pointer(game, bo.id(), "LOBBY", target, .5, .5, true, null))).containsExactly("bo");
+        assertThat(rooms.pointerAudience(code, TEACHER, new RoomSockets.Pointer(game, bo.id(), "LOBBY", "prompt", .5, .5, true, null))).isEmpty();
+        assertThat(rooms.pointerAudience(code, TEACHER, new RoomSockets.Pointer(game, UUID.randomUUID(), "LOBBY", "kid:card:rug", .5, .5, true, null))).isEmpty();
+        rejects("TEACHER_ONLY", () -> rooms.pointerAudience(code, "an", early));
+
+        rooms.openSpace(code, TEACHER, false);
+        assertThat(rooms.pointerAudience(code, TEACHER, early)).isEmpty();
+        rooms.openSpace(code, TEACHER, true);
+        assertThat(rooms.childPlaces(code, TEACHER)).isEmpty();
+    }
+
+    @Test
+    void aPlaceOnlyHoldsShortNamesAndPositionsInsideThePicture() {
+        assertThat(at("kitchen", true, null).valid()).isTrue();
+        assertThat(new RoomSockets.Place(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, true).valid()).isTrue();
+        assertThat(at("<b>kitchen</b>", true, null).valid()).isFalse();
+        assertThat(at("k".repeat(41), true, null).valid()).isFalse();
+        assertThat(new RoomSockets.Place("home", null, null, null, null, null, null, 200, null, null, null, null, null, null, null, null).valid()).isFalse();
+        assertThat(new RoomSockets.Place("home", null, null, null, null, null, null, 4, 101.0, 5.0, null, null, null, null, null, null).valid()).isFalse();
+        assertThat(new RoomSockets.Place("home", null, null, null, null, null, null, 4, null, null, null, null, java.util.Arrays.asList("lamp", null), null, null, null).valid()).isFalse();
+    }
+
     @Test
     void childJoinsWithTheCharacterTheTeacherChose() {
         var an = child("An");
@@ -209,6 +258,34 @@ class PupilTest {
         rooms.assignPupils(open, TEACHER, List.of(an.id(), bo.id()));
         rooms.join(open, "second", null, null, an.id());
         assertThat(teacher(open).players()).hasSize(2);
+    }
+
+    @Test
+    void aChildWhoTypedANameTakesTheSeatTheTeacherChoosesLater() {
+        var an = child("An");
+        var bo = child("Bo");
+        String solo = room(true);
+        rooms.join(solo, "kid", "rabbit", "Bé");
+        var player = teacher(solo).players().getFirst().id();
+        star(solo);
+        rejects("PUPILS_TOO_MANY", () -> rooms.assignPupils(solo, TEACHER, List.of(an.id(), bo.id())));
+        rooms.assignPupils(solo, TEACHER, List.of(an.id()));
+        var joined = teacher(solo).players().getFirst();
+        assertThat(joined.id()).isEqualTo(player);
+        assertThat(joined.name()).isEqualTo("An");
+        assertThat(wallet(an)).isEqualTo(1);
+        star(solo);
+        assertThat(wallet(an)).isEqualTo(2);
+        assertThat(((RoomView.Child) rooms.snapshot(solo, "kid")).savings().wallet()).isEqualTo(2);
+        rooms.openSpace(solo, TEACHER, true);
+        assertThat(rooms.spacePupil(solo, "kid", false)).isEqualTo(an.id());
+
+        String group = room(false);
+        rooms.join(group, "guest", "rabbit", "Khách");
+        rooms.join(group, "bo", "rabbit", "bo");
+        rooms.assignPupils(group, TEACHER, List.of(an.id(), bo.id()));
+        assertThat(((RoomView.Child) rooms.snapshot(group, "guest")).savings()).isNull();
+        assertThat(((RoomView.Child) rooms.snapshot(group, "bo")).savings().pupilId()).isEqualTo(bo.id());
     }
 
     @Test

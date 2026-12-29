@@ -14,11 +14,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
@@ -52,6 +54,8 @@ final class CurriculumPdf {
     private static final long MAX_IMAGE_PIXELS = 4_000_000;
     private static final long MAX_DECODE_PIXELS = 30_000_000;
     private static final int MAX_ENCODED = 24 * 1024 * 1024;
+    // A small server crops slowly. What does not fit in this time waits for the next pass instead of timing out.
+    private static final long CROP_SECONDS = 60;
 
     enum Status {
         HIGH_CONFIDENCE, NEEDS_REVIEW, NOT_FOUND, ALREADY_HAS_IMAGE
@@ -98,8 +102,9 @@ final class CurriculumPdf {
         AUTO, EXCEL, EXCEL_CONFLICT, COORDINATE
     }
 
+    /** PAGE_MATCH: the file is not identified in Excel, but the word is printed on the page Excel names. */
     enum CropStatus {
-        NONE, VERIFIED, UNVERIFIED, SOURCE_MISMATCH, INVALID, UNAVAILABLE
+        NONE, VERIFIED, PAGE_MATCH, UNVERIFIED, SOURCE_MISMATCH, INVALID, UNAVAILABLE
     }
 
     record Candidate(UUID id, int page, Crop region) {
@@ -148,7 +153,7 @@ final class CurriculumPdf {
 
     record Analysis(int pages, List<Integer> analyzedPages, int readableTextPages, int skippedPages,
             List<Match> matches,
-            Map<UUID, byte[]> images, byte[] cover) {
+            Map<UUID, byte[]> images, byte[] cover, boolean limited) {
     }
 
     private record Rect(double x, double y, double w, double h) {
@@ -240,6 +245,8 @@ final class CurriculumPdf {
             var plannedCrops = new HashMap<Integer, List<CropTarget>>();
             var cropped = new HashMap<String, Candidate>();
             var cropStatuses = new HashMap<String, CropStatus>();
+            // Words left for the next pass because this one already holds as many pictures as it may.
+            var postponed = new HashSet<String>();
             for (Term term : terms) {
                 Hints hint = term.hints();
                 if (!hint.hasCoordinates() || !replace && !term.imageKey().isEmpty())
@@ -259,6 +266,7 @@ final class CurriculumPdf {
                 }
             }
             int encoded = 0;
+            long cropNanos = TimeUnit.SECONDS.toNanos(CROP_SECONDS);
             var assisted = new HashMap<String, List<Scored>>();
             var matches = new LinkedHashMap<String, List<Scored>>();
             var decoded = new IdentityHashMap<COSBase, byte[]>();
@@ -298,15 +306,24 @@ final class CurriculumPdf {
                         var graphics = new PageImages(source, page, deadline);
                         graphics.processPage(source);
                         var targets = plannedCrops.get(page);
-                        if (targets != null && !graphics.largeRaster && images.size() < MAX_CANDIDATES
-                                && encoded < MAX_ENCODED)
-                            encoded = cropPage(document, page, targets, deadline, encoded, images, cropped);
+                        if (targets != null && !graphics.largeRaster) {
+                            long started = System.nanoTime();
+                            encoded = cropPage(document, page, targets, deadline, started + cropNanos, encoded, images, cropped, postponed);
+                            cropNanos -= System.nanoTime() - started;
+                        }
                         var text = new PageText(deadline);
                         text.setStartPage(page);
                         text.setEndPage(page);
                         text.getText(document);
                         if (!text.lines.isEmpty())
                             textPages++;
+                        if (targets != null) {
+                            for (var target : targets) {
+                                if (cropStatuses.get(target.term()) == CropStatus.UNVERIFIED
+                                        && printed(termWords.get(target.term()), text.lines))
+                                    cropStatuses.put(target.term(), CropStatus.PAGE_MATCH);
+                            }
+                        }
                         var heading = headingUnit(text.lines, units, crop.getHeight());
                         if (heading != null)
                             currentUnit = heading;
@@ -403,7 +420,12 @@ final class CurriculumPdf {
                             new Match(term, Status.NEEDS_REVIEW, List.of(coordinate), Source.COORDINATE, cropStatus));
                     continue;
                 }
-                if (cropStatus == CropStatus.VERIFIED || cropStatus == CropStatus.UNVERIFIED)
+                if (postponed.contains(term.code())) {
+                    results.add(new Match(term, Status.NOT_FOUND, List.of(), Source.COORDINATE, cropStatus));
+                    continue;
+                }
+                if (cropStatus == CropStatus.VERIFIED || cropStatus == CropStatus.PAGE_MATCH
+                        || cropStatus == CropStatus.UNVERIFIED)
                     cropStatus = CropStatus.UNAVAILABLE;
                 var suggestions = assisted.getOrDefault(term.code(), List.of());
                 var fallback = matches.getOrDefault(term.code(), List.of());
@@ -414,6 +436,7 @@ final class CurriculumPdf {
                 Source origin = !suggestions.isEmpty() ? Source.EXCEL
                         : term.hints().present() ? Source.EXCEL_CONFLICT : Source.AUTO;
                 var candidates = new ArrayList<Candidate>();
+                boolean full = false;
                 for (Scored item : ranked) {
                     if (origin == Source.EXCEL && !suggestions.contains(item)) {
                         if (!candidates.isEmpty())
@@ -428,14 +451,19 @@ final class CurriculumPdf {
                             continue;
                         long size = (long) image.getWidth() * image.getHeight();
                         if (images.size() >= MAX_CANDIDATES || pixels + size > MAX_DECODE_PIXELS
-                                || encoded >= MAX_ENCODED)
+                                || encoded >= MAX_ENCODED) {
+                            full |= size <= MAX_IMAGE_PIXELS;
                             continue;
+                        }
                         pixels += size;
                         try {
                             byte[] png = encode(image.getImage());
                             if (png != null && encoded + png.length <= MAX_ENCODED) {
                                 stored = png;
                                 encoded += png.length;
+                            } else if (png != null) {
+                                full = true;
+                                continue;
                             }
                         } catch (IOException | RuntimeException failure) {
                             LOG.debug("Skipping an unreadable image on PDF page {}", occurrence.page(), failure);
@@ -446,8 +474,10 @@ final class CurriculumPdf {
                         // References are stable per occurrence, even when the source bytes are shared.
                         UUID id = occurrenceIds.get(occurrence);
                         if (id == null) {
-                            if (images.size() >= MAX_CANDIDATES)
+                            if (images.size() >= MAX_CANDIDATES) {
+                                full = true;
                                 continue;
+                            }
                             id = UUID.randomUUID();
                             occurrenceIds.put(occurrence, id);
                             images.put(id, stored);
@@ -457,6 +487,8 @@ final class CurriculumPdf {
                     if (candidates.size() == 3)
                         break;
                 }
+                if (candidates.isEmpty() && full)
+                    postponed.add(term.code());
                 var best = ranked.isEmpty() ? null : ranked.getFirst();
                 boolean strong = best != null && best.score() >= 75 &&
                         (ranked.size() == 1 || best.score() - ranked.get(1).score() >= 17) &&
@@ -470,7 +502,7 @@ final class CurriculumPdf {
                 results.add(new Match(term, status, List.copyOf(candidates), origin, cropStatus));
             }
             return new Analysis(count, pages, textPages, skipped, List.copyOf(results), Map.copyOf(images),
-                    renderCover ? renderCover(document) : null);
+                    renderCover ? renderCover(document) : null, !postponed.isEmpty());
         } catch (InvalidPasswordException failure) {
             throw bad("PDF_PASSWORD");
         } catch (RoomError failure) {
@@ -494,29 +526,32 @@ final class CurriculumPdf {
             return IntStream.rangeClosed(first, last).boxed().toList();
         }
         var pages = new TreeSet<Integer>();
-        boolean needsImages = false;
         for (var term : terms) {
             if (!replace && !term.imageKey().isEmpty())
                 continue;
-            needsImages = true;
             var hint = term.hints();
             int page = Hints.number(hint.page());
             // An old page number is unreliable on a different edition. Search by text and
             // position instead.
             if (!hint.fingerprint().isEmpty() && !hint.fingerprint().equals(fingerprint))
                 return IntStream.rangeClosed(1, count).boxed().toList();
-            if (page >= 1 && page <= count)
-                pages.add(page);
+            // One word without a usable page is enough to look through the whole file.
+            if (page < 1 || page > count)
+                return IntStream.rangeClosed(1, count).boxed().toList();
+            pages.add(page);
         }
-        return pages.isEmpty() && needsImages ? IntStream.rangeClosed(1, count).boxed().toList() : List.copyOf(pages);
+        return List.copyOf(pages);
     }
 
-    private static int cropPage(PDDocument document, int page, List<CropTarget> targets, long deadline, int encoded,
-            Map<UUID, byte[]> images, Map<String, Candidate> cropped) {
+    private static int cropPage(PDDocument document, int page, List<CropTarget> targets, long deadline, long cropUntil, int encoded,
+            Map<UUID, byte[]> images, Map<String, Candidate> cropped, Set<String> postponed) {
         for (var target : targets) {
             checkTime(deadline);
-            if (images.size() >= MAX_CANDIDATES || encoded >= MAX_ENCODED)
-                break;
+            if (images.size() >= MAX_CANDIDATES || encoded >= MAX_ENCODED
+                    || System.nanoTime() - cropUntil > 0 && !images.isEmpty()) {
+                postponed.add(target.term());
+                continue;
+            }
             byte[] png;
             try {
                 png = renderCrop(document, page, target.region(), deadline);
@@ -528,8 +563,12 @@ final class CurriculumPdf {
                 LOG.debug("Could not render a crop on curriculum PDF page {}", page, failure);
                 continue;
             }
-            if (png == null || encoded + png.length > MAX_ENCODED)
+            if (png == null)
                 continue;
+            if (encoded + png.length > MAX_ENCODED) {
+                postponed.add(target.term());
+                continue;
+            }
             UUID id = UUID.randomUUID();
             images.put(id, png);
             cropped.put(target.term(), new Candidate(id, page, target.region()));
@@ -668,6 +707,11 @@ final class CurriculumPdf {
         } catch (java.security.NoSuchAlgorithmException failure) {
             throw new IllegalStateException(failure);
         }
+    }
+
+    private static boolean printed(List<String> word, List<List<Token>> lines) {
+        return !word.isEmpty() && lines.stream().anyMatch(line ->
+                java.util.Collections.indexOfSubList(line.stream().map(Token::text).toList(), word) >= 0);
     }
 
     private static List<List<Occurrence>> visualGroups(List<Occurrence> images) {

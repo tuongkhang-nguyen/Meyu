@@ -28,10 +28,6 @@ export function qualityForRow(row, assets, metadata) {
   return { ...info, quality, asset }
 }
 
-export function qualityMatches(quality, filter) {
-  return !filter || (filter === 'attention' ? ['low', 'missing', 'broken'].includes(quality) : quality === filter)
-}
-
 export function qualityCounts(items) {
   const counts = Object.fromEntries(Object.keys(qualityLabels).map(key => [key, 0]))
   for (const item of items) counts[item.quality]++

@@ -186,6 +186,16 @@
 .catalog-managed-lesson[data-expanded] { grid-column: 1 / -1; }
 .catalog-managed-lesson[data-expanded] > .catalog-cover { width: min(100%, 15rem); }
 .catalog-managed-lesson .lesson-list-actions { justify-self: stretch; justify-content: space-between; flex-wrap: wrap; }
+/* Bấm vào đâu trên thẻ cũng mở bài. Tắt khi đang chỉnh phòng hoặc mở menu, để bấm lệch không rời trang. */
+.catalog-managed-lesson { position: relative; }
+.catalog-managed-lesson:not([data-expanded], :has(.lesson-action-popup:popover-open)) .lesson-list-copy > a::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+}
+/* Cả hàng nút, kể cả khoảng trống quanh nút, không mở bài: bấm lệch Tạo phòng thì không bị chuyển trang. */
+.catalog-managed-lesson .lesson-list-actions { position: relative; z-index: 1; }
+.catalog-managed-lesson:not([data-expanded]) .lesson-list-actions::before {
+  content: ''; position: absolute; z-index: -1; inset: -.45rem calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+}
 .lesson-menu-trigger { min-inline-size: var(--control-size-compact); }
 .catalog-managed-lesson:has(.lesson-action-popup:popover-open) .lesson-menu-trigger {
   background: color-mix(in srgb, var(--brand) 12%, var(--surface-raised));

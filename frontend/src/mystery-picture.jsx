@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import { playTone } from './audio-effects.js'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { TeacherRoundActions } from './teacher-controls.jsx'
@@ -42,7 +43,7 @@ export function MysteryOptions({ value, onChange, disabled, cards }) {
   useEffect(() => {
     if (!ids) return
     const controller = new AbortController()
-    fetchJson('/api/lessons/images/mystery-quality', { ids: ids.split(',') }, controller.signal)
+    fetchJson(base + '/api/lessons/images/mystery-quality', { ids: ids.split(',') }, controller.signal)
       .then(values => { if (!controller.signal.aborted) setQuality({ ids, values: Object.values(values) }) })
       .catch(() => { if (!controller.signal.aborted) setQuality({ ids, values: [] }) })
     return () => controller.abort()
@@ -323,7 +324,7 @@ export function MysteryPreview({ preview }) {
       setOpened(Array.from({ length: preview.mysteryBoard.rows * preview.mysteryBoard.columns }, (_, index) => index))
     }
   }
-  return <MysteryRound total={preview.totalRounds} imageRoot="/api/lessons/images/" command={command}
+  return <MysteryRound total={preview.totalRounds} imageRoot={base + '/api/lessons/images/'} command={command}
     round={{ ...preview.round, mystery: { gridSize: preview.mysteryBoard.columns, board: preview.mysteryBoard, opened, retry, correct, word: preview.answerWord,
       meaning: preview.answerMeaning, prompt: preview.answerPrompt } }} />
 }

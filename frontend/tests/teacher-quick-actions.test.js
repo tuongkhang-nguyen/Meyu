@@ -12,7 +12,6 @@ test('quick actions follow the authoritative round and hide unsupported pause', 
   assert.equal(active.speechText, 'Touch the duck!')
   assert.equal(quick({}, { state: 'ROUND_REVEALED' }).canSpeak, false)
   assert.equal(quick({}, { mode: 'SAY_IT' }).canSpeak, false)
-  assert.equal(quick({ relay: { stage: 'FIND' } }, { mode: 'RELAY' }).canSpeak, false)
   assert.equal(quick({ round: null }, { mode: 'WORD_RACE', race: { adventure: { telemetry: { phase: 'DRIVING' } } } }).canSpeak, false)
 })
 test('lobby and summary hide round-specific tools, intro uses current word', () => {
@@ -25,6 +24,13 @@ test('lobby and summary hide round-specific tools, intro uses current word', () 
   const intro = quick({ round: null, intro: { stepId: 'i', word: ' cat ' } }, { state: 'INTRO' })
   assert.equal(intro.speechText, 'cat')
   assert.equal(intro.canSpeak, true)
+})
+test('the pointer also works while the children are in their own spaces', () => {
+  for (const state of ['LOBBY', 'FINISHED']) {
+    assert.equal(quick({}, { state, spaceOpen: true }, 'child').canPoint, true)
+    assert.equal(quick({}, { state, spaceOpen: true }, null).canPoint, false)
+    assert.notEqual(quick({}, { state, spaceOpen: true }).scope, quick({}, { state }).scope)
+  }
 })
 test('quick pronunciation does not read hidden answers for mystery or spinning wheel', () => {
   assert.equal(quick({ round: { mystery: { word: 'secret' } } }).speechText, '')

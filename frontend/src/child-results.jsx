@@ -1,8 +1,8 @@
+import { base } from './base.js'
 import React from 'react'
 import { Icon } from './art.jsx'
 import { RewardMedal } from './reward-art.jsx'
 import { Picture } from './play.jsx'
-import { RelayBoard } from './relay.jsx'
 import { LuckyWheelSummary } from './lucky-wheel.jsx'
 import { SavingsGoal } from './savings-goal.jsx'
 import './child-results.css'
@@ -11,7 +11,7 @@ function MissedQuestions({ questions, room }) {
   if (!questions.length) return null
   const binary = room.mode === 'TRUE_FALSE'
   const label = value => binary ? String(value) === 'true' ? 'Đúng' : 'Sai' : value
-  const imageRoot = '/api/rooms/' + room.code + '/images/'
+  const imageRoot = base + '/api/rooms/' + room.code + '/images/'
   return <section className="finish-review" aria-labelledby="finish-review-title">
     <h2 id="finish-review-title"><Icon name="book" /> Cùng cô ôn lại</h2>
     <ol>
@@ -34,9 +34,9 @@ function MissedQuestions({ questions, room }) {
 }
 
 export function ChildResults({ view, animate, onLobby }) {
-  const { room, result, relay, rewards } = view
+  const { room, result, rewards } = view
   const missed = result?.missedQuestions ?? []
-  const hasReview = Boolean(relay || result?.findSummary || result?.wheel || missed.length)
+  const hasReview = Boolean(result?.findSummary || result?.wheel || missed.length)
   const gameStars = rewards?.gameStars
   const score = rewards?.score
 
@@ -74,9 +74,6 @@ export function ChildResults({ view, animate, onLobby }) {
     </div>
     {hasReview && <details className="student-completion-review" key={room.gameId}>
       <summary>Ôn lại cùng cô</summary>
-      {relay && <div className="relay-finished-board">
-        <RelayBoard relay={relay} imageRoot={'/api/rooms/' + room.code + '/images/'} />
-      </div>}
       {result?.findSummary && <p className="find-feedback">Đúng {result.findSummary.found} · Sai {result.findSummary.incorrect} ·
         Cô công bố {result.findSummary.revealed} · Chưa hoàn thành {result.findSummary.unfinished}</p>}
       {result?.wheel ? <LuckyWheelSummary summary={result.wheel} /> : <MissedQuestions questions={missed} room={room} />}

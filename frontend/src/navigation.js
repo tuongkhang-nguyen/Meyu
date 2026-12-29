@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { isLessonList, isLocalRoute, libraryReturnUrl, workspaceRoute } from './navigation-routes.js'
 
@@ -73,7 +74,7 @@ export function go(url, { replace = false, saved = false, restore = false } = {}
   const previousRoute = workspaceRoute(current)
   const nextRoute = workspaceRoute(nextUrl)
   const parent = nextRoute?.detail && nextRoute.section === 'lessons'
-    ? isLessonList(current) ? current : previousRoute?.detail ? libraryReturnUrl(state) : '/lessons'
+    ? isLessonList(current) ? current : previousRoute?.detail ? libraryReturnUrl(state) : base + '/lessons'
     : undefined
   const next = { ...(replace ? state : {}), questPosition: state.questPosition + (replace ? 0 : 1),
     questEntry: replace ? state.questEntry : entryId(), questLibrary: parent }

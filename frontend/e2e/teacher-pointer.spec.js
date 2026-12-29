@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const cards = [
   { word: 'rabbit', meaning: 'con thỏ', readPrompt: 'In the sunny garden I can see a ___ jumping beside the wooden fence.',
@@ -11,7 +12,7 @@ const cards = [
 ]
 
 async function start(teacher, child, origin, mode, choiceCount = 3) {
-  const headers = { Origin: origin }
+  const headers = apiHeaders(origin)
   expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   let lessonCards = cards
   if (choiceCount === 4) lessonCards = [...cards, {
@@ -93,6 +94,7 @@ test('points to the same sentence word and blank across wrapping, resize and rev
     await expect(pointer).toHaveAttribute('data-target', 'sentence-blank')
     await expectPosition(pointer, target(child, 'sentence-blank'))
     await child.locator('.sentence-tile').first().click()
+    await blank.click()
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     await expect(child.locator('.sentence-answer')).toBeVisible()
     await expect(pointer).toBeHidden()
@@ -180,6 +182,7 @@ test('keeps picture-word pointing continuous across nested content and card gaps
     const { prompt } = await (await teacher.request.get(roomUrl)).json()
     const wrongCard = child.locator('.answer-option-card').filter({ hasNotText: prompt }).first()
     await wrongCard.click()
+    await expect(teacher.getByText('1/1 bé đã chọn')).toBeVisible()
     await teacher.getByRole('button', { name: 'Hiện đáp án', exact: true }).click()
     await child.setViewportSize({ width: 420, height: 900 })
     for (const page of [teacher, child]) {

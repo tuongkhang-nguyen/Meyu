@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from './art.jsx'
 import { CardImage } from './card-image.jsx'
@@ -158,7 +159,6 @@ export default function CurriculumLibrary() {
   const [editor, setEditor] = useState(null)
   const [pendingImages, setPendingImages] = useState({})
   const [importing, setImporting] = useState(false)
-  const [metadataBook, setMetadataBook] = useState(null)
   const [pdfImport, setPdfImport] = useState(null)
   const [error, setError] = useState(null)
   const [unconfirmedDelete, setUnconfirmedDelete] = useState(null)
@@ -181,7 +181,7 @@ export default function CurriculumLibrary() {
       if (value) next.set(key, value)
       else next.delete(key)
     }
-    return '/lessons?' + next
+    return base + '/lessons?' + next
   }
 
   useEffect(() => {
@@ -258,8 +258,7 @@ export default function CurriculumLibrary() {
     setEditor(null)
     setStatus('')
     if (bookCode) setImporting(false)
-    setMetadataBook(current => current?.info.fields.curriculum_code === bookCode ? current : null)
-    setPdfImport(current => current?.book.info.fields.curriculum_code === bookCode && (current.unit || null) === unitCode ? current : null)
+    setPdfImport(current => current?.book.info.fields.curriculum_code === bookCode ? current : null)
   }, [bookCode, unitCode, lessonCode, tab])
 
   useEffect(() => {
@@ -381,7 +380,7 @@ export default function CurriculumLibrary() {
   const contentCount = unit && rowsOf(book, 'Vocabulary').filter(row => row.lessons.some(code => lessons.some(item => code === item.fields.lesson_code)))
   const pictureCount = contentCount && contentCount.filter(row => assets.has(row.fields.image_key)).length
   const pdfAction = book && <button type="button" className="button quiet" disabled={busy}
-    onClick={event => { closeRowMenu(event); setPdfImport({ book, unit: unit?.fields.unit_code }) }}>Import ảnh từ PDF</button>
+    onClick={event => { closeRowMenu(event); setPdfImport({ book }) }}>Import ảnh từ PDF</button>
 
   return <div className="curriculum-library catalog-page">
     <header className="page-heading curriculum-heading">
@@ -405,10 +404,6 @@ export default function CurriculumLibrary() {
           <button className="button primary" disabled={actions.busy} onClick={() => edit('Units')}>Thêm chủ đề</button>
           <RowMenu table="Curriculum" row={book.info} {...actions}>
             {pdfAction}
-            <button type="button" className="button quiet" disabled={busy} onClick={event => {
-              closeRowMenu(event)
-              setMetadataBook(book)
-            }}>Cập nhật thông tin nguồn ảnh từ Excel</button>
           </RowMenu>
         </>}
         {unit && <>
@@ -443,8 +438,8 @@ export default function CurriculumLibrary() {
       {catalog && !matching.length && <CatalogStatus>{catalog.length ? 'Không tìm thấy giáo trình phù hợp.' : 'Chưa có giáo trình. Cô có thể tạo hoặc nhập từ Excel.'}</CatalogStatus>}
       {Boolean(matching?.length) && <CurriculumCards catalog={matching} assets={assets} path={path} actions={actions} />}
     </>}
-    {book && (!unit || tab === 'overview' || tab === 'Vocabulary') && <ImageQualityPanel key={[bookCode, unitCode, lessonCode].join('/')} book={book} unit={unitCode} lesson={lessonCode}
-      disabled={actions.busy} onRecover={items => setPdfImport({ book, unit: unitCode || undefined, recovery: items })} onEdit={(row, asset) => {
+    {unit && !pdfImport && (tab === 'overview' || tab === 'Vocabulary') && <ImageQualityPanel key={[bookCode, unitCode, lessonCode].join('/')} book={book} unit={unitCode} lesson={lessonCode}
+      disabled={actions.busy} onRecover={items => setPdfImport({ book, recovery: items })} onEdit={(row, asset) => {
         if (asset) setImages(current => current.some(item => item.key === asset.key && item.id === asset.id)
           ? current : [...current.filter(item => item.key !== asset.key), asset])
         edit('Vocabulary', row, true)
@@ -493,17 +488,13 @@ export default function CurriculumLibrary() {
       <div className="create-actions"><button className="button primary" type="button" disabled={uploading}
         onClick={() => setEditor(null)}>Xong</button></div>
     </CurriculumDialog>}
-    {importing && <CurriculumImport generation={generationOf(catalog ?? schema)} onClose={() => setImporting(false)} onImported={(next, openPdf) => {
+    {importing && <CurriculumImport generation={generationOf(catalog ?? schema)} onClose={() => setImporting(false)} onImported={next => {
       viewBook(next)
+      setStatus('Đã nhập giáo trình ' + labelOf(next.info))
       void updateCatalog()
-      if (openPdf) setPdfImport({ book: next })
+      if (rowsOf(next, 'Vocabulary').some(row => !row.fields.image_key)) setPdfImport({ book: next })
     }} />}
-    {metadataBook && <CurriculumImport metadataBook={metadataBook} onClose={() => setMetadataBook(null)} onImported={saved => {
-      setBook(saved)
-      setStatus('Đã cập nhật thông tin nguồn ảnh')
-      void updateCatalog()
-    }} />}
-    {pdfImport && <CurriculumPdfImport book={pdfImport.book} initialUnit={pdfImport.unit} assets={assets} recovery={pdfImport.recovery}
+    {pdfImport && <CurriculumPdfImport book={pdfImport.book} assets={assets} recovery={pdfImport.recovery}
       onClose={() => setPdfImport(null)} onSaved={saved => {
         setBook(saved)
         setLibraryLoaded(false)

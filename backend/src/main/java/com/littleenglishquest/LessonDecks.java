@@ -191,7 +191,6 @@ class LessonDecks {
     private static void validate(Lesson.Draft draft, GameDeck.Mode mode, int choiceCount,
                                  Function<Lesson.Picture, String> fingerprint, MissingLetters.Difficulty difficulty) {
         if (mode == null || mode == GameDeck.Mode.FARM ||
-            (mode == GameDeck.Mode.RELAY && choiceCount != 2) ||
             (mode != GameDeck.Mode.SAY_IT && mode != GameDeck.Mode.MISSING_LETTERS && mode != GameDeck.Mode.GUESS_PICTURE
                 && choiceCount != 2 && choiceCount != 3 && !(mode == GameDeck.Mode.SENTENCE_FRAME && choiceCount == 4))) {
             throw new RoomError(BAD_REQUEST, "INVALID_GAME_SETTINGS");
@@ -201,8 +200,7 @@ class LessonDecks {
             issues.add(new Lesson.Issue(null, "name", "REQUIRED_NAME"));
         }
         if (draft.cards().size() < mode.minimumCards(choiceCount)) {
-            issues.add(new Lesson.Issue(null, "cards", mode == GameDeck.Mode.RELAY ? "RELAY_NEEDS_CARDS"
-                : mode == GameDeck.Mode.GUESS_PICTURE ? "REQUIRED_PICTURE" : "NOT_ENOUGH_CARDS"));
+            issues.add(new Lesson.Issue(null, "cards", mode == GameDeck.Mode.GUESS_PICTURE ? "REQUIRED_PICTURE" : "NOT_ENOUGH_CARDS"));
         }
         Map<String, Integer> words = new HashMap<>();
         Map<String, Integer> cues = new HashMap<>();

@@ -1,6 +1,8 @@
+import { base } from './base.js'
 import React, { useState } from 'react'
 import { Icon } from './art.jsx'
 import { imageRenderLimits } from './image-rendering.js'
+import { nearestObject } from './playground-scene.js'
 
 export function boundsStyle({ x, y, width, height }) {
   return { left: x * 100 + '%', top: y * 100 + '%', width: width * 100 + '%', height: height * 100 + '%' }
@@ -13,9 +15,19 @@ function within(inner, outer) {
 
 export function SceneObjects({ scene, className, objectClass, exhibitClass, style, selectedId, correctId, wrongId,
   checkingId, feedbackMotion, neutralLabels = false, disabled = false, readOnly = false, onSelect, onImageFailure,
-  unavailableImages, onAssetFailure, imageRoot = '/api/lessons/images/' }) {
+  unavailableImages, onAssetFailure, imageRoot = base + '/api/lessons/images/' }) {
   const [failedAssets, setFailedAssets] = useState(() => new Set())
+  function selectNearby(event) {
+    if (event.target.closest('button')) return
+    const boxes = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled)'), button => {
+      const { left, right, top, bottom } = button.getBoundingClientRect()
+      return { id: button.dataset.object, left, right, top, bottom }
+    })
+    const id = nearestObject(event.clientX, event.clientY, boxes)
+    if (id) onSelect?.(id)
+  }
   return <div key={scene.id ?? (scene.seed + ':' + scene.requestedCount)} className={className}
+    onClick={readOnly || disabled ? undefined : selectNearby}
     style={style} data-checking={Boolean(checkingId) || undefined} data-correction={Boolean(correctId && wrongId && !readOnly) || undefined}>
     {scene.objects.map((object, index) => {
       const selected = object.id === selectedId

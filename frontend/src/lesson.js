@@ -8,7 +8,7 @@ export const lessonGameGroups = [
   { id: 'speak', label: 'Nói', modes: ['LUCKY_WHEEL'] },
 ]
 
-const pictureModes = ['LISTEN_PICTURE', 'PICTURE_WORD', 'TRUE_FALSE', 'SAY_IT', 'RELAY']
+const pictureModes = ['LISTEN_PICTURE', 'PICTURE_WORD', 'TRUE_FALSE', 'SAY_IT']
 const preferenceKey = id => 'little-english-quest.lesson-game.' + id
 
 export function lessonGamePreference(id) {
@@ -48,7 +48,7 @@ export function draftChecklist(cards) {
 
 export function minimumCards(mode, count) {
   if (mode === 'WORD_RACE') return 0
-  return mode === 'RELAY' ? 4 : ['SAY_IT', 'MISSING_LETTERS', 'GUESS_PICTURE'].includes(mode) ? 1
+  return ['SAY_IT', 'MISSING_LETTERS', 'GUESS_PICTURE'].includes(mode) ? 1
     : ['TRUE_FALSE', 'FIND_OBJECTS', 'LUCKY_WHEEL'].includes(mode) ? 2 : count
 }
 
@@ -73,9 +73,13 @@ export function gameReadiness(mode, count, draft, letters, allowDefaultImages = 
   return { requirement, missing, minimum }
 }
 
-export function lessonRoomDefaults(cardCount) {
-  return { introduceWords: cardCount >= 3 }
+/** Only a 1–1 lesson has a chosen child. In a class the children type their own names. Word Race is always 1–1. */
+export function roomSeating(mode, pupilIds, oneToOne) {
+  const solo = mode === 'WORD_RACE' || Boolean(oneToOne)
+  return { oneToOne: solo, chosen: solo ? pupilIds.slice(0, 1) : [] }
 }
+
+export const roomDefaults = { introduceWords: true, autoReveal: true }
 
 export function wordKey(word) {
   return word.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase()

@@ -28,6 +28,8 @@ export default defineConfig({
     proxy: {
       "/api": { target: backend },
       "/ws": { target: backend, ws: true },
+      "/demo/api": { target: backend },
+      "/demo/ws": { target: backend, ws: true },
     },
   },
   cacheDir,

@@ -10,9 +10,6 @@ const dialogues = {
   welcome: ['welcome', 'Con sẵn sàng chưa?'],
   'find-listen': ['listening', 'Con nghe và tìm đồ vật nhé!'],
   'find-read': ['reading', 'Con đọc từ rồi tìm đồ vật nhé!'],
-  'relay-find': ['listening', 'Đến lượt con tìm hình!'],
-  'relay-place': ['teaching', 'Con đặt hình vào chỗ đúng nhé!'],
-  'relay-peer': ['happy', 'Mình cùng cổ vũ bạn nhé!'],
   'spoken-correct': ['thumbs-up', 'Giỏi quá! Con nói đúng rồi!'],
   'spoken-effort': ['encouraging', 'Con làm tốt rồi, mình luyện thêm cùng cô nhé!'],
   'spoken-peer': ['listening', 'Con nghe bạn nói nhé!'],
@@ -72,10 +69,6 @@ export function classroomReaction(view, retry = false, pendingChoice = null, whe
   if (room.state === 'FINISHED') return room.mode === 'LUCKY_WHEEL' ? 'wheel-finished' : 'complete'
   const findRound = round?.findObjects
   const find = findRound?.self
-  if (view.relay && room.state === 'ROUND_OPEN') {
-    if (!view.relay.canAct) return 'relay-peer'
-    return view.relay.stage === 'PLACE' ? 'relay-place' : 'relay-find'
-  }
   if (room.mode === 'SAY_IT') {
     if (view.correct != null) return view.correct ? 'spoken-correct' : 'spoken-effort'
     if (view.speakingTurn && !view.speakingTurn.self) return 'spoken-peer'

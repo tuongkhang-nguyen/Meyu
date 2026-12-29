@@ -26,6 +26,8 @@ export function pointerScope(view) {
   const phase = race?.adventure?.telemetry?.phase
   const onRoad = (r === 'ROUND_OPEN' || r === 'ROUND_REVEALED') && phase &&
     !['FUEL_STATION', 'REPAIR_STATION', 'STATION_COMPLETE', 'SUMMARY', 'CLOSED'].includes(phase)
+  // Trong không gian của bé, mỗi lúc cô chỉ cho một bé: bé cô đang xem.
+  if (view?.room?.spaceOpen) return { g, s: view.savings?.pupilId ?? view.watching, r }
   return { g, s: view?.intro?.stepId ?? view?.round?.attemptId ?? (onRoad ? g : undefined), r }
 }
 export function samePointerScope(frame, { g, s, r }) {
@@ -78,7 +80,7 @@ function readPosition(root, { target: hit, clientX: x, clientY: y }) {
     if (onTarget) return onTarget
   }
   if (control?.closest('.speaker-control')) return null
-  return board && root.contains(board) && !hit.closest('.teacher-answer-bar')
+  return board?.dataset.pointerBoard && root.contains(board) && !hit.closest('.teacher-answer-bar')
     ? fractionsAt(board.getBoundingClientRect(), x, y, board.dataset.pointerBoard) : null
 }
 
@@ -97,6 +99,26 @@ function project(root, { t, x, y }) {
   const box = art ? artBox(target) : anchor(target).getBoundingClientRect()
   if (!board || !box?.width || !box.height) return null
   return { x: box.left + x * box.width, y: box.top + y * box.height, board, target }
+}
+
+const glowTime = 2600
+
+// Cô bấm vào một món trong không gian của bé thì món đó sáng lên trên cả hai máy. Bé vẫn là người bấm.
+function createGlow() {
+  let target, timer
+  function clear() {
+    clearTimeout(timer)
+    target?.removeAttribute('data-pointed')
+    target = null
+  }
+  return { clear, show(root, name, reach, still) {
+    clear()
+    target = name?.startsWith('kid:') ? root?.querySelector('[data-pointer-target="' + CSS.escape(name) + '"]') : null
+    if (!target) return
+    target.setAttribute('data-pointed', '')
+    timer = setTimeout(clear, glowTime)
+    if (reach) target.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+  } }
 }
 
 function visibleOn(board, x, y) {
@@ -193,6 +215,7 @@ export function TeacherPointerOverlay({ view, connected, listener, stage, immedi
     const dots = Array.from(trail.current.children)
     const trails = Array(trailSize)
     let frame, timeout, focusTimer, animation, location, lastTrail = 0, dotIndex = 0
+    const glow = createGlow()
     let current, raf, moving, pulsing, measuredBoard, measuredTarget
     const reduced = () => stage.current?.closest('[data-reduce-motion]') || matchMedia('(prefers-reduced-motion: reduce)').matches
     const transform = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)'
@@ -289,6 +312,7 @@ export function TeacherPointerOverlay({ view, connected, listener, stage, immedi
       if (!next.t) { hide(); return }
       if (next.h && (!frame || next.t !== frame.t || next.x !== frame.x || next.y !== frame.y)) return
       frame = next
+      if (next.p) glow.show(stage.current, next.t, !immediate, reduced())
       if (immediate) {
         display({ x: next.clientX, y: next.clientY }, true, next.p)
         return
@@ -314,6 +338,7 @@ export function TeacherPointerOverlay({ view, connected, listener, stage, immedi
     return () => {
       listener.current = null
       hide()
+      glow.clear()
       mutations.disconnect()
       resize.disconnect()
       root?.removeEventListener('load', schedule, true)

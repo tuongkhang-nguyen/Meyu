@@ -128,8 +128,6 @@ button.magic-object:disabled { cursor: default; }
   .magic-objects, .magic-object[data-selected] .magic-exhibit { animation: none; }
 }
 
-.playground-confirm { display: flex !important; align-items: center; gap: .5rem; }
-.playground-confirm input { width: auto; }
 .find-round { display: grid; gap: .65rem; width: min(100%, 62rem); margin-inline: auto; min-width: 0; }
 .find-teacher { width: 100%; }
 .find-round > header, .find-question, .find-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; }

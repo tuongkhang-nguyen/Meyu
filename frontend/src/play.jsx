@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Animal, animalNames, avatarName, Icon, Stars } from './art.jsx'
 import { SpeakerButton } from './audio.jsx'
@@ -40,14 +41,6 @@ export const vocabularyModes = {
     icon: 'hand',
     color: 'mint',
     teacherPromptLabel: 'Câu cô đọc qua Meet',
-  },
-  RELAY: {
-    title: 'Tìm hình tiếp sức',
-    help: 'Tìm hình rồi trao lượt cho bạn.',
-    skill: 'Nhận diện hình · Phối hợp',
-    icon: 'users',
-    color: 'honey',
-    fixedChoiceCount: 2,
   },
   PICTURE_WORD: {
     title: 'Nhìn hình, chọn từ',
@@ -244,7 +237,7 @@ export function RoundGame({ view, choose, onSpoken, connected = true, pendingCho
   const revealAnimation = revealed && (liveResult || !room.code)
   const game = vocabularyModes[room.mode]
   const total = room.totalRounds ?? 3
-  const imageRoot = room.code ? '/api/rooms/' + room.code + '/images/' : '/api/lessons/images/'
+  const imageRoot = room.code ? base + '/api/rooms/' + room.code + '/images/' : base + '/api/lessons/images/'
   const binary = room.mode === 'TRUE_FALSE'
   const speaking = room.mode === 'SAY_IT'
   const desk = Boolean(room.code && room.mode === 'LISTEN_PICTURE' && room.playerCount === 1)

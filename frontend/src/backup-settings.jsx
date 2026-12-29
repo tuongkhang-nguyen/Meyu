@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { LoadingState } from './loading-state.jsx'
 import { Icon } from './art.jsx'
@@ -5,7 +6,7 @@ import { actionErrorMessage, fetchJson, isUnconfirmedMutation, isWebsiteSettings
 import { CatalogStatus } from './catalog-ui.jsx'
 import './backup-settings.css'
 
-const endpoint = '/api/admin/backup'
+const endpoint = base + '/api/admin/backup'
 const number = new Intl.NumberFormat('vi-VN')
 const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -459,7 +460,7 @@ export function BackupSettings({ active, onBusy, onRestored, onRecovered }) {
           const message = result.restored == null ? 'Dữ liệu đã sẵn sàng.'
             : result.restored ? 'Đã hoàn tất lượt khôi phục trước.' : 'Đã khôi phục dữ liệu cũ.'
           setNotice(message)
-          const settings = await fetchJson('/api/website-settings/manage', undefined, undefined, undefined, { expected: isWebsiteSettings })
+          const settings = await fetchJson(base + '/api/website-settings/manage', undefined, undefined, undefined, { expected: isWebsiteSettings })
           if (onRecovered) onRecovered(settings)
           else {
             onRestored?.({ settings })

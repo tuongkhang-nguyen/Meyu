@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
 class RoomService {
     enum Command {
         START, REPLAY, INTRO_NEXT, INTRO_PREV, SKIP_INTRO, RETRY, REPLAY_LETTERS, MARK, INVITE_SPEAKER, FINISH_SPEAKER,
-        REVEAL, RELAY_HANDOFF, LETTERS_HINT, NEXT, SKIP_ROUND, FINISH_EARLY,
+        REVEAL, LETTERS_HINT, NEXT, SKIP_ROUND, FINISH_EARLY,
         MYSTERY_OPEN, MYSTERY_RETRY, MYSTERY_CORRECT, MYSTERY_START, MYSTERY_PAUSE, MYSTERY_RESUME, MYSTERY_DISMISS,
         MYSTERY_REPLAY, MYSTERY_HINT, FIND_START, FIND_PUBLISH, FIND_REPLAY, WHEEL_REPLAY, RACE_REPLAY,
         RACE_PAUSE, RACE_RESUME, RACE_STATION, RACE_FINISH, RACE_HINT, RACE_ASSIST, STOP, KICK, CLOSE
@@ -67,6 +67,9 @@ class RoomService {
     private static final Duration RETAIN_CLOSED = Duration.ofHours(2);
     private static final Duration EXTENSION = Duration.ofHours(1);
     private static final Duration MAX_EXTENSION = Duration.ofHours(2);
+    // Extend before the browsers start warning at ten minutes.
+    private static final Duration EXTEND_BEFORE = Duration.ofMinutes(12);
+    private static final Duration RECENTLY_SEEN = Duration.ofMinutes(1);
     private static final Duration MAX_PAUSE = Duration.ofMinutes(2);
     private static final Duration PAUSE_WITHOUT_TEACHER = Duration.ofSeconds(30);
     private static final Duration SPACE_GRACE = Duration.ofSeconds(30);
@@ -176,9 +179,17 @@ class RoomService {
             var ids = chosen.stream().map(Pupil::id).toList();
             if (room.seats.values().stream().anyMatch(seat -> room.isTaken(seat) && !ids.contains(seat.pupil)))
                 throw new RoomError(CONFLICT, "PUPIL_IN_ROOM");
-            long others = room.players.keySet().stream().filter(player -> room.seatOf(player) == null).count();
+            var guests = new LinkedHashMap<UUID, String>();
+            for (var pupil : chosen) {
+                var seat = room.seats.get(pupil.id());
+                if (seat != null && room.isTaken(seat)) continue;
+                String guest = room.guestFor(pupil, guests.values());
+                if (guest != null) guests.put(pupil.id(), guest);
+            }
+            long others = room.players.keySet().stream()
+                .filter(player -> room.seatOf(player) == null && !guests.containsValue(player)).count();
             if (ids.size() + others > capacity) throw new RoomError(CONFLICT, "PUPILS_TOO_MANY");
-            if (List.copyOf(room.seats.keySet()).equals(ids)) return room.view(sessionId);
+            if (guests.isEmpty() && List.copyOf(room.seats.keySet()).equals(ids)) return room.view(sessionId);
             var previous = new LinkedHashMap<>(room.seats);
             room.seats.clear();
             for (var pupil : chosen) {
@@ -186,6 +197,7 @@ class RoomService {
                 if (seat == null) room.addSeat(pupil);
                 else room.seats.put(pupil.id(), seat);
             }
+            guests.forEach((pupil, player) -> room.seatGuest(room.seats.get(pupil), player));
             room.revision++;
             return room.view(sessionId);
         });
@@ -243,8 +255,33 @@ class RoomService {
         });
     }
 
+    /** p child, a milliseconds since the child last touched the screen, f where they are. */
+    record ChildPlace(UUID p, long a, RoomSockets.Place f) {}
+    record PlaceUpdate(String teacher, ChildPlace place) {}
+
+    /** The child moved around their own space. Null when there is nothing to tell the teacher. */
+    PlaceUpdate childPlace(String code, String sessionId, RoomSockets.Place place) {
+        return access(code, room -> {
+            room.requireActive();
+            var seat = room.seatOf(room.requireChildKey(sessionId));
+            if (seat == null || !room.spaceOpen()) return null;
+            if (seat.place == null || Boolean.TRUE.equals(seat.place.o()) || Boolean.TRUE.equals(place.q())) seat.touchedAt = clock.millis();
+            seat.place = place;
+            return new PlaceUpdate(room.teacher, room.childPlace(seat));
+        });
+    }
+
+    /** Every child's last known place, for a teacher whose page has just connected. */
+    List<ChildPlace> childPlaces(String code, String sessionId) {
+        return access(code, room -> !room.isTeacher(sessionId) || !room.spaceOpen() ? List.of()
+            : room.seats.values().stream().filter(seat -> seat.place != null && room.isTaken(seat)).map(room::childPlace).toList());
+    }
+
     RoomView snapshot(String code, String sessionId) {
-        return access(code, room -> room.view(sessionId));
+        return access(code, room -> {
+            room.seen(sessionId);
+            return room.view(sessionId);
+        });
     }
 
     Set<String> pointerAudience(String code, String sessionId, RoomSockets.Pointer pointer) {
@@ -252,7 +289,9 @@ class RoomService {
             room.requireActive();
             room.requireTeacher(sessionId);
             room.requireGame(pointer.g());
-            if (!room.state.name().equals(pointer.r()) || !room.acceptsPointer(pointer.s(), pointer.t())) return Set.of();
+            if (!room.state.name().equals(pointer.r())) return Set.of();
+            if (room.spaceOpen()) return room.spacePointerAudience(pointer.s(), pointer.t());
+            if (!room.acceptsPointer(pointer.s(), pointer.t())) return Set.of();
             return room.playerKeys.entrySet().stream().filter(entry -> room.players.containsKey(entry.getValue()))
                 .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toUnmodifiableSet());
         });
@@ -292,6 +331,7 @@ class RoomService {
         return access(code, room -> {
             if (teacherOnly) room.requireTeacher(sessionId);
             if (room.pauseExpiresAt != null && room.isTeacher(sessionId)) room.teacherSeenAt = clock.instant();
+            room.seen(sessionId);
             return room.view(sessionId);
         });
     }
@@ -325,9 +365,7 @@ class RoomService {
             if (expectedExpiry == null) throw new RoomError(BAD_REQUEST, "INVALID_REQUEST");
             if (!room.expiresAt.equals(expectedExpiry)) return room.view(sessionId);
             if (!room.canExtend()) throw new RoomError(CONFLICT, "ROOM_EXTENSION_LIMIT");
-            Instant next = room.expiresAt.plus(EXTENSION);
-            room.expiresAt = next.isAfter(room.maxExpiresAt) ? room.maxExpiresAt : next;
-            room.revision++;
+            room.extend();
             return room.view(sessionId);
         });
     }
@@ -338,11 +376,9 @@ class RoomService {
             String playerKey = room.playerKeys.get(sessionId);
             boolean child = room.players.containsKey(playerKey);
             boolean allowed = room.state == FINISHED
-                ? room.relay != null
-                    ? (room.isTeacher(sessionId) || child) && room.relay.includesImage(imageId.toString())
-                    : child && room.includesMissedImage(playerKey, imageId.toString())
-                        || room.isTeacher(sessionId) && room.players.keySet().stream()
-                            .anyMatch(player -> room.includesMissedImage(player, imageId.toString()))
+                ? child && room.includesMissedImage(playerKey, imageId.toString())
+                    || room.isTeacher(sessionId) && room.players.keySet().stream()
+                        .anyMatch(player -> room.includesMissedImage(player, imageId.toString()))
                 : (room.isTeacher(sessionId) || child) && room.includesImage(imageId.toString());
             if (!allowed) {
                 throw new RoomError(NOT_FOUND, "IMAGE_NOT_FOUND");
@@ -443,7 +479,6 @@ class RoomService {
             }
             room.clearDesk();
             room.removedPlayers.remove(sessionId);
-            room.refreshRelayRoles();
             room.refreshWheelPupil();
             room.revision++;
             return room.view(sessionId);
@@ -664,9 +699,6 @@ class RoomService {
                     room.requireState(command == Command.REPLAY ? FINISHED : LOBBY);
                     if (command == Command.REPLAY) room.requireGame(gameId);
                     requirePlayableMode(room.mode);
-                    if (room.relay != null && room.players.size() < 2) {
-                        throw new RoomError(CONFLICT, "RELAY_NEEDS_PLAYERS");
-                    }
                     if (room.players.isEmpty()) {
                         throw new RoomError(CONFLICT, "NO_PLAYERS");
                     }
@@ -816,12 +848,6 @@ class RoomService {
                     if (room.mystery.pendingOption != null || !room.mysteryCommand(command, tile, openedCount, mysteryVersion, player))
                         return room.view(sessionId);
                 }
-                case RELAY_HANDOFF -> {
-                    room.requireState(ROUND_OPEN);
-                    room.requireAttempt(roundId, attemptId);
-                    if (room.relay == null) throw new RoomError(CONFLICT, "INVALID_STATE");
-                    room.relay.handOff();
-                }
                 case LETTERS_HINT -> {
                     room.requireState(ROUND_OPEN);
                     room.requireAttempt(roundId, attemptId);
@@ -870,11 +896,10 @@ class RoomService {
                 case FINISH_EARLY -> {
                     room.requireGame(gameId);
                     requirePlayableMode(room.mode);
-                    if (room.mode == GameDeck.Mode.WORD_RACE || room.mode == GameDeck.Mode.LUCKY_WHEEL)
-                        throw new RoomError(CONFLICT, "INVALID_STATE");
                     if (room.state == FINISHED) return room.view(sessionId);
                     room.requireState(INTRO, ROUND_OPEN, ROUND_REVEALED);
-                    room.finishEarly();
+                    if (room.adventure != null && room.state != INTRO) room.finishAdventure();
+                    else room.finishEarly();
                 }
                 case STOP -> {
                     room.requireGame(gameId);
@@ -898,7 +923,6 @@ class RoomService {
                     if (target.equals(room.invitedSpeaker)) room.invitedSpeaker = null;
                     room.rejoinCodes.remove(target);
                     room.removedPlayers.add(room.sessionForKey(target));
-                    room.refreshRelayRoles();
                     room.refreshWheelPupil();
                     if (room.state == ROUND_OPEN && room.mystery != null && target.equals(room.mystery.buzzer)) {
                         room.mystery.resume(clock.millis(), false);
@@ -918,7 +942,7 @@ class RoomService {
     }
 
     private static void requirePlayableMode(GameDeck.Mode mode) {
-        if (mode == GameDeck.Mode.SAY_IT || mode == GameDeck.Mode.RELAY) {
+        if (mode == GameDeck.Mode.SAY_IT) {
             throw new RoomError(CONFLICT, "GAME_RETIRED");
         }
     }
@@ -1058,20 +1082,6 @@ class RoomService {
                 if (Boolean.TRUE.equals(room.autoReveal) && room.state == ROUND_REVEALED) return room.view(sessionId);
                 room.placeLetter(player, position, step, choice);
                 room.revealWhenComplete();
-                return room.view(sessionId);
-            }
-            if (room.relay != null) {
-                room.requireState(ROUND_OPEN, ROUND_REVEALED);
-                if (room.state == ROUND_OPEN) room.requireChoiceWindow();
-                if (room.relay.choose(player, choice, room.question())) {
-                    room.rewardPlayer(player, RoomRewards.Outcome.CORRECT);
-                    if (room.relay.placementComplete()) {
-                        room.passedRounds.add(room.questionIndex);
-                        room.choicesOpenAt = null;
-                        room.state = ROUND_REVEALED;
-                    }
-                    room.revision++;
-                }
                 return room.view(sessionId);
             }
             if (room.mode == GameDeck.Mode.WORD_RACE || room.mode == GameDeck.Mode.SENTENCE_FRAME && SentenceBuilder.generated(room.question().options())) {
@@ -1283,8 +1293,8 @@ class RoomService {
         Instant choicesOpenAt;
         Instant pauseExpiresAt;
         Instant teacherSeenAt;
+        Instant seenAt;
         long pauseVersion;
-        RoomRelay relay;
         final PupilStore pupils;
         private boolean spaceOpen;
         Instant spaceClosedAt;
@@ -1326,9 +1336,6 @@ class RoomService {
         final Map<String, LiveSocket> sockets = new LinkedHashMap<>();
 
         void prepareGame(GameSetup setup) {
-            if (capacity == 1 && setup.deck().mode() == GameDeck.Mode.RELAY) {
-                throw new RoomError(CONFLICT, "RELAY_NEEDS_PLAYERS");
-            }
             var configuredDeck = setup.deck();
             var next = configuredDeck.mode() == GameDeck.Mode.FIND_OBJECTS && setup.autoReveal() != null
                 ? configuredDeck.withFindSettings(FindObjects.Settings.resolve(configuredDeck.findSettings()).withRevealMode(setup.autoReveal()
@@ -1361,7 +1368,6 @@ class RoomService {
             findRound = null;
             findPlan = nextFindPlan;
             wheel = nextWheel;
-            relay = mode == GameDeck.Mode.RELAY ? new RoomRelay(game) : null;
             gameId = UUID.randomUUID();
             stoppedGameId = null;
             lessonName = setup.lessonName();
@@ -1407,6 +1413,19 @@ class RoomService {
             if (!spaceOpen) return;
             spaceOpen = false;
             spaceClosedAt = clock.instant();
+            for (var seat : seats.values()) seat.place = null;
+        }
+
+        ChildPlace childPlace(Seat seat) {
+            return new ChildPlace(seat.pupil, Math.max(0, clock.millis() - seat.touchedAt), seat.place);
+        }
+
+        /** In the children's spaces the teacher points for one child at a time. */
+        Set<String> spacePointerAudience(UUID pupil, String target) {
+            var seat = seats.get(pupil);
+            if (seat == null || !isTaken(seat) || target != null && !target.equals("board:kid-stage") && !target.startsWith("kid:")) return Set.of();
+            return playerKeys.entrySet().stream().filter(entry -> entry.getValue().equals(seat.player))
+                .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toUnmodifiableSet());
         }
 
         private static final class Seat {
@@ -1417,6 +1436,8 @@ class RoomService {
             UUID participant;
             int savedStars;
             List<Object> shown;
+            RoomSockets.Place place;
+            long touchedAt;
             Seat(Pupil pupil) {
                 this.pupil = pupil.id();
                 name = pupil.name();
@@ -1430,6 +1451,21 @@ class RoomService {
 
         Seat seatOf(String player) {
             return seats.values().stream().filter(seat -> player.equals(seat.player)).findFirst().orElse(null);
+        }
+
+        /** A child who typed a name before the teacher chose: the only one in a 1–1 room, or the one with the same name. */
+        String guestFor(Pupil pupil, java.util.Collection<String> matched) {
+            return players.entrySet().stream()
+                .filter(entry -> seatOf(entry.getKey()) == null && !matched.contains(entry.getKey()))
+                .filter(entry -> capacity == 1 || pupil.name().equalsIgnoreCase(entry.getValue().name()))
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+        }
+
+        /** The child stays connected, and the stars already earned in this room move to the wallet. */
+        void seatGuest(Seat seat, String player) {
+            seat.player = player;
+            rememberPlayer(player, seat.avatar, seat.name, players.get(player).joinedAt());
+            seat.participant = players.get(player).id();
         }
 
         String takeSeat(Seat seat, String sessionId) {
@@ -1657,7 +1693,7 @@ class RoomService {
             if (adventure != null && !adventure.inStation()) return false;
             return (state == ROUND_OPEN || state == ROUND_REVEALED) &&
                 (findRound != null ? findRound.question.scene().objects().stream().anyMatch(object -> object.imageId().equals(id))
-                    : question().includesImage(id, state == ROUND_REVEALED) || relay != null && relay.includesImage(id));
+                    : question().includesImage(id, state == ROUND_REVEALED));
         }
 
         RoomView.Intro introCard() {
@@ -1724,10 +1760,7 @@ class RoomService {
                 case RACE_PAUSE, RACE_RESUME -> adventure.pause(command == Command.RACE_PAUSE, clock.millis());
                 case RACE_STATION -> Integer.toString(adventure.completedStations()).equals(roundId) && adventure.callStation();
                 case RACE_FINISH -> {
-                    clearPause();
-                    currentReview = null;
-                    adventure.finishEarly();
-                    finishGame();
+                    finishAdventure();
                     yield true;
                 }
                 case RACE_HINT -> {
@@ -1826,16 +1859,11 @@ class RoomService {
                 }
             }
             if (wheel != null) wheel.begin(wheelPupil());
-            if (relay != null) relay.begin(index, players);
             state = ROUND_OPEN;
         }
 
-        void refreshRelayRoles() {
-            if (relay != null && state == ROUND_OPEN && relay.needsRoles(players)) open(questionIndex);
-        }
-
         void requireStandardRound() {
-            if (relay != null || wheel != null) throw new RoomError(CONFLICT, "INVALID_STATE");
+            if (wheel != null) throw new RoomError(CONFLICT, "INVALID_STATE");
         }
 
         LuckyWheel.Person wheelPerson(Participant player) {
@@ -1863,6 +1891,13 @@ class RoomService {
             } else {
                 finishGame();
             }
+        }
+
+        void finishAdventure() {
+            clearPause();
+            currentReview = null;
+            adventure.finishEarly();
+            finishGame();
         }
 
         void finishEarly() {
@@ -1893,7 +1928,6 @@ class RoomService {
             for (var seat : seats.values()) if (isTaken(seat)) pupils.credit(seat.pupil, 0, 1);
             if (completedRounds == null && (adventure == null || adventure.complete()))
                 players.values().forEach(player -> rewards.finish(player.id()));
-            if (relay != null) return;
             var playedCards = runQuestions.stream().map(question -> game.cards().get(question.sourceIndex())).toList();
             report = results.summarize(playedCards, difficultCards, totalRounds, findPlan != null, rewards);
             if (completedRounds != null) {
@@ -1902,7 +1936,7 @@ class RoomService {
             if (wheel != null) {
                 var summary = wheel.summary(null);
                 report = new RoomView.Report(LuckyWheel.eligible(game.cards(), wheel.settings.mode()).size(),
-                    totalRounds, report.players(), report.hardWords(), summary);
+                    totalRounds, report.players(), report.hardWords(), summary, completedRounds);
             }
             String title = lessonName != null ? lessonName : mode == GameDeck.Mode.FARM ? "Farm Animals" : "Bài từ vựng";
             var cardsByWord = new LinkedHashMap<String, Lesson.Card>();
@@ -2029,10 +2063,6 @@ class RoomService {
 
         void settleRound() {
             if (mystery != null || wheel != null || currentReview != null) return;
-            if (relay != null) {
-                players.keySet().stream().filter(relay::assigned).forEach(player -> rewardPlayer(player, RoomRewards.Outcome.SKIPPED));
-                return;
-            }
             players.keySet().forEach(player -> rewardPlayer(player, RoomRewards.Outcome.SKIPPED));
         }
 
@@ -2056,7 +2086,7 @@ class RoomService {
 
         void revealWhenComplete() {
             if (!Boolean.TRUE.equals(autoReveal) || state != ROUND_OPEN || players.isEmpty() || pauseExpiresAt != null
-                || mystery != null || wheel != null || relay != null || mode == GameDeck.Mode.SAY_IT
+                || mystery != null || wheel != null || mode == GameDeck.Mode.SAY_IT
                 || adventure != null && !adventure.inStation()) return;
             boolean complete = mode == GameDeck.Mode.MISSING_LETTERS
                 ? players.keySet().stream().allMatch(player -> question().letters().complete(letterProgress.get(player)))
@@ -2148,7 +2178,22 @@ class RoomService {
             state = ROUND_REVEALED;
         }
 
+        void seen(String session) {
+            if (isTeacher(session) || players.containsKey(playerKeys.get(session))) seenAt = clock.instant();
+        }
+
+        boolean inUse(Instant now) {
+            return !sockets.isEmpty() || seenAt != null && now.isBefore(seenAt.plus(RECENTLY_SEEN));
+        }
+
+        void extend() {
+            Instant next = expiresAt.plus(EXTENSION);
+            expiresAt = next.isAfter(maxExpiresAt) ? maxExpiresAt : next;
+            revision++;
+        }
+
         void expire(Instant now) {
+            if (canExtend() && now.isBefore(expiresAt) && !now.isBefore(expiresAt.minus(EXTEND_BEFORE)) && inUse(now)) extend();
             if (state != CLOSED && !now.isBefore(expiresAt)) {
                 end("ROOM_EXPIRED", now);
             } else if (pauseExpiresAt != null && (!now.isBefore(pauseExpiresAt)
@@ -2162,7 +2207,7 @@ class RoomService {
 
         boolean canPause() {
             return state == INTRO || state == ROUND_OPEN && (adventure == null || adventure.inStation())
-                && mode != GameDeck.Mode.SAY_IT && relay == null;
+                && mode != GameDeck.Mode.SAY_IT;
         }
 
         void clearPause() {
@@ -2204,7 +2249,6 @@ class RoomService {
             learningPupilKey = null;
             openedLearningQuestions.clear();
             sockets.clear();
-            relay = null;
             playerKeys.clear();
             players.clear();
             choices.clear();
@@ -2309,7 +2353,6 @@ class RoomService {
             }
             if (mystery != null) return target.equals("mystery-board") ||
                 revealed && (target.equals("answer-word") || target.equals("speaker:answer"));
-            if (relay != null) return target.equals("relay:left") || target.equals("relay:right");
             var question = question();
             if (mode == GameDeck.Mode.SENTENCE_FRAME && target.startsWith("sentence-")) {
                 boolean ordered = SentenceBuilder.ordered(question.options());
@@ -2433,7 +2476,7 @@ class RoomService {
                 return new RoomView.Ended(info, endReason, ownsVictory ? closedAdventure : null);
             }
             boolean revealed = state == ROUND_REVEALED;
-            boolean showAnswer = revealed && relay == null && findRound == null && wheel == null;
+            boolean showAnswer = revealed && findRound == null && wheel == null;
             boolean playing = (state == ROUND_OPEN || revealed) && (adventure == null || adventure.inStation());
             GameDeck.Question question = playing && wheel == null ? question() : null;
             boolean includeChoiceWords = mode == GameDeck.Mode.WORD_RACE ? revealed : teacher || revealed || mode != GameDeck.Mode.LISTEN_PICTURE;
@@ -2489,7 +2532,6 @@ class RoomService {
                     null, null, false, null, null, find);
             }
             RoomView.Intro intro = state == INTRO ? introCard() : null;
-            var relayView = relay != null && (playing || state == FINISHED) ? relay.view(players, playerKey) : null;
             Participant speaker = state == ROUND_OPEN && speaking ? players.get(invitedSpeaker) : null;
             var completed = state == FINISHED ? completedGames.get(gameId) : null;
             var learning = completed == null ? null : completed.learning();
@@ -2507,10 +2549,10 @@ class RoomService {
                 }).toList();
                 var history = state == LOBBY || state == FINISHED ? completedGames.values().stream().map(CompletedGame::summary)
                     .filter(item -> item != null && !item.gameId().equals(gameId)).toList() : null;
-                String prompt = question == null ? null : relay == null ? question.prompt() : relay.prompt(question);
+                String prompt = question == null ? null : question.prompt();
                 return new RoomView.Teacher(info, round, prompt,
                     showAnswer && !speaking ? question.answer() : null, roster, lessonName, intro,
-                    showAnswer ? roundPassed : null, state == FINISHED ? report : null, history, relayView,
+                    showAnswer ? roundPassed : null, state == FINISHED ? report : null, history,
                     speaker == null ? null : speaker.id(), learning,
                     showAnswer && mystery == null && mode != GameDeck.Mode.WORD_RACE
                         ? new RoomView.RevealedCard(question.answerWord(), question.answerMeaning(), question.answerPrompt(), question.answerPicture())
@@ -2520,7 +2562,7 @@ class RoomService {
             Boolean correct = (showAnswer || speaking) && selection != null ? question.answer().equals(selection) : null;
             String spokenPrompt = state == ROUND_OPEN && (mode == GameDeck.Mode.LISTEN_PICTURE || mode == GameDeck.Mode.FARM)
                 ? question.prompt() : null;
-            List<RoomView.AvatarStatus> readiness = state == ROUND_OPEN && relay == null && findRound == null && wheel == null ? players.entrySet().stream()
+            List<RoomView.AvatarStatus> readiness = state == ROUND_OPEN && findRound == null && wheel == null ? players.entrySet().stream()
                 .map(entry -> new RoomView.AvatarStatus(entry.getValue().id(), entry.getValue().avatar(),
                     spelling ? puzzle.complete(letterProgress.get(entry.getKey()))
                         : speaking ? spokenReady.contains(entry.getKey()) : choices.containsKey(entry.getKey())))
@@ -2538,8 +2580,8 @@ class RoomService {
                 state == LOBBY && seatOf(playerKey) == null ? AVATARS.stream().filter(avatar -> !avatar.equals(participant.avatar())).toList() : null,
                 intro, readiness,
                 speaking && playing ? spokenReady.contains(playerKey) : null,
-                state == FINISHED && relay == null && adventure == null ? (wheel == null ? results.forChild(playerKey, findPlan == null ? null : totalRounds)
-                    : wheelChildResult(participant.id())) : null, relayView,
+                state == FINISHED && adventure == null ? (wheel == null ? results.forChild(playerKey, findPlan == null ? null : totalRounds)
+                    : wheelChildResult(participant.id())) : null,
                 classroom,
                 speaker == null ? null : new RoomView.SpeakingTurn(speaker.name(), playerKey.equals(invitedSpeaker)),
                 rewards.view(participant.id()), learning == null || !participant.id().equals(learning.studentId()) ? null : learning.gameplay(), savings(playerKey));

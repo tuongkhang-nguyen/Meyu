@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildScene, eligibleObjects, hasValidPlacement, objectCounts } from '../src/playground-scene.js'
+import { buildScene, eligibleObjects, hasValidPlacement, nearestObject, objectCounts } from '../src/playground-scene.js'
 
 const terms = Array.from({ length: 16 }, (_, index) => ({
   vocabularyId: 'word-' + index, word: 'word ' + index,
@@ -52,4 +52,13 @@ test('seed 25 keeps the legacy preview grid and object order', () => {
     ['word-5', 0.05765453969594092, 0.5066208896483295, 0.36, 0.37],
     ['word-4', 0.5537940015806817, 0.582208285809029, 0.36, 0.37],
   ])
+})
+
+test('a tap beside a small object picks the nearest one, and empty floor picks nothing', () => {
+  const boxes = [{ id: 'duck', left: 100, right: 144, top: 100, bottom: 144 }, { id: 'cow', left: 150, right: 194, top: 100, bottom: 144 }]
+  assert.equal(nearestObject(95, 120, boxes), 'duck')
+  assert.equal(nearestObject(146, 120, boxes), 'duck')
+  assert.equal(nearestObject(149, 120, boxes), 'cow')
+  assert.equal(nearestObject(85, 120, boxes), null)
+  assert.equal(nearestObject(60, 40, [{ id: 'big', left: 70, right: 150, top: 10, bottom: 90 }]), null)
 })

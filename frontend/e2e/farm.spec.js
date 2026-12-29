@@ -1,6 +1,7 @@
 import { devices, expect, test } from '@playwright/test'
 import { BRAND_NAME } from '../src/brand.js'
 import { inviteLink, nameChild, createFarmRoom, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 function collectSnapshots(page) {
   const frames = []
@@ -108,7 +109,7 @@ test('one teacher and two children finish the three rounds against the real serv
 
     const api = invite.replace('/join/', '/api/rooms/')
     const forbidden = await friend.request.post(api + '/commands', {
-      data: { command: 'START', role: 'teacher' }, headers: { Origin: baseURL },
+      data: { command: 'START', role: 'teacher' }, headers: apiHeaders(baseURL),
     })
     expect(forbidden.status()).toBe(403)
     const crossOrigin = await teacher.request.post(api + '/commands', {
@@ -266,7 +267,7 @@ test('one teacher and two children finish the three rounds against the real serv
       await expect(page.getByRole('button', { name: 'Vịt', exact: true })).toBeEnabled()
     }
     const stale = await child.request.post(api + '/choices', {
-      data: { ...firstAttempt, choice: 'duck' }, headers: { Origin: baseURL },
+      data: { ...firstAttempt, choice: 'duck' }, headers: apiHeaders(baseURL),
     })
     expect(stale.status()).toBe(409)
     expect(await stale.json()).toEqual({ code: 'STALE_ATTEMPT' })

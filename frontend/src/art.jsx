@@ -70,6 +70,7 @@ const iconPaths = {
   users: <><circle cx="9" cy="7" r="3" /><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m2-16a3 3 0 0 1 0 6m1 4a5 5 0 0 1 3 4v2" /></>,
   book: <><path d="M4 5h4a4 4 0 0 1 4 4v11a4 4 0 0 0-4-4H4Zm16 0h-4a4 4 0 0 0-4 4v11a4 4 0 0 1 4-4h4Z" /></>,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  save: <path d="M5 4h11l3 3v13H5zM8.5 4v5h6V4M8 20v-6h8v6" />,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />,
   plus: <path d="M12 5v14M5 12h14" />,
   up: <path d="m6 15 6-6 6 6" />,

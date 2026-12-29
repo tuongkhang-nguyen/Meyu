@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 test('change content keeps the classroom across Units and curricula', async ({ page: teacher, browser, baseURL }) => {
   const child = await browser.newPage()
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   async function post(page, path, data) {
     const response = await page.request.post(baseURL + path, { headers, data })
     expect(response.ok(), await response.text()).toBeTruthy()
@@ -43,7 +44,7 @@ test('change content keeps the classroom across Units and curricula', async ({ p
     await teacher.goto('/teacher/' + room.code)
     await button(teacher, 'Thưởng sao cho An').click()
     await button(teacher, 'Bắt đầu').click()
-    await button(teacher, 'Kết thúc sớm').click()
+    await button(teacher, 'Kết thúc trò').click()
     await button(teacher, 'Kết thúc và xem tổng kết').click()
     const snapshot = async () => (await teacher.request.get(api)).json()
     const configuration = async () => (await teacher.request.get(api + '/game')).json()
@@ -82,7 +83,7 @@ test('change content keeps the classroom across Units and curricula', async ({ p
     const select = unitsDialog.getByRole('combobox', { name: 'Giáo trình', exact: true })
     const search = unitsDialog.getByRole('searchbox', { name: 'Tìm Unit' })
     const apply = button(unitsDialog, 'Áp dụng thay đổi')
-    await expect(unitsDialog.getByText('Bài hiện tại · Chủ đề 1')).toBeVisible()
+    await expect(unitsDialog.getByText('Bài hiện tại · Chủ đề 1').first()).toBeVisible()
     await expect(select).toHaveValue('picker')
     await expect(apply).toBeDisabled()
     await search.fill('2')

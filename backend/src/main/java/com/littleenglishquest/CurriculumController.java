@@ -171,9 +171,6 @@ class CurriculumController {
         var game = decks.prepare(body.selection(), body.mode(), body.choiceCount(), body.letters(), body.introduceWords(),
             false, Boolean.TRUE.equals(body.allowDefaultImages()), body.sentence(), body.raceSettings());
         var site = website.get();
-        if (body.oneToOne() && game.deck().mode() == GameDeck.Mode.RELAY) {
-            throw new RoomError(org.springframework.http.HttpStatus.BAD_REQUEST, "RELAY_NEEDS_PLAYERS");
-        }
         return created(rooms.create(teacher, new RoomService.GameSetup(game.deck().withMysterySettings(body.mystery()).withFindSettings(body.findObjects())
             .withWheelSettings(body.wheel()), game.lessonName(), game.introduceWords(), body.selection(), body.choiceCount(),
             body.raceQuestions(), body.autoReveal()), body.teacherName(), body.oneToOne() || body.mode() == GameDeck.Mode.WORD_RACE, !site.reduceMotion(), site.look(), site.sound(), body.pupilIds()));

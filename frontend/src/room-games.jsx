@@ -1,7 +1,8 @@
+import { base } from './base.js'
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LoadingState, PendingLabel } from './loading-state.jsx'
 import { Icon } from './art.jsx'
-import { draftChecklist, gameReadiness, lessonDefaults, lessonRoomDefaults, maxLessonCards, minimumCards } from './lesson.js'
+import { draftChecklist, gameReadiness, lessonDefaults, maxLessonCards, minimumCards, roomDefaults } from './lesson.js'
 import { farmGame, vocabularyModes } from './play.jsx'
 import { ClassReport } from './report.jsx'
 import { actionErrorMessage, fetchJson, isCurriculumBook, isRecoverableReadError, isUnconfirmedMutation } from './room.js'
@@ -21,7 +22,7 @@ const defaultDraft = { choiceCount: lessonDefaults.choiceCount }
 const selectableMode = mode => mode === 'FARM' || teachingGames.includes(mode) ? mode : lessonDefaults.mode
 const playedTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' })
 const CurriculumSource = lazy(() => import('./curriculum-source.jsx'))
-const incompatibleUnit = /^(?:RACE_NO_QUESTIONS|RACE_NEEDS_VOCABULARY|SENTENCE_NO_QUESTIONS|CURRICULUM_SELECTION|LESSON_INVALID|LESSON_SIZE|NOT_ENOUGH_CARDS|VOCABULARY_SIZE|INVALID_GAME_SETTINGS|MYSTERY_NEEDS_OPTIONS|RELAY_NEEDS_CARDS|WHEEL_(?:NEEDS_WORDS|CONFIRM_FEWER|SETTINGS)|FIND_(?:NEEDS_IMAGES|CONFIRM_FEWER|SCENE_CONFIRM_FALLBACK|SCENE_CHANGED))$/
+const incompatibleUnit = /^(?:RACE_NO_QUESTIONS|RACE_NEEDS_VOCABULARY|SENTENCE_NO_QUESTIONS|CURRICULUM_SELECTION|LESSON_INVALID|LESSON_SIZE|NOT_ENOUGH_CARDS|VOCABULARY_SIZE|INVALID_GAME_SETTINGS|MYSTERY_NEEDS_OPTIONS|WHEEL_(?:NEEDS_WORDS|CONFIRM_FEWER|SETTINGS)|FIND_(?:NEEDS_IMAGES|CONFIRM_FEWER|SCENE_CONFIRM_FALLBACK|SCENE_CHANGED))$/
 
 export function RoomGamePicker({ room, lessonName, finished, action, blocked, pending }) {
   const dialog = useRef(null)
@@ -82,7 +83,7 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
   const sentenceCurriculum = !isSentence ? null : source === 'curriculum' ? curriculum?.selection
     : source === 'current' ? configuration?.curriculum : null
   const sentenceRequest = sentenceCurriculum ?? (source !== 'curriculum' && cards ? { draft: { name: 'Điền câu', cards } } : null)
-  const sentenceResult = useSentenceModes(open && isSentence && (sentenceCurriculum ? curriculumApi + '/sentence-preview' : '/api/lessons/sentence-modes'), sentenceRequest)
+  const sentenceResult = useSentenceModes(open && isSentence && (sentenceCurriculum ? curriculumApi + '/sentence-preview' : base + '/api/lessons/sentence-modes'), sentenceRequest)
   const sentenceModes = sentenceResult?.data
   const sentenceKind = draft.sentence?.kind ?? (source === 'current' ? configuration?.sentenceKind : null)
     ?? (sentenceCount(sentenceModes, 'FILL') === 0 && sentenceCount(sentenceModes, 'ORDER') > 0 ? 'ORDER' : 'FILL')
@@ -93,11 +94,11 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
   const raceScope = raceCurriculum ? { curriculum: raceCurriculum } : cards && { draft: { name: 'Word Race', cards } }
   const raceAvailability = useRaceOptions(open && isRace, raceScope)
   const options = {
-    autoReveal: Boolean(draft.autoReveal),
+    autoReveal: draft.autoReveal ?? roomDefaults.autoReveal,
     ...(isRace && { raceQuestions: draft.raceQuestions ?? 10, raceSettings: draft.raceSettings ?? mixedRace }),
     ...(isSentence && { sentence: { kind: sentenceKind, ...(sentenceCurriculum && { include: sentenceQuestions.include }) } }),
     introduceWords: !isFind && mode !== 'FARM' && mode !== 'GUESS_PICTURE' && mode !== 'LUCKY_WHEEL'
-      && (draft.introduceWords ?? lessonRoomDefaults(cardCount).introduceWords),
+      && (draft.introduceWords ?? roomDefaults.introduceWords),
     allowDefaultImages: quickUnit && Boolean(draft.allowDefaultImages),
     ...(mode === 'MISSING_LETTERS' && {
       letters: draft.letters ?? (cards?.some(card => !card.picture) ? { difficulty: 'NORMAL' } : undefined),
@@ -126,7 +127,7 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    fetchJson('/api/rooms/' + room.code + '/game', undefined, controller.signal).then(data => {
+    fetchJson(base + '/api/rooms/' + room.code + '/game', undefined, controller.signal).then(data => {
       if (controller.signal.aborted) return
       setConfiguration(data)
       setMode(selectableMode(data.mode))
@@ -169,7 +170,7 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
     const controller = new AbortController()
     const { signal } = controller
     async function load() {
-      if (source !== 'curriculum') return (await fetchJson('/api/lessons/' + source, undefined, signal)).draft.cards
+      if (source !== 'curriculum') return (await fetchJson(base + '/api/lessons/' + source, undefined, signal)).draft.cards
       if (curriculumToLoad.count > maxLessonCards) return null
       const keys = [...new Set(curriculumToLoad.items.map(item => item.imageKey).filter(Boolean))]
       const query = new URLSearchParams(keys.map(key => ['keys', key]))
@@ -260,7 +261,7 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
     setPreviewing(true)
     setFailure(null)
     try {
-      const result = await fetchJson('/api/lessons/preview', {
+      const result = await fetchJson(base + '/api/lessons/preview', {
         draft: sentenceCurriculum || raceCurriculum ? undefined : { name: sourceName, cards }, curriculum: sentenceCurriculum || raceCurriculum || undefined,
         mode, choiceCount: isSentence && sentenceKind === 'ORDER' ? 2 : fixedChoices ?? choiceCount, ...options,
       }, controller.signal, undefined, { readOnly: true, expected: data => typeof data?.mode === 'string' && Boolean(data.round) })
@@ -439,7 +440,6 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
         {!insufficientCards && missing.length > 0 && <p role="status">{missing.join(' · ')}</p>}
         {quickUnit && curriculum && invalidOptions && !tooManyLetterQuestions && <p role="status">Unit này chưa phù hợp với cấu hình hiện tại. Cô chỉnh cấu hình hoặc chọn kiểu chơi khác nhé.</p>}
         {tooManyLetterQuestions && <p role="status">Cô chọn tối đa {cardCount} câu cho bài này nhé.</p>}
-        {mode === 'RELAY' && <p>{vocabularyModes.RELAY.help}</p>}
         {mode === 'WORD_RACE' && room.playerCount > 1 && <p role="status">Word Race hiện chỉ hỗ trợ một bé.</p>}
         {configuration && isFind ? <PlaygroundPreview items={items} disabled={locked}
           sceneSource={stale ? null : source === 'current' ? { roomCode: room.code, gameId: configuration.gameId }
@@ -447,10 +447,10 @@ export function RoomGamePicker({ room, lessonName, finished, action, blocked, pe
           defaultEnvironment={(source === 'current' || quickUnit) && configuration.mode === playgroundGame || source !== 'current' && source !== 'curriculum'
             ? 'MAGIC_PLAYGROUND' : 'AUTO'}
           classification={stale ? null : source === 'current'
-            ? { path: '/api/rooms/' + room.code + '/classification', gameId: configuration.gameId }
+            ? { path: base + '/api/rooms/' + room.code + '/classification', gameId: configuration.gameId }
             : source === 'curriculum' ? { path: curriculumApi + '/classification', body: curriculum?.selection }
-              : { path: '/api/lessons/' + source + '/classification' }}
-          settings={source === 'current' || quickUnit ? draft.findObjects ?? {} : { ...draft.findObjects, acceptFewer: false }}
+              : { path: base + '/api/lessons/' + source + '/classification' }}
+          settings={draft.findObjects ?? {}}
           onSettingsChange={findObjects => edit({ findObjects })}
           renderRoom={(findObjects, eligible) => actions(findObjects, eligible)} />
           : <>

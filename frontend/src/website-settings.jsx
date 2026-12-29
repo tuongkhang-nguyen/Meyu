@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { LoadingState, PendingLabel } from './loading-state.jsx'
 import { actionErrorMessage, fetchJson, generationOf, isPlayerName, isUnconfirmedMutation, isWebsiteSettings, maxDisplayName } from './room.js'
@@ -98,7 +99,7 @@ function SettingsForm({ settings }) {
 
   // The page stays mounted, so drafts in other sections survive a tab change.
   function openTab(id) {
-    go(queryPath('/website-settings', { tab: id === 'appearance' ? '' : id }), { replace: true, saved: true })
+    go(queryPath(base + '/website-settings', { tab: id === 'appearance' ? '' : id }), { replace: true, saved: true })
   }
 
   function edit(group, fields) {

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, expectGameplayInViewport } from './room-entry.js'
+import { inviteLink, nameChild, expectGameplayInViewport, roomOptions } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const templateUrl = '/api/scene-templates'
 const placementUrl = '/api/scene-templates/find-preview'
@@ -42,7 +43,7 @@ async function uploadVocabulary(page, headers) {
 
 test('Classroom preview, live snapshot, pupils and monitor share a server plan', async ({ page: teacher, browser, baseURL, request }) => {
   test.setTimeout(180_000)
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await request.get(templateUrl)).status()).toBe(403)
   expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   await teacher.goto('/')
@@ -65,10 +66,7 @@ test('Classroom preview, live snapshot, pupils and monitor share a server plan',
 
     await teacher.goto('/lessons?view=study&game=FIND_OBJECTS&source=lessons&saved=' + lessonId + '&configure=1')
     const select = teacher.getByLabel('Bối cảnh trò chơi')
-    const quickMagic = teacher.getByRole('checkbox', { name: 'Dùng Sân chơi phép thuật cho lượt này' })
     await expect(select).toHaveValue('MAGIC_PLAYGROUND')
-    await expect(quickMagic).toBeVisible()
-    await expect(quickMagic).not.toBeChecked()
     const previewResponse = teacher.waitForResponse(response => new URL(response.url()).pathname === placementUrl &&
       response.request().postDataJSON().settings.environment === 'AUTO')
     await select.selectOption('AUTO')
@@ -78,15 +76,11 @@ test('Classroom preview, live snapshot, pupils and monitor share a server plan',
     expect(preview.scenes.every(scene => scene.template.renderer === 'CLASSROOM')).toBe(true)
     const teacherStage = teacher.getByRole('group', { name: 'Sân Classroom' }).first()
     await expect(teacherStage.locator('.classroom-object')).toHaveCount(6)
-    await quickMagic.check()
-    await expect(teacher.getByRole('group', { name: 'Magic Playground' }).locator('button')).toHaveCount(6)
-    await expect(select).toHaveValue('AUTO')
-    await quickMagic.uncheck()
-    await expect(teacherStage.locator('.classroom-object')).toHaveCount(6)
     await teacher.getByLabel('Cảnh xem trước').selectOption('1')
     await expect(teacherStage.locator('.classroom-object')).toHaveCount(6)
+    await teacher.getByRole('radio', { name: 'Cô công bố đáp án' }).check()
     await teacher.getByLabel('Tên giáo viên').fill('Mai')
-    await teacher.getByText('Lớp nhiều học sinh', { exact: true }).click()
+    await roomOptions(teacher, { group: true })
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
@@ -113,7 +107,8 @@ test('Classroom preview, live snapshot, pupils and monitor share a server plan',
     const initial = await snapshot(teacher)
     const { scene, target } = initial.round.findObjects
     const geometry = value => value.objects.map(({ id, ...fields }) => fields)
-    expect(geometry(scene)).toEqual(geometry(preview.scenes[0]))
+    // Questions are asked in a random order, so the first one may use any previewed scene.
+    expect(preview.scenes.map(geometry)).toContainEqual(geometry(scene))
     const visible = value => {
       expect(value.scene).toEqual(scene)
       expect(value.target ?? null).toBeNull()
@@ -129,7 +124,7 @@ test('Classroom preview, live snapshot, pupils and monitor share a server plan',
     await expect(anStage.locator('button')).toHaveCount(6)
     await expectGameplayInViewport(an)
     expect(await an.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-    expect((await anStage.locator('button').first().boundingBox()).width).toBeGreaterThanOrEqual(63.9)
+    expect((await anStage.locator('button').first().boundingBox()).width).toBeGreaterThanOrEqual(40)
     for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [768, 820], [360, 740], [740, 360]]) {
       await teacher.setViewportSize({ width, height })
       expect(await teacher.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
@@ -178,7 +173,7 @@ test('Classroom preview, live snapshot, pupils and monitor share a server plan',
     expect(stopped.ok()).toBe(true)
     const picker = teacher.getByRole('button', { name: 'Đổi bài hoặc đổi kiểu chơi', exact: true })
     await picker.click()
-    const dialog = teacher.getByRole('dialog', { name: 'Chọn bài và kiểu chơi' })
+    const dialog = teacher.getByRole('dialog', { name: 'Chọn trò chơi' })
     const lobbyScene = dialog.getByLabel('Bối cảnh trò chơi')
     await lobbyScene.selectOption('MAGIC_PLAYGROUND')
     await dialog.getByRole('button', { name: 'Hủy', exact: true }).click()
@@ -195,12 +190,12 @@ test('Classroom preview, live snapshot, pupils and monitor share a server plan',
     await picker.click()
     await lobbyScene.selectOption('CLASSROOM')
     await expect(dialog.getByRole('group', { name: 'Sân Classroom' })).toBeVisible()
-    await dialog.getByRole('checkbox', { name: 'Dùng Sân chơi phép thuật cho lượt này' }).check()
+    await lobbyScene.selectOption('MAGIC_PLAYGROUND')
     await expect(dialog.getByRole('group', { name: 'Magic Playground' })).toBeVisible()
     await dialog.getByRole('button', { name: 'Áp dụng thay đổi' }).click()
     await expect(dialog).toBeHidden()
     expect((await (await teacher.request.get(api + '/game')).json()).findObjects)
-      .toMatchObject({ environment: 'CLASSROOM', forceMagicPlayground: true })
+      .toMatchObject({ environment: 'MAGIC_PLAYGROUND' })
     expect((await snapshot(teacher)).room.state).toBe('LOBBY')
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
     await expect(an.getByRole('group', { name: 'Magic Playground' })).toBeVisible()

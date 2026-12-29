@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React from 'react'
 import { Icon } from './art.jsx'
 import { messageFor } from './room.js'
@@ -12,7 +13,7 @@ export function ErrorState({ title = 'MeYu chưa tải được nội dung', des
     </div>
     <div className="workspace-error-actions">
       {onRetry && <button type="button" className="button secondary" disabled={disabled} onClick={onRetry}>{retryLabel}</button>}
-      {home && <a className="button secondary" href="/"><Icon name="home" /> Về trang chủ</a>}
+      {home && <a className="button secondary" href={base + '/'}><Icon name="home" /> Về trang chủ</a>}
     </div>
   </section>
 }

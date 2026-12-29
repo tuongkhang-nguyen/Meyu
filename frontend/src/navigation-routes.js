@@ -1,8 +1,9 @@
+import { base, inSite, withoutBase } from './base.js'
 import { curriculumPath, gamesPath, studyPath } from './curriculum-data.js'
 
 // Route identity is independent of search, pagination and editor options.
 export function workspaceRoute(url) {
-  const [rawPath, query = ''] = url.split('?')
+  const [rawPath, query = ''] = withoutBase(url).split('?')
   const path = rawPath.replace(/\/+$/, '') || '/'
   const params = new URLSearchParams(query)
   const view = params.get('view')
@@ -23,10 +24,10 @@ export function workspaceRoute(url) {
 export const workspaceLinks = [
   { section: 'study', href: studyPath(), label: 'Bắt đầu buổi học' },
   { section: 'curricula', href: curriculumPath, label: 'Giáo trình', icon: 'book', description: 'Quản lý chủ đề, bài học và học liệu.' },
-  { section: 'lessons', href: '/lessons', label: 'Bài học của tôi', icon: 'edit', description: 'Soạn và quản lý bài học riêng.' },
+  { section: 'lessons', href: base + '/lessons', label: 'Bài học của tôi', icon: 'edit', description: 'Soạn và quản lý bài học riêng.' },
   { section: 'games', href: gamesPath, label: 'Trò chơi', icon: 'hand', description: 'Chọn hoạt động theo kỹ năng muốn luyện.' },
-  { section: 'world', href: '/lessons?view=world', label: 'Không gian của bé', icon: 'heart', description: 'Tạo nhân vật cho bé, xem sao và những món bé đã đổi.', preview: true },
-  { section: 'settings', href: '/website-settings', label: 'Cài đặt', icon: 'more', description: 'Cá nhân hóa giao diện và phòng học.' },
+  { section: 'world', href: base + '/lessons?view=world', label: 'Không gian của bé', icon: 'heart', description: 'Tạo nhân vật cho bé, xem sao và những món bé đã đổi.', preview: true },
+  { section: 'settings', href: base + '/website-settings', label: 'Cài đặt', icon: 'more', description: 'Cá nhân hóa giao diện và phòng học.' },
 ]
 
 export function isLessonList(url) {
@@ -35,7 +36,7 @@ export function isLessonList(url) {
 }
 
 export function isLocalRoute(path) {
-  return Boolean(workspaceRoute(path)) || /^\/teacher\/[A-HJ-NP-Z2-9]{8}\/?$/i.test(path)
+  return inSite(path) && (Boolean(workspaceRoute(path)) || /^\/teacher\/[A-HJ-NP-Z2-9]{8}\/?$/i.test(withoutBase(path)))
 }
 
 export function queryPath(url, changes) {
@@ -51,5 +52,5 @@ export function queryPath(url, changes) {
 
 export function libraryReturnUrl(state) {
   const url = state?.questLibrary
-  return typeof url === 'string' && isLessonList(url) && /^\/(?:lessons|vocabulary)\/?(?:\?|$)/.test(url) ? url : '/lessons'
+  return typeof url === 'string' && isLessonList(url) && inSite(url) && /^\/(?:lessons|vocabulary)\/?(?:\?|$)/.test(withoutBase(url)) ? url : base + '/lessons'
 }

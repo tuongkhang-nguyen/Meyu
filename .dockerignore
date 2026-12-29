@@ -26,3 +26,4 @@
 **/*.bak
 **/*.tmp
 **/*.zip
+!backend/src/main/resources/demo/meyu-demo.zip

@@ -41,6 +41,7 @@ class CurriculumPdfImports implements AutoCloseable {
     private static final long MAX_SESSION_IMAGE_BYTES = 32L * 1024 * 1024;
     private static final long MAX_BACKGROUND_PIXELS = 32_000_000;
     private static final long MAX_BACKGROUND_BYTES = 12 * 1024 * 1024;
+    private static final long BACKGROUND_SECONDS = 25;
     static final int MAX_ENHANCED_IMAGE = 4 * 1024 * 1024;
     private static final long MAX_ENHANCED_BYTES = 16 * 1024 * 1024;
     private static final int MAX_ENHANCED_SIDE = 1000;
@@ -52,9 +53,9 @@ class CurriculumPdfImports implements AutoCloseable {
 
     record Preview(UUID id, long revision, int pages, int first, int last, int textPages, int skippedPages,
                    Instant expiresAt, List<Integer> analyzedPages, List<CurriculumPdf.Match> matches, List<Background> backgrounds,
-                   boolean coverAvailable, boolean hasCover) {
+                   boolean coverAvailable, boolean hasCover, boolean limited) {
         Preview withBackgrounds(List<Background> current) {
-            return new Preview(id, revision, pages, first, last, textPages, skippedPages, expiresAt, analyzedPages, matches, current, coverAvailable, hasCover);
+            return new Preview(id, revision, pages, first, last, textPages, skippedPages, expiresAt, analyzedPages, matches, current, coverAvailable, hasCover, limited);
         }
     }
     record Scope(String unit, Integer first, Integer last, boolean replace, Boolean removeBackground,
@@ -74,13 +75,16 @@ class CurriculumPdfImports implements AutoCloseable {
         boolean useEnhanced() { return Boolean.TRUE.equals(enhanced); }
         Pick source() { return new Pick(vocabulary, candidate, version); }
     }
-    record Confirm(long revision, boolean replace, List<Pick> picks, boolean useCover) {
+    /** {@code more} keeps the review open so a long book can be saved in several short requests. */
+    record Confirm(long revision, boolean replace, List<Pick> picks, boolean useCover, Boolean more) {
+        Confirm(long revision, boolean replace, List<Pick> picks, boolean useCover) { this(revision, replace, picks, useCover, null); }
         Confirm(long revision, boolean replace, List<Pick> picks) { this(revision, replace, picks, false); }
     }
     record ReviewCheck(long revision, boolean includeUnverified, List<Pick> picks) {}
     record CropPick(String vocabulary, CurriculumPdf.Crop region) {}
     record CandidateRef(String vocabulary, UUID candidate) {}
-    enum BackgroundStatus { PROCESSED, BORDER_REMOVED, ILLUSTRATION, PARTIAL, TRANSPARENT, REVIEW }
+    // PENDING pictures did not fit this pass and are prepared once earlier ones have been saved.
+    enum BackgroundStatus { PROCESSED, BORDER_REMOVED, ILLUSTRATION, PARTIAL, TRANSPARENT, REVIEW, PENDING }
     record Background(CandidateRef ref, BackgroundStatus status, UUID version, ObjectImage.PaperStrength strength) {}
     record BackgroundRequest(List<CandidateRef> candidates, ObjectImage.PaperStrength strength) {}
     record Cropped(UUID id, int page, CurriculumPdf.Crop region, Background background) {}
@@ -89,7 +93,7 @@ class CurriculumPdfImports implements AutoCloseable {
     }
     private record Manual(String vocabulary, byte[] bytes, CurriculumPdf.Crop region) {}
     private record Upload(Path file, String fingerprint, String generation) {}
-    private record Terms(List<CurriculumPdf.Term> vocabulary, List<CurriculumPdf.Unit> units) {}
+    private record Terms(List<CurriculumPdf.Term> vocabulary, List<CurriculumPdf.Unit> units, boolean partial) {}
     private record Session(String owner, String code, Upload pdf, Instant expiresAt, Scope scope,
                            Preview preview, Map<UUID, byte[]> images, Map<UUID, Manual> manual, Map<CandidateRef, Prepared> backgrounds, byte[] cover, Map<Pick, byte[]> enhanced) {
         Session(String owner, String code, Upload pdf, Instant expiresAt, Scope scope, Preview preview, Map<UUID, byte[]> images,
@@ -211,7 +215,7 @@ class CurriculumPdfImports implements AutoCloseable {
             pages.isEmpty() ? 1 : pages.getLast(), Math.max(previous.preview().textPages(), current.textPages()),
             Math.max(previous.preview().skippedPages(), current.skippedPages()), current.expiresAt(), List.copyOf(pages),
             List.copyOf(rows.values()), backgrounds.values().stream().map(Prepared::view).toList(),
-            current.coverAvailable(), current.hasCover());
+            current.coverAvailable(), current.hasCover(), current.limited());
         return new Session(next.owner(), next.code(), next.pdf(), next.expiresAt(), next.scope(), preview, Map.copyOf(images),
             previous.manual(), backgrounds, next.cover());
     }
@@ -249,7 +253,7 @@ class CurriculumPdfImports implements AutoCloseable {
         var expiresAt = clock.instant().plus(LIFETIME);
         var preview = new Preview(id, book.revision(), result.pages(), pages.isEmpty() ? 1 : pages.getFirst(),
             pages.isEmpty() ? 1 : pages.getLast(), result.readableTextPages(), result.skippedPages(),
-            expiresAt, pages, result.matches(), backgrounds, cover != null, !book.info().get("image_key").isBlank());
+            expiresAt, pages, result.matches(), backgrounds, cover != null, !book.info().get("image_key").isBlank(), result.limited() || terms.partial());
         return new Session(owner, code, pdf, expiresAt, scope, preview, result.images(), new ConcurrentHashMap<>(), prepared, cover);
     }
 
@@ -280,8 +284,14 @@ class CurriculumPdfImports implements AutoCloseable {
             terms = terms.stream().filter(term -> targetSet.contains(term.code())).toList();
             if (terms.size() != targetSet.size()) throw bad("PDF_SCOPE");
         }
+        boolean partial = false;
+        if (terms.size() > MAX_TERMS && !scope.replace()) {
+            var missing = terms.stream().filter(term -> term.imageKey().isEmpty()).toList();
+            partial = missing.size() > MAX_TERMS;
+            terms = partial ? missing.subList(0, MAX_TERMS) : missing;
+        }
         if (terms.size() > MAX_TERMS) throw bad("PDF_SCOPE");
-        return new Terms(terms, units);
+        return new Terms(terms, units, partial);
     }
 
     private static String copyPdf(InputStream input, Path target) throws IOException, NoSuchAlgorithmException {
@@ -353,22 +363,25 @@ class CurriculumPdfImports implements AutoCloseable {
                                                        Map<CandidateRef, byte[]> originals, ObjectImage.PaperStrength strength) {
         var results = new ArrayList<Background>(originals.size());
         long pixels = 0;
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(BACKGROUND_SECONDS);
         long retained = backgrounds.values().stream().mapToLong(Prepared::size).sum();
         for (var entry : originals.entrySet()) {
             var ref = entry.getKey();
             var prior = backgrounds.get(ref);
             long free = MAX_BACKGROUND_BYTES - retained + (prior == null ? 0 : prior.size());
-            var result = new Prepared(new Background(ref, BackgroundStatus.REVIEW, null, strength), null);
-            if (pixels < MAX_BACKGROUND_PIXELS && free > 0) {
+            var result = new Prepared(new Background(ref, BackgroundStatus.PENDING, null, strength), null);
+            if (pixels < MAX_BACKGROUND_PIXELS && free > 0 && System.nanoTime() - until < 0) {
                 try (var source = new ByteArrayInputStream(entry.getValue())) {
                     var image = ImageIO.read(source);
-                    if (image != null) {
+                    if (image == null) result = unprepared(ref, strength);
+                    else {
                         try {
                             pixels += (long) image.getWidth() * image.getHeight();
                             if (pixels <= MAX_BACKGROUND_PIXELS) result = prepareBackground(ref, image, strength, free, result);
                         } finally { image.flush(); }
                     }
                 } catch (IOException | RuntimeException failure) {
+                    result = unprepared(ref, strength);
                     LOG.debug("Could not remove PDF crop background", failure);
                 }
             } else if (prior != null) result = prior;
@@ -379,8 +392,12 @@ class CurriculumPdfImports implements AutoCloseable {
         return List.copyOf(results);
     }
 
+    private static Prepared unprepared(CandidateRef ref, ObjectImage.PaperStrength strength) {
+        return new Prepared(new Background(ref, BackgroundStatus.REVIEW, null, strength), null);
+    }
+
     private static Prepared prepareBackground(CandidateRef ref, java.awt.image.BufferedImage image, ObjectImage.PaperStrength strength,
-                                               long free, Prepared fallback) throws IOException {
+                                               long free, Prepared pending) throws IOException {
         var result = ObjectImage.removePaper(image, strength);
         if (result.status() == ObjectImage.Status.ORIGINAL_TRANSPARENT)
             return new Prepared(new Background(ref, BackgroundStatus.TRANSPARENT, null, strength), null);
@@ -388,12 +405,13 @@ class CurriculumPdfImports implements AutoCloseable {
             return new Prepared(new Background(ref, BackgroundStatus.ILLUSTRATION, null, strength), null);
         if (result.image() == null) {
             LOG.debug("PDF background kept for {} ({})", ref.vocabulary(), result.reason());
-            return fallback;
+            return unprepared(ref, strength);
         }
         var status = result.borderOnly() ? BackgroundStatus.BORDER_REMOVED
             : result.partial() ? BackgroundStatus.PARTIAL : BackgroundStatus.PROCESSED;
         try (var output = new ByteArrayOutputStream()) {
-            if (!ImageIO.write(result.image(), "PNG", output) || output.size() > free) return fallback;
+            if (!ImageIO.write(result.image(), "PNG", output)) return unprepared(ref, strength);
+            if (output.size() > free) return pending;
             return new Prepared(new Background(ref, status, UUID.randomUUID(), strength), output.toByteArray());
         } finally { result.image().flush(); }
     }
@@ -516,9 +534,36 @@ class CurriculumPdfImports implements AutoCloseable {
                 if (image == null || selections.putIfAbsent(pick.vocabulary(), image) != null) throw bad("PDF_CANDIDATE");
             }
             var saved = curricula.savePdfImages(code, preview.revision(), selections, request.replace(), preview.matches().size(), upload.fingerprint(), cover);
-            sessions.put(id, new Session(owner, code, upload, clock.instant().plus(LIFETIME), null, null, Map.of(), Map.of(), Map.of(), session.cover()));
+            sessions.put(id, Boolean.TRUE.equals(request.more()) ? remaining(session, saved, selections.keySet())
+                : new Session(owner, code, upload, clock.instant().plus(LIFETIME), null, null, Map.of(), Map.of(), Map.of(), session.cover()));
             return saved;
         }
+    }
+
+    // Saved pictures are dropped so the ones still under review have room to be prepared.
+    private Session remaining(Session session, CurriculumStore.PdfSaved saved, java.util.Set<String> done) {
+        var used = new java.util.HashSet<UUID>();
+        var matches = session.preview().matches().stream().map(match -> {
+            if (done.contains(match.term().code()))
+                return new CurriculumPdf.Match(match.term(), CurriculumPdf.Status.ALREADY_HAS_IMAGE, List.of(), match.source(), match.cropStatus());
+            match.candidates().forEach(candidate -> used.add(candidate.id()));
+            return match;
+        }).toList();
+        var images = new LinkedHashMap<>(session.images());
+        images.keySet().retainAll(used);
+        var manual = new ConcurrentHashMap<>(session.manual());
+        manual.values().removeIf(item -> done.contains(item.vocabulary()));
+        var backgrounds = new ConcurrentHashMap<>(session.backgrounds());
+        backgrounds.keySet().removeIf(ref -> done.contains(ref.vocabulary()));
+        var enhanced = new ConcurrentHashMap<>(session.enhanced());
+        enhanced.keySet().removeIf(pick -> done.contains(pick.vocabulary()));
+        var old = session.preview();
+        var expiresAt = clock.instant().plus(LIFETIME);
+        var preview = new Preview(old.id(), saved.book().revision(), old.pages(), old.first(), old.last(), old.textPages(),
+            old.skippedPages(), expiresAt, old.analyzedPages(), matches, backgrounds.values().stream().map(Prepared::view).toList(),
+            old.coverAvailable(), !saved.book().info().get("image_key").isBlank(), old.limited());
+        return new Session(session.owner(), session.code(), session.pdf(), expiresAt, session.scope(), preview, Map.copyOf(images),
+            manual, backgrounds, session.cover(), enhanced);
     }
 
     List<String> checkReview(String owner, String code, UUID id, ReviewCheck request) {

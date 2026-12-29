@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 async function unlock(page, baseURL) {
-  expect((await page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })).ok()).toBeTruthy()
+  expect((await page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })).ok()).toBeTruthy()
 }
 
 // A controllable route avoids relying on arbitrary network speed or production delays.

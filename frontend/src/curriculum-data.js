@@ -1,5 +1,6 @@
+import { base } from './base.js'
 export const pdfUploadLimit = 100 * 1024 * 1024
-export const curriculumApi = '/api/curricula'
+export const curriculumApi = base + '/api/curricula'
 export const groups = ['Vocabulary', 'Grammar', 'Phonics', 'Sentences']
 export const groupNames = {
   Curriculum: 'Giáo trình', Units: 'Chủ đề', Lessons: 'Bài học', Vocabulary: 'Từ vựng',
@@ -34,11 +35,11 @@ export const codeOf = (table, row) => row.fields[keys[table]]
 export const labelOf = row => row.fields.title || row.fields.word || row.fields.prompt
 export const ordered = rows => [...rows].sort((a, b) => Number(a.fields.sort_order) - Number(b.fields.sort_order))
 export const lessonRows = (book, unit) => ordered(rowsOf(book, 'Lessons').filter(row => row.fields.unit_code === unit))
-export const assetUrl = asset => '/api/lessons/images/' + asset.id
-export const curriculumPath = '/lessons?view=curricula'
-export const gamesPath = '/lessons?view=games'
+export const assetUrl = asset => base + '/api/lessons/images/' + asset.id
+export const curriculumPath = base + '/lessons?view=curricula'
+export const gamesPath = base + '/lessons?view=games'
 export const wordRacePreviewPath = gamesPath + '&game=WORD_RACE'
-export const studyPath = (fields = {}) => '/lessons?' + new URLSearchParams({ view: 'study',
+export const studyPath = (fields = {}) => base + '/lessons?' + new URLSearchParams({ view: 'study',
   ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value)),
 })
 

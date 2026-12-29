@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { pictureAction } from './editor.js'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test.use({ launchOptions: {
   executablePath: process.env.QUEST_BROWSER_PATH,
@@ -8,7 +9,7 @@ test.use({ launchOptions: {
 } })
 
 async function classroom(teacher, child, baseURL, pickUmbrella = false) {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   const png = await teacher.evaluate(() => {
     const canvas = document.createElement('canvas')

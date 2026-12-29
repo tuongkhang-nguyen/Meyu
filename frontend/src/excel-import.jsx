@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from './art.jsx'
 import { useNavigationGuard, useRouteUrl } from './navigation.js'
@@ -5,7 +6,7 @@ import { maxLessonCards, wordKey } from './lesson.js'
 import { Picture } from './play.jsx'
 import { fetchJson, isJsonObject, messageFor } from './room.js'
 
-const endpoint = '/api/lessons'
+const endpoint = base + '/api/lessons'
 const template = '/Mau_nhap_tu_vung_Meyu.xlsx'
 const fields = [
   ['word', 'Từ tiếng Anh', 100],
@@ -13,13 +14,12 @@ const fields = [
   ['readPrompt', 'Câu cô đọc qua Meet', 240],
 ]
 
-function validateRows(rows, cards, skipped) {
+function validateRows(rows, cards) {
   const used = new Set(cards.map(card => wordKey(card.word)))
   let capacity = maxLessonCards - cards.length
   return rows.map(row => {
     const values = Object.fromEntries(fields.map(([field]) => [field, row[field].trim().normalize('NFC')]))
     const key = wordKey(values.word)
-    if (skipped[row.number]) return { ...row, skipped: true, errors: [] }
     const errors = []
     if (!key) errors.push('Thiếu từ tiếng Anh')
     else if (used.has(key)) errors.push('Từ bị trùng')
@@ -46,28 +46,30 @@ export function ExcelImport({ cards, disabled, onImport }) {
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  const [skipped, setSkipped] = useState({})
-  const [suggestions, setSuggestions] = useState({})
-  const [confirmed, setConfirmed] = useState({})
+  const [suggestions, setSuggestions] = useState({ words: '', pictures: {} })
   const routeUrl = useRouteUrl()
   useNavigationGuard(Boolean(filename || pending || rows.length))
   useEffect(() => { if (dialog.current?.open) dialog.current.close() }, [routeUrl])
-  const preview = validateRows(rows, cards, skipped)
-  const valid = preview.filter(row => !row.skipped && row.errors.length === 0)
+  const preview = validateRows(rows, cards)
+  const valid = preview.filter(row => row.errors.length === 0)
   const suggestionWords = JSON.stringify(valid.map(row => row.key))
+  const found = suggestions.words === suggestionWords ? suggestions.pictures : null
+  const pictureOf = (key, pictures = found) => pictures && Object.hasOwn(pictures, key) ? pictures[key] : null
+
+  // Pictures already in MeYu are reused for the same words. Without them the cards are still added.
+  async function findPictures(words, signal) {
+    try {
+      return await fetchJson(endpoint + '/picture-suggestions', { words: JSON.parse(words) }, signal, undefined, { readOnly: true, expected: isJsonObject })
+    } catch { return {} }
+  }
 
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
     if (suggestionWords === '[]') return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
-      try {
-        const pictures = await fetchJson(endpoint + '/picture-suggestions', { words: JSON.parse(suggestionWords) }, controller.signal,
-          undefined, { readOnly: true, expected: isJsonObject })
-        if (!controller.signal.aborted) setSuggestions(pictures)
-      } catch {
-        if (!controller.signal.aborted) setSuggestions({})
-      }
+      const pictures = await findPictures(suggestionWords, controller.signal)
+      if (!controller.signal.aborted) setSuggestions({ words: suggestionWords, pictures })
     }, 250)
     return () => { clearTimeout(timer); controller.abort() }
   }, [suggestionWords])
@@ -79,9 +81,7 @@ export function ExcelImport({ cards, disabled, onImport }) {
     setFilename('')
     setRows([])
     setError('')
-    setSkipped({})
-    setSuggestions({})
-    setConfirmed({})
+    setSuggestions({ words: '', pictures: {} })
   }
 
   async function chooseFile(event) {
@@ -112,12 +112,18 @@ export function ExcelImport({ cards, disabled, onImport }) {
     }
   }
 
-  function add() {
-    if (!valid.length) return
-    const imported = valid.map(row => ({
-      ...row.values,
-      picture: confirmed[row.number] === row.key && Object.hasOwn(suggestions, row.key) ? suggestions[row.key] : null,
-    }))
+  async function add() {
+    if (!valid.length || pending) return
+    let pictures = found
+    if (!pictures) {
+      const controller = request.current = new AbortController()
+      setPending(true)
+      pictures = await findPictures(suggestionWords, controller.signal)
+      if (controller.signal.aborted) return
+      request.current = null
+      setPending(false)
+    }
+    const imported = valid.map(row => ({ ...row.values, picture: pictureOf(row.key, pictures) }))
     const name = filename.replace(/\.xlsx$/i, '').replace(/_/g, ' ').trim().slice(0, 100)
     dialog.current.close()
     onImport(imported, name)
@@ -129,7 +135,7 @@ export function ExcelImport({ cards, disabled, onImport }) {
     </button>
     <dialog ref={dialog} className="close-room-dialog excel-import" aria-labelledby={titleId} onClose={reset}>
       <h2 id={titleId}>Nhập từ Excel</h2>
-      <p>Chọn file .xlsx rồi kiểm tra các dòng trong tab Tu_vung.</p>
+      <p>Chọn file .xlsx. MeYu đọc tab Tu_vung, dùng lại hình có sẵn và tự bỏ qua dòng lỗi.</p>
       <div className="excel-file">
         <label className="teacher-name-field">Chọn file Excel
           <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={chooseFile} />
@@ -141,29 +147,20 @@ export function ExcelImport({ cards, disabled, onImport }) {
       {preview.length > 0 && <>
         <h3>Xem trước</h3>
         <p className="excel-filename">{filename}</p>
-        <p role="status">{valid.length} thẻ hợp lệ · {preview.length - valid.length} dòng sẽ bỏ qua</p>
+        <p role="status">{valid.length} thẻ hợp lệ{preview.length > valid.length && ' · ' + (preview.length - valid.length) + ' dòng lỗi sẽ được bỏ qua'}</p>
         <div className="excel-table" role="region" aria-label="Xem trước từ vựng Excel" tabIndex={0}>
           <table>
             <thead><tr><th scope="col">Dòng</th>{fields.map(([field, label]) => <th key={field} scope="col">{label}</th>)}
-              <th scope="col">Xử lý</th></tr></thead>
-            <tbody>{preview.map(row => <tr key={row.number} data-valid={!row.skipped && row.errors.length === 0}>
+              <th scope="col">Hình</th></tr></thead>
+            <tbody>{preview.map(row => <tr key={row.number} data-valid={row.errors.length === 0}>
               <th scope="row">{row.number}</th>
               {fields.map(([field, label]) => <td key={field}><input aria-label={label + ' · Dòng ' + row.number}
-                value={row[field]} disabled={row.skipped} onChange={event => setRows(current => current.map(item =>
+                value={row[field]} onChange={event => setRows(current => current.map(item =>
                   item.number === row.number ? { ...item, [field]: event.target.value } : item))} /></td>)}
               <td>
                 {row.errors.length > 0 && <p className="excel-row-error">Dòng {row.number} · {row.errors.join(' · ')}</p>}
-                <label className="excel-checkbox">
-                  <input type="checkbox" aria-label={'Bỏ qua dòng ' + row.number} checked={row.skipped ?? false}
-                    onChange={event => setSkipped(current => ({ ...current, [row.number]: event.target.checked }))} /> Bỏ qua
-                </label>
-                {!row.skipped && !row.errors.length && Object.hasOwn(suggestions, row.key) &&
-                  <label className="excel-checkbox excel-image">
-                    <input type="checkbox" aria-label={'Dùng lại hình · Dòng ' + row.number} checked={confirmed[row.number] === row.key}
-                      onChange={event => setConfirmed(current => ({ ...current, [row.number]: event.target.checked ? row.key : null }))} />
-                    <span><Picture picture={suggestions[row.key]} imageRoot={endpoint + '/images/'} label={'Hình của ' + row.values.word} /></span>
-                    Dùng lại hình
-                  </label>}
+                {!row.errors.length && pictureOf(row.key) && <span className="excel-image">
+                  <Picture picture={pictureOf(row.key)} imageRoot={endpoint + '/images/'} label={'Hình của ' + row.values.word} /></span>}
               </td>
             </tr>)}</tbody>
           </table>

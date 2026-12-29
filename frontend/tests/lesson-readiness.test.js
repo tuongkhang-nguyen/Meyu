@@ -12,5 +12,4 @@ test('readiness applies only the requirements of the selected game', () => {
   assert.deepEqual(gameReadiness('LISTEN_PICTURE', 3, draft).missing, ['Thiếu 1 thẻ', '1 thẻ thiếu hình'])
   assert.deepEqual(gameReadiness('MEANING_WORD', 2, draft).missing, ['1 thẻ thiếu nghĩa'])
   assert.deepEqual(gameReadiness('SENTENCE_FRAME', 2, draft).missing, ['1 câu cần đúng một chỗ trống'])
-  assert.deepEqual(gameReadiness('RELAY', 2, draft).missing, ['Thiếu 2 thẻ', '1 thẻ thiếu hình'])
 })

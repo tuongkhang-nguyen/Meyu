@@ -1,8 +1,9 @@
+import { base } from '../base.js'
 import { findItem, findSpace, flowerColors } from './catalog.js'
 import { createKid, roomsWith } from './kid-state.js'
 
 // Hồ sơ thật của bé trên máy chủ. earned: tổng sao bé kiếm được, chỉ tăng. state.spent: số sao đã đổi.
-export const pupilEndpoint = '/api/pupils'
+export const pupilEndpoint = base + '/api/pupils'
 const flowersPerGame = 3
 
 export const isPupil = data => typeof data?.id === 'string' && typeof data.name === 'string' && typeof data.revision === 'string'

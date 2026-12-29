@@ -1,9 +1,10 @@
+import { base } from './base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { Animal, Icon } from './art.jsx'
 import { CatalogCover, CatalogSearch, CatalogStatus, LessonCover } from './catalog-ui.jsx'
 import { AdventureKart } from './word-race/adventure-kart.jsx'
 import { ContentSelection } from './curriculum-source.jsx'
-import { codeOf, curriculumApi, gamesPath, groupNames, labelOf, lessonRows, rowsOf, selectedRows, selectionForRoom,
+import { codeOf, curriculumApi, gamesPath, groupNames, labelOf, lessonRows, rowsOf, selectedRows,
   studyGameContent, studyPath, teachingContent, wordRacePreviewPath } from './curriculum-data.js'
 import { draftChecklist, gameReadiness, lessonDefaults, lessonGamePreference, maxLessonCards, rememberLessonGame, wordKey } from './lesson.js'
 import { go, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
@@ -36,10 +37,10 @@ function useResource(path) {
     if (!path) { pending.current = false; return }
     pending.current = true
     const abort = new AbortController()
-    const expected = path === curriculumApi || path === '/api/lessons' || path === curriculumApi + '/images' ? Array.isArray
+    const expected = path === curriculumApi || path === base + '/api/lessons' || path === curriculumApi + '/images' ? Array.isArray
       : path === curriculumApi + '/schema' ? data => Array.isArray(data?.sheets)
         : path.startsWith(curriculumApi + '/') ? isCurriculumBook
-          : path.startsWith('/api/lessons/') ? data => isSavedLesson(data) && Array.isArray(data.draft?.cards) : isRoomSnapshot
+          : path.startsWith(base + '/api/lessons/') ? data => isSavedLesson(data) && Array.isArray(data.draft?.cards) : isRoomSnapshot
     fetchJson(path, undefined, abort.signal, undefined, { expected }).then(data => {
       if (!abort.signal.aborted) setResult({ path, data })
     })
@@ -123,10 +124,10 @@ function StudyConfiguration({ QuickRoom, cards, request, game, fixedTable, sourc
   const [unconfirmed, setUnconfirmed] = useState(false)
   useNavigationGuard(busy || unconfirmed)
   const lastRoom = configuring ? sessionStorage.getItem('little-english-quest.lastRoom') : null
-  const { data: current } = useResource(lastRoom && '/api/rooms/' + encodeURIComponent(lastRoom))
+  const { data: current } = useResource(lastRoom && base + '/api/rooms/' + encodeURIComponent(lastRoom))
   const canCheckSentences = Boolean(sentenceSource || lessonId && (!game || game === 'SENTENCE_FRAME'))
   const sentenceRequest = sentenceSource ?? (lessonId ? { lessonId } : null)
-  const lessonSentenceResult = useSentenceModes(!unitFlow && canCheckSentences && (sentenceSource ? curriculumApi + '/sentence-preview' : '/api/lessons/sentence-modes'), sentenceRequest)
+  const lessonSentenceResult = useSentenceModes(!unitFlow && canCheckSentences && (sentenceSource ? curriculumApi + '/sentence-preview' : base + '/api/lessons/sentence-modes'), sentenceRequest)
   const sentenceResult = unitFlow ? unitSentenceResult : lessonSentenceResult
   const sentences = canCheckSentences ? sentenceResult?.data ?? {} : null
   const [sentenceKind, setSentenceKind] = useState(null)
@@ -144,12 +145,12 @@ function StudyConfiguration({ QuickRoom, cards, request, game, fixedTable, sourc
     ...(sentenceSource ? { curriculum: sentenceSource } : { draft: { name: 'Điền câu', cards } }),
   } : null
   const previewSignature = JSON.stringify(sentencePreviewRequest)
-  const gamePreview = useSentenceModes(previewKey && previewKey === previewSignature && '/api/lessons/preview', sentencePreviewRequest)
+  const gamePreview = useSentenceModes(previewKey && previewKey === previewSignature && base + '/api/lessons/preview', sentencePreviewRequest)
   const missingPhotos = draftChecklist(cards).pictures.length
   const mystery = game === 'GUESS_PICTURE' || mode === 'GUESS_PICTURE'
-  const needsPicture = ['LISTEN_PICTURE', 'PICTURE_WORD', 'TRUE_FALSE', 'SAY_IT', 'RELAY'].includes(mode)
+  const needsPicture = ['LISTEN_PICTURE', 'PICTURE_WORD', 'TRUE_FALSE', 'SAY_IT'].includes(mode)
   const reusable = current?.role === 'teacher' && ['LOBBY', 'FINISHED'].includes(current.room.state) &&
-    !isFind && !(current.room.capacity === 1 && mode === 'RELAY') && !(mode === 'WORD_RACE' && current.room.playerCount > 1)
+    !isFind && !(mode === 'WORD_RACE' && current.room.playerCount > 1)
   const ready = !!mode && (isSentence ? questionCount > 0 : cards.length <= maxLessonCards)
 
   async function openRoom(options, useCurrent) {
@@ -166,17 +167,20 @@ function StudyConfiguration({ QuickRoom, cards, request, game, fixedTable, sourc
     try {
       let view
       if (useCurrent && reusable) {
-        const { mode, choiceCount, introduceWords, allowDefaultImages, letters, mystery, wheel, sentence, raceQuestions, raceSettings, autoReveal } = options
-        view = await fetchJson('/api/rooms/' + current.room.code + '/game', { gameId: current.room.gameId,
+        const { mode, choiceCount, introduceWords, allowDefaultImages, letters, mystery, wheel, sentence, raceQuestions, raceSettings, autoReveal, pupilIds } = options
+        // The room that is already open must also get the child chosen in this form.
+        const seated = (current.seats ?? []).filter(seat => seat.taken).map(seat => seat.id)
+        if (pupilIds?.length) await fetchJson(base + '/api/rooms/' + current.room.code + '/pupils', { pupilIds: [...new Set([...seated, ...pupilIds])] }, undefined, undefined, { expected: isRoomSnapshot })
+        view = await fetchJson(base + '/api/rooms/' + current.room.code + '/game', { gameId: current.room.gameId,
           lessonId, curriculum: isSentence ? sentenceSource : request.selection, mode, choiceCount, introduceWords, allowDefaultImages, letters, mystery, wheel, sentence, raceQuestions, raceSettings, autoReveal },
           undefined, undefined, { expected: isRoomSnapshot })
       } else {
-        view = await fetchJson(lessonId ? '/api/lessons/' + lessonId + '/rooms' : curriculumApi + '/rooms',
+        view = await fetchJson(lessonId ? base + '/api/lessons/' + lessonId + '/rooms' : curriculumApi + '/rooms',
           { ...request, ...(isSentence && sentenceSource && { selection: sentenceSource }), ...options },
           undefined, undefined, { expected: isRoomSnapshot })
       }
       if (lessonId) rememberLessonGame(lessonId, { mode: options.mode, choiceCount: options.choiceCount })
-      go('/teacher/' + view.room.code, { saved: true })
+      go(base + '/teacher/' + view.room.code, { saved: true })
     } catch (failure) {
       if (isUnconfirmedMutation(failure)) setUnconfirmed(true)
       setError(failure)
@@ -209,7 +213,7 @@ function StudyConfiguration({ QuickRoom, cards, request, game, fixedTable, sourc
           : kind === 'ORDER' ? 'Chưa có câu có thứ tự từ đủ rõ để chấm.'
           : !sentences.meaningCount ? 'Chưa có nghĩa tiếng Việt của câu trả lời.'
           : !sentences.translatedBlankCount ? 'Chưa có câu có nghĩa tiếng Việt và ô trống phù hợp.'
-          : 'Chưa có ít nhất hai phương án phân biệt được.'} {sentenceSource && <a href={'/lessons?' + new URLSearchParams({ view: 'curricula',
+          : 'Chưa có ít nhất hai phương án phân biệt được.'} {sentenceSource && <a href={base + '/lessons?' + new URLSearchParams({ view: 'curricula',
             book: sentenceSource.curriculum, unit: sentenceSource.unit, tab: 'Sentences',
             ...(sentenceSource.lessons.length === 1 && { lesson: sentenceSource.lessons[0] }),
           })}>Bổ sung mẫu câu</a>}</p>
@@ -221,17 +225,18 @@ function StudyConfiguration({ QuickRoom, cards, request, game, fixedTable, sourc
       {needsPicture && missingPhotos > 0 && <p>Còn {missingPhotos} mục thiếu ảnh. Cô có thể bổ sung ảnh cho các mục này.</p>}
       {isFind ? <PlaygroundPreview items={findItems} sceneSource={lessonId ? { lessonId } : { curriculum: request.selection }}
         defaultEnvironment={lessonId ? 'MAGIC_PLAYGROUND' : 'AUTO'} classification={lessonId
-        ? { path: '/api/lessons/' + lessonId + '/classification' }
+        ? { path: base + '/api/lessons/' + lessonId + '/classification' }
         : { path: curriculumApi + '/classification', body: request.selection }}
         renderRoom={(findObjects, eligible, cardCount) =>
         <QuickRoom busy={busy} roomBlocked={!eligible || unconfirmed} openRoom={openRoom} cardCount={cardCount}
-          settings={{ mode, choiceCount: 2 }} findObjects={findObjects} preparation showModePicker={false} />} />
+          settings={{ mode, choiceCount: 2 }} findObjects={findObjects} showModePicker={false} />} />
         : <QuickRoom busy={busy} showModePicker={false} openRoom={openRoom} cardCount={isSentence ? questionCount : cards.length} cards={cards}
         raceScope={lessonId ? { lessonId } : { curriculum: request.selection }}
-        sentenceKind={isSentence ? kind : undefined} sentenceCardLimit={isSentence && !sentenceSource ? cards.length : null} roomBlocked={unconfirmed || isSentence && !ready} settings={{ ...settings, mode }} preparation
+        sentenceKind={isSentence ? kind : undefined} sentenceCardLimit={isSentence && !sentenceSource ? cards.length : null} roomBlocked={unconfirmed || isSentence && !ready} settings={{ ...settings, mode }}
         updateSettings={delta => setSettings(before => ({ ...before, ...delta }))} allowedModes={modes}
         defaultLetters={mode === 'MISSING_LETTERS' && missingPhotos ? { difficulty: 'NORMAL' } : undefined}
-        existingRoom={reusable ? current.room.code : undefined} />}
+        existingRoom={reusable ? current.room.code : undefined}
+        existingSolo={reusable && current.room.capacity === 1} existingSeated={reusable && current.seats?.length > 0} />}
     </>}
     {error && (unconfirmed || isRecoverableReadError(error)
       ? <p className="ui-feedback" data-tone="warning" role="alert">{actionErrorMessage(error)}
@@ -295,8 +300,8 @@ function StudyUnit({ QuickRoom, book, unit, game, pickedGame, initialLesson, cho
     saving.current = true
     setSaveStatus({ pending: true })
     try {
-      const saved = await fetchJson('/api/lessons', { name: labelOf(lesson ?? unit), cards: saveCards }, undefined, generationOf(book), { expected: isSavedLesson })
-      go('/lessons/' + saved.id, { saved: true })
+      const saved = await fetchJson(base + '/api/lessons', { name: labelOf(lesson ?? unit), cards: saveCards }, undefined, generationOf(book), { expected: isSavedLesson })
+      go(base + '/lessons/' + saved.id, { saved: true })
     } catch (error) {
       setSaveStatus({ error: actionErrorMessage(error), unconfirmed: isUnconfirmedMutation(error) })
     } finally { saving.current = false }
@@ -391,8 +396,8 @@ export default function TeachingWorkflow({ QuickRoom }) {
   const manual = source === 'lessons'
   const { data: books, error: catalogError, refresh: refreshCatalog, refreshing: refreshingCatalog } = useResource(curriculum && !bookCode && curriculumApi)
   const { data: book, error: bookError, refresh: refreshBook, refreshing: refreshingBook } = useResource(curriculum && bookCode && curriculumApi + '/' + encodeURIComponent(bookCode))
-  const { data: lessons, error: lessonsError, refresh: refreshLessons, refreshing: refreshingLessons } = useResource(manual && !lessonId && '/api/lessons')
-  const { data: lesson, error: lessonError, refresh: refreshLesson, refreshing: refreshingLesson } = useResource(manual && lessonId && '/api/lessons/' + encodeURIComponent(lessonId))
+  const { data: lessons, error: lessonsError, refresh: refreshLessons, refreshing: refreshingLessons } = useResource(manual && !lessonId && base + '/api/lessons')
+  const { data: lesson, error: lessonError, refresh: refreshLesson, refreshing: refreshingLesson } = useResource(manual && lessonId && base + '/api/lessons/' + encodeURIComponent(lessonId))
   const unit = rowsOf(book, 'Units').find(row => row.fields.unit_code === unitCode)
   useEffect(() => {
     if (books || book || lessons || lesson) restoreScroll(url)
@@ -412,7 +417,7 @@ export default function TeachingWorkflow({ QuickRoom }) {
   return <section className="curriculum-library catalog-page teaching-workflow">
     <header className="page-heading curriculum-heading"><div>
       <nav className="workspace-crumbs" aria-label="Đường dẫn buổi học">
-        <a href="/">Trang chủ</a>
+        <a href={base + '/'}>Trang chủ</a>
         {game && <a href={gamesPath} data-restore-scroll>Trò chơi</a>}
         {(curriculum || manual) && <a href={studyPath({ game })}>Bắt đầu buổi học</a>}
         {bookCode && <a href={here({ book: null, unit: null, lesson: null, configure: null, pick: null, unitQuery: null, unitSort: null })}>Giáo trình</a>}
@@ -427,7 +432,7 @@ export default function TeachingWorkflow({ QuickRoom }) {
       </p>}
       {book && !unit && <p>{labelOf(book.info)}</p>}
     </div>
-    {unit && <a className="button quiet" href={'/lessons?' + new URLSearchParams({ view: 'curricula', book: bookCode, unit: unitCode,
+    {unit && <a className="button quiet" href={base + '/lessons?' + new URLSearchParams({ view: 'curricula', book: bookCode, unit: unitCode,
       ...(initialLesson && { lesson: initialLesson }) })}>Xem nội dung {labelOf(unit)}</a>}
     </header>
     <StudyProgress stage={studyStage({ source, bookCode, unitCode, lessonId, game, pickedGame })} />
@@ -452,7 +457,7 @@ export default function TeachingWorkflow({ QuickRoom }) {
       </label>}
         emptyText={level ? 'Không có giáo trình ở cấp độ này.' : 'Chưa có giáo trình.'}
         cover={item => <CatalogCover
-          src={item.coverId ? '/api/lessons/images/' + item.coverId : undefined} />}
+          src={item.coverId ? base + '/api/lessons/images/' + item.coverId : undefined} />}
         label={item => item.title} detail={item => [item.edition, item.level, item.unitCount + ' chủ đề'].filter(Boolean).join(' · ')}
         href={item => here({ book: item.code, unitQuery: null, unitSort: null })} />
     }

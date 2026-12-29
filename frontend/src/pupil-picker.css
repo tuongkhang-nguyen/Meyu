@@ -14,7 +14,42 @@ dialog .pupil-picker[data-titled] legend { position: absolute; width: 1px; heigh
 .pupil-choices span { min-width: 0; }
 .pupil-choices strong, .pupil-choices small { display: block; overflow-wrap: anywhere; }
 .pupil-choices small { color: var(--ink-muted); font-size: var(--text-sm); }
-.pupil-choices a { min-height: 48px; }
+.pupil-choices .button { min-height: 48px; }
+.pupil-choices .pupil-trial { padding-left: 16px; border-style: dashed; }
+/* Nhiều bé: cột đều nhau, ô tìm và các nút luôn nằm ngoài phần cuộn. */
+.pupil-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
+.pupil-search { display: grid; flex: 1 1 14rem; gap: 5px; min-width: 0; font-weight: 700; }
+.pupil-search input { width: 100%; min-width: 0; min-height: 48px; }
+.pupil-tools .button { min-height: 48px; }
+.pupil-tools .pupil-trial { position: relative; display: flex; align-items: center; min-height: 48px; padding: 2px 16px; border: 2px dashed var(--control-border); border-radius: 14px; background: var(--surface-raised); cursor: pointer; }
+.pupil-tools .pupil-trial:has(:checked) { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.pupil-tools .pupil-trial:has(:focus-visible) { outline: 3px solid var(--brand-strong); outline-offset: 2px; }
+.pupil-tools .pupil-trial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.pupil-tools .pupil-trial :is(strong, small) { display: block; line-height: 1.25; }
+.pupil-tools .pupil-trial small { color: var(--ink-muted); font-size: var(--text-sm); }
+.pupil-picker[data-many] .pupil-choices { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); grid-auto-rows: minmax(56px, auto);
+  align-items: stretch; max-height: min(18.25rem, 50dvh); padding: 6px; border: 1px solid var(--control-border); border-radius: 18px; overscroll-behavior: contain; }
+.pupil-picker[data-many] .pupil-choices label { padding-inline-end: 8px; line-height: 1.25; }
+.pupil-picker .pupil-none { margin: 0; padding: 14px; border: 1px dashed var(--control-border); border-radius: 16px; }
+.pupil-hint strong { color: var(--ink); }
+@media (max-width: 600px) {
+  .pupil-picker[data-many] .pupil-choices { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); gap: 6px; }
+  .pupil-picker[data-many] .pupil-choices label { gap: 6px; padding-inline-start: 4px; }
+  .pupil-picker[data-many] .pupil-choices label > svg { width: 36px; height: 36px; }
+  .pupil-tools .pupil-search { flex-basis: 100%; }
+  .pupil-tools > :is(.pupil-trial, .button) { flex: 1 1 8rem; align-self: stretch; }
+}
+.pupil-picker[data-asked] .pupil-choices { border-radius: 16px; outline: 2px solid #c96f1a; outline-offset: 2px; }
+.pupil-picker .pupil-ask { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: #fff3d0; color: #7a3d00; font-weight: 700; }
+.pupil-ask svg { flex: none; }
+.pupil-new { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-raised); }
+.pupil-new-name { display: grid; flex: 1 1 12rem; gap: 5px; min-width: 0; font-weight: 700; }
+.pupil-new-name input { width: 100%; min-width: 0; min-height: 48px; }
+.pupil-new-gender, .pupil-new-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pupil-new-gender label { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 14px; border: 2px solid var(--line); border-radius: 14px; font-weight: 700; cursor: pointer; }
+.pupil-new-gender label:has(:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.pupil-new-actions .button { min-height: 48px; }
+.pupil-new p { flex: 1 1 100%; margin: 0; }
 .pupil-picker .pupil-hint { margin: 6px 0 0; color: var(--ink-muted); font-size: var(--text-sm); }
 
 .room-seats { display: grid; gap: 8px; margin-block: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; text-align: start; }
@@ -47,3 +82,47 @@ dialog .pupil-picker[data-titled] legend { position: absolute; width: 1px; heigh
 
 .room-space-open { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .room-space-open svg { flex: none; }
+
+.room-pupils { grid-column: 1 / -1; min-width: 0; }
+.room-format { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0 0 14px; padding: 0; border: 0; }
+.room-format legend { padding: 0; margin-bottom: 6px; font-weight: var(--weight-bold); }
+.room-format label { display: flex; flex: 0 1 15rem; align-items: center; gap: 10px; min-height: 56px; padding: 6px 16px; border: 2px solid var(--line); border-radius: 16px; background: var(--surface-raised); cursor: pointer; }
+.room-format label:has(:checked) { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.room-format label:has(:focus-visible) { outline: 3px solid var(--brand-strong); outline-offset: 2px; }
+.room-format label:has(:disabled) { opacity: .6; cursor: default; }
+.room-format input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--brand); }
+.room-format :is(strong, small) { display: block; }
+.room-format small { color: var(--ink-muted); font-size: var(--text-sm); }
+.pupil-picker[data-group] .pupil-choices { opacity: .5; }
+.pupil-picker[data-group] .pupil-choices label:has(:disabled) { opacity: 1; }
+
+/* Cô xem màn hình của bé trong lúc bé đổi sao. */
+/* isolation: đồ vật trong phòng không nổi lên trên thanh nút của cô. */
+.space-watch { isolation: isolate; padding: 12px 14px; }
+.space-watch h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.space-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 8px; }
+.space-watch .room-space-open { display: block; flex: 1 1 11rem; min-height: 1.5em; margin: 0; line-height: 1.35; }
+.space-watch .room-space-open[data-quiet] { color: #7a3d00; }
+.space-head .teacher-pointer-toggle { flex: none; min-height: 48px; }
+.space-head .teacher-pointer-toggle[aria-pressed='true'] { background: var(--brand); color: var(--white); }
+.space-head .teacher-quick-label small { display: none; }
+.space-kids { display: flex; flex-wrap: wrap; gap: 8px; }
+.space-kid { display: flex; align-items: center; gap: 8px; min-height: 52px; max-width: 100%; padding: 3px 14px 3px 5px; border: 2px solid var(--line); border-radius: 16px;
+  background: var(--surface-raised); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.space-kid > svg { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--brand-soft); }
+.space-kid[aria-pressed='true'] { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.space-kid[data-quiet] { border-color: #c96f1a; background: #fff3d0; }
+.space-kid[data-quiet] small { color: #7a3d00; font-weight: 800; }
+.space-kid:disabled { opacity: .6; cursor: default; }
+.space-kid:focus-visible { outline: 3px solid var(--brand-strong); outline-offset: 2px; }
+.space-kid :is(strong, small) { display: block; line-height: 1.25; overflow-wrap: anywhere; }
+.space-kid small { color: var(--ink-muted); font-size: var(--text-sm); }
+/* Màn hình thu gọn trên trang cô: nhường chỗ cho chữ, bỏ thanh nhỏ dưới giá. */
+.kw[data-watch] .kw-small { display: none; }
+.kw[data-watch] .kw-bar { gap: 7px; }
+.kw[data-watch] .kw-hear { width: 48px; height: 48px; }
+.kw[data-watch] .kw-action button { min-width: 48px; height: 50px; padding: 0 10px; font-size: 17px; }
+.kw[data-watch] .kw-guide { font-size: 16px; line-height: 1.15; }
+.kw[data-watch] .kw-guide b { font-size: 20px; }
+.space-watch-empty { display: grid; place-items: center; align-content: center; gap: 10px; min-height: 18rem; text-align: center; }
+.space-watch-empty > svg { width: 110px; height: 110px; border-radius: 50%; background: var(--brand-soft); }

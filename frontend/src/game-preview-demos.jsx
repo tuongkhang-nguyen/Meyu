@@ -7,7 +7,6 @@ import { MysteryRound } from './mystery-picture.jsx'
 import { Picture, RoundGame } from './play.jsx'
 import { PlaygroundScene } from './playground.jsx'
 import { buildScene } from './playground-scene.js'
-import { RelayChild, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
 
 const cards = [
   ['apple', 'Quả táo', '🍎'], ['banana', 'Quả chuối', '🍌'], ['book', 'Quyển sách', '📘'],
@@ -190,28 +189,6 @@ export function WheelDemo({ index, teacher, state, update, options, advance }) {
     <LuckyWheelRound key={index} view={{ room: roomFor('LUCKY_WHEEL', mark), round: { ...roundFor(index), wheel } }}
       action={action} command={teacher ? advance : undefined} />
   </div>
-}
-
-const players = [{ avatar: 'rabbit', name: 'Bé tìm hình' }, { avatar: 'duck', name: 'Bé đặt hình' }]
-
-export function RelayDemo({ index, teacher, state, update, advance }) {
-  const stage = state.stage ?? 'FIND'
-  const list = cards.slice(index, index + 3)
-  const target = list[0]
-  const slots = list.slice(0, 2).map((anchor, i) => ({ id: `slot-${i}`, anchor, placed: stage === 'PLACED' && !i ? [target] : [] }))
-  const round = { ...roundFor(index), options: list.slice(0, 2).map(card => card.word), pictures: Object.fromEntries(list.map(card => [card.word, card.picture])) }
-  const view = { room: roomFor('RELAY'), round, avatar: stage === 'PLACE' ? 'duck' : 'rabbit',
-    prompt: stage === 'PLACE' ? `Put the picture next to the ${target.word}.` : `Find the ${target.word}!`,
-    relay: { stage, slots, finder: players[0], receiver: players[1], carried: ['FIND', 'PLACED'].includes(stage) ? null : target,
-      canAct: stage === 'FIND' || stage === 'PLACE' },
-  }
-  if (teacher) return <><RelayTeacherRound view={view} />
-    {['FIND', 'PLACE'].includes(stage) && <SpeakerButton text={view.prompt} label="Nghe yêu cầu" />}
-    <RelayTeacherControls view={view} command={command => command === 'RELAY_HANDOFF' ? update({ stage: 'PLACE' }) : advance()} /></>
-  return <RelayChild view={view} connected choose={choice => {
-    if (choice !== (stage === 'FIND' ? target.word : 'slot-0')) return { error: { code: 'RELAY_TRY_AGAIN' } }
-    update({ stage: stage === 'FIND' ? 'READY' : 'PLACED', rewardOutcome: stage === 'PLACE' ? 'CORRECT' : null })
-  }} />
 }
 
 export function MysteryDemo({ index, teacher, state, update, options, advance }) {

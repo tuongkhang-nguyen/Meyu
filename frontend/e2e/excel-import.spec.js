@@ -1,17 +1,18 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { apiHeaders, generationPost } from './storage-generation.js'
 
 const sample = fileURLToPath(new URL('../public/Mau_nhap_tu_vung_Meyu.xlsx', import.meta.url))
 const fixture = name => fileURLToPath(new URL('./fixtures/' + name + '.xlsx', import.meta.url))
 
 async function saveLesson(page, baseURL, name, cards) {
-  const response = await page.request.post('/api/lessons', { headers: { Origin: baseURL }, data: { name, cards } })
+  const response = await generationPost(page.request, baseURL)('/api/lessons', { name, cards })
   expect(response.ok()).toBe(true)
   return response.json()
 }
 
 test('the library reads only Tu_vung and keeps six Colors cards unsaved until the teacher saves', async ({ page, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const denied = await page.request.post('/api/lessons/excel', {
     headers, multipart: { workbook: { name: 'test.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a workbook') } },
   })
@@ -33,10 +34,9 @@ test('the library reads only Tu_vung and keeps six Colors cards unsaved until th
   await file.setInputFiles(fixture('Colors'))
   await expect(dialog.getByRole('heading', { name: 'Xem trước' })).toBeVisible()
   await expect(dialog.getByRole('status')).toContainText('6 thẻ hợp lệ')
-  const reuse = dialog.getByRole('checkbox', { name: 'Dùng lại hình · Dòng 2' })
-  await expect(reuse).not.toBeChecked()
-  await expect(reuse.locator('..')).toContainText('🟥')
-  await reuse.check()
+  // A picture MeYu already has for the word is reused without asking.
+  await expect(dialog.getByRole('region', { name: 'Xem trước từ vựng Excel' })).toContainText('🟥')
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
   await add.click()
   await expect(page.getByRole('heading', { name: 'Soạn bài' })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Tên bài', exact: true })).toHaveValue('Colors')
@@ -53,7 +53,7 @@ test('the library reads only Tu_vung and keeps six Colors cards unsaved until th
 
 test('the editor marks Excel row errors, allows corrections and preserves the draft on cancel', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 720 })
-  expect((await page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })).ok()).toBe(true)
+  expect((await page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })).ok()).toBe(true)
   const lesson = await saveLesson(page, baseURL, 'Excel giới hạn thẻ', [{ word: 'red', meaning: 'Giữ nguyên' }])
   await page.goto('/lessons/' + lesson.id)
   const open = page.getByRole('button', { name: 'Nhập từ Excel', exact: true })
@@ -65,22 +65,21 @@ test('the editor marks Excel row errors, allows corrections and preserves the dr
   await expect(dialog.getByText('Dòng 3 · Từ bị trùng')).toBeVisible()
   await expect(dialog.getByText('Dòng 4 · Từ bị trùng')).toBeVisible()
   await expect(dialog.getByText(/Dòng 5 ·.*quá 100 ký tự/)).toBeVisible()
-  await expect(dialog.getByText('Dòng 35 · Vượt giới hạn 30 thẻ của bài')).toBeVisible()
+  await expect(dialog.getByRole('status')).toContainText('31 thẻ hợp lệ · 4 dòng lỗi sẽ được bỏ qua')
   await dialog.getByRole('textbox', { name: 'Từ tiếng Anh · Dòng 2', exact: true }).fill('cyan')
-  await dialog.getByRole('checkbox', { name: 'Bỏ qua dòng 6', exact: true }).check()
   await expect(dialog.getByText('Dòng 2 · Thiếu từ tiếng Anh')).toHaveCount(0)
+  await expect(dialog.getByRole('status')).toContainText('32 thẻ hợp lệ · 3 dòng lỗi sẽ được bỏ qua')
   await dialog.getByRole('button', { name: 'Hủy', exact: true }).click()
   await expect(page.locator('.lesson-cards > li')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
   await open.click()
   await file.setInputFiles(fixture('Dong_loi'))
   await dialog.getByRole('textbox', { name: 'Từ tiếng Anh · Dòng 2', exact: true }).fill('cyan')
-  await dialog.getByRole('checkbox', { name: 'Bỏ qua dòng 6', exact: true }).check()
   await dialog.getByRole('button', { name: 'Thêm vào bản nháp' }).click()
   const cards = page.locator('.lesson-cards > li')
-  await expect(cards).toHaveCount(30)
-  await expect(cards.nth(0).locator('input').first()).toHaveValue('red')
-  await expect(cards.nth(1).locator('input').first()).toHaveValue('cyan')
+  await expect(cards).toHaveCount(33)
+  await expect(cards.nth(0).getByPlaceholder('Từ tiếng Anh')).toHaveValue('red')
+  await expect(cards.nth(1).getByPlaceholder('Từ tiếng Anh')).toHaveValue('cyan')
   const persisted = await (await page.request.get('/api/lessons/' + lesson.id)).json()
   expect(persisted.draft.cards).toHaveLength(1)
   expect(persisted.draft.cards[0].meaning).toBe('Giữ nguyên')

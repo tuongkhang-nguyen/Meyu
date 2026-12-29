@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 const words = ['has', 'have', "doesn't", 'comfortable', 'turn right']
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -28,7 +29,7 @@ async function measure(tiles) {
 for (const [width, kind] of [[1366, 'FILL'], [360, 'FILL'], [360, 'ORDER']]) {
   test(`student sentence ${kind} at ${width}px`, async ({ page: teacher, browser, baseURL }) => {
     const child = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'reduce' })
-    const headers = { Origin: baseURL }
+    const headers = apiHeaders(baseURL)
     async function post(page, path, data) {
       const response = await page.request.post(baseURL + path, { headers, data })
       expect(response.ok(), await response.text()).toBeTruthy()

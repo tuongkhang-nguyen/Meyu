@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { inviteLink, nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('teacher configures several games without replacing the room or pupil session', async ({ page: teacher, browser, baseURL }) => {
   test.setTimeout(100_000)
   const child = await browser.newPage({ viewport: { width: 360, height: 780 } })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   async function post(url, data) {
     const response = await teacher.request.post(url, { headers, data })
     expect(response.ok(), await response.text()).toBe(true)
@@ -30,7 +31,6 @@ test('teacher configures several games without replacing the room or pupil sessi
       cards.push({ word, picture: await response.json() })
     }
     const lesson = await post('/api/lessons', { name: 'School things', cards })
-    const alternate = await post('/api/lessons', { name: 'Two school things', cards: [cards[0], { ...cards[1], word: 'wuglet' }] })
     const original = await post('/api/lessons/' + lesson.id + '/rooms', {
       mode: 'FIND_OBJECTS', choiceCount: 2, teacherName: 'Mai', oneToOne: true,
       findObjects: { count: 4, mode: 'LISTENING', revealMode: 'TEACHER_CONTROLLED', acceptFewer: true },
@@ -77,23 +77,22 @@ test('teacher configures several games without replacing the room or pupil sessi
     await teacher.setViewportSize({ width: 360, height: 760 })
     await open()
     await expect(findMode).toHaveValue('LISTENING')
-    const quickMagic = dialog.getByRole('checkbox', { name: 'Dùng Sân chơi phép thuật cho lượt này' })
-    await expect(quickMagic).toBeVisible()
+    const scenes = dialog.getByLabel('Bối cảnh trò chơi')
+    await expect(scenes).toBeVisible()
     await expect(dialog.locator('.playground-classification')).toContainText('3/3 từ đã phân loại')
     await expect(dialog.locator('.playground-classification')).toContainText('Lớp học')
-    await expect(dialog.getByLabel('Dùng 3 đồ vật trong mỗi sân')).toBeChecked()
     await findMode.selectOption('READING')
-    await dialog.getByRole('radio', { name: 'Công bố ngay' }).check()
-    const radio = await dialog.getByRole('radio', { name: 'Công bố ngay' }).boundingBox()
+    await dialog.getByRole('radio', { name: 'Tự động công bố đáp án' }).check()
+    const radio = await dialog.getByRole('radio', { name: 'Tự động công bố đáp án' }).boundingBox()
     expect(radio.width).toBeLessThanOrEqual(20)
     expect(await dialog.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(node => node.clientWidth))
     await mode.selectOption('GUESS_PICTURE')
-    await expect(quickMagic).toHaveCount(0)
+    await expect(scenes).toHaveCount(0)
     await mode.selectOption('MISSING_LETTERS')
-    await expect(quickMagic).toHaveCount(0)
+    await expect(scenes).toHaveCount(0)
     await mode.selectOption('FIND_OBJECTS')
     await expect(findMode).toHaveValue('READING')
-    await expect(dialog.getByRole('radio', { name: 'Công bố ngay' })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: 'Tự động công bố đáp án' })).toBeChecked()
     await dialog.getByRole('button', { name: 'Hủy', exact: true }).click()
     expect((await snapshot()).room.gameId).toBe(original.room.gameId)
     expect((await configuration()).findObjects).toMatchObject({ mode: 'LISTENING', revealMode: 'TEACHER_CONTROLLED' })
@@ -101,9 +100,9 @@ test('teacher configures several games without replacing the room or pupil sessi
     await teacher.setViewportSize({ width: 1024, height: 760 })
     await open()
     await findMode.selectOption('READING')
-    await dialog.getByRole('radio', { name: 'Công bố ngay' }).check()
+    await dialog.getByRole('radio', { name: 'Tự động công bố đáp án' }).check()
     await applyAndCheck('FIND_OBJECTS')
-    expect((await configuration()).findObjects).toMatchObject({ mode: 'READING', revealMode: 'AUTO', count: 4 })
+    expect((await configuration()).findObjects).toMatchObject({ mode: 'READING', revealMode: 'AUTO' })
 
     await open()
     await mode.selectOption('GUESS_PICTURE')
@@ -111,10 +110,6 @@ test('teacher configures several games without replacing the room or pupil sessi
     await dialog.getByRole('button', { name: '6 × 6' }).click()
     await expect(dialog.getByLabel('Số phương án trả lời').getByRole('option', { name: '4 phương án' })).toBeDisabled()
     await expect(dialog.getByLabel('Nội dung chơi')).toHaveCount(0)
-    await dialog.getByText('Đổi bài học', { exact: true }).click()
-    await dialog.getByRole('button', { name: alternate.name, exact: true }).click()
-    await expect(dialog.getByText(/Có 2 từ khác nhau/)).toBeVisible()
-    await expect(apply).toBeDisabled()
     const spoken = dialog.getByRole('radio', { name: 'Nói đáp án', exact: true })
     await dialog.locator('.mystery-mode-cards').getByText('Nói đáp án', { exact: true }).click()
     await expect(spoken).toBeChecked()
@@ -125,7 +120,7 @@ test('teacher configures several games without replacing the room or pupil sessi
     await expect(child.getByText('Sắp chơi · Đoán hình bí ẩn')).toBeVisible()
     const guess = await configuration()
     expect(guess.mystery).toMatchObject({ auto: false, gridSize: 6, answerMode: 'SPOKEN' })
-    expect(guess.cards.map(card => card.word)).toEqual(['bag', 'wuglet'])
+    expect(guess.cards.map(card => card.word)).toEqual(['bag', 'pencil', 'book'])
     const rejected = await teacher.request.post(api + '/game', { headers, data: {
       gameId: guess.gameId, mode: 'FIND_OBJECTS', choiceCount: 2,
       findObjects: { count: 4, acceptFewer: false },
@@ -142,22 +137,20 @@ test('teacher configures several games without replacing the room or pupil sessi
 
     await open()
     await mode.selectOption('FIND_OBJECTS')
-    await expect(dialog.locator('.playground-classification')).toContainText('1/2 từ đã phân loại')
-    await dialog.getByLabel('Số đồ vật').selectOption('4')
-    await dialog.getByLabel('Dùng 2 đồ vật trong mỗi sân').check()
+    await expect(dialog.locator('.playground-classification')).toContainText('3/3 từ đã phân loại')
     await findMode.selectOption('READING')
-    await dialog.getByRole('radio', { name: 'Công bố ngay' }).check()
+    await dialog.getByRole('radio', { name: 'Tự động công bố đáp án' }).check()
     await applyAndCheck('FIND_OBJECTS')
     await child.reload()
     await expect(child.getByText('Sắp chơi · Tìm đồ vật')).toBeVisible()
     await expect(child.locator('[data-self="true"]')).toContainText('An')
     const gameId = (await snapshot()).room.gameId
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
-    for (const end of [false, true]) {
+    for (const end of [false, false, true]) {
       await teacher.getByRole('button', { name: 'Bắt đầu câu hỏi' }).click()
       const { round } = await snapshot()
       expect(round.findObjects).toMatchObject({ mode: 'READING', revealMode: 'AUTO' })
-      expect(round.findObjects.scene.objects).toHaveLength(2)
+      expect(round.findObjects.scene.objects).toHaveLength(3)
       const childRound = (await (await child.request.get(api)).json()).round.findObjects
       expect(childRound).not.toHaveProperty('classification')
       expect(childRound.scene.objects.every(object => !object.category && !object.preferredZones)).toBe(true)
@@ -171,8 +164,8 @@ test('teacher configures several games without replacing the room or pupil sessi
     await applyAndCheck('MISSING_LETTERS')
     const latest = await snapshot()
     expect(latest.pastGames.some(game => game.gameId === gameId)).toBe(true)
-    const stillSaved = await (await teacher.request.get('/api/lessons/' + alternate.id)).json()
-    expect(stillSaved.revision).toBe(alternate.revision)
+    const stillSaved = await (await teacher.request.get('/api/lessons/' + lesson.id)).json()
+    expect(stillSaved.revision).toBe(lesson.revision)
   } finally {
     await child.close()
   }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 test('the library opens directly when a teacher code is not required', async ({ page }) => {
   await page.goto('/')
@@ -31,7 +32,7 @@ test('the teacher sees when to retry a temporarily limited access code', async (
 test('a pupil session cannot start a teacher session from the library', async ({ browser, page, baseURL }) => {
   const teacher = await browser.newPage()
   try {
-    const headers = { Origin: baseURL }
+    const headers = apiHeaders(baseURL)
     const created = await teacher.request.post('/api/rooms', { headers, data: { teacherName: 'Mai' } })
     expect(created.ok()).toBeTruthy()
     const { room } = await created.json()
@@ -55,7 +56,7 @@ test('opening a teacher link from another browser explains how to resume control
   const other = await browser.newPage({ viewport: { width: 360, height: 720 } })
   try {
     const created = await page.request.post('/api/rooms', {
-      headers: { Origin: baseURL }, data: { teacherName: 'Mai' },
+      headers: apiHeaders(baseURL), data: { teacherName: 'Mai' },
     })
     expect(created.ok()).toBeTruthy()
     const { room } = await created.json()

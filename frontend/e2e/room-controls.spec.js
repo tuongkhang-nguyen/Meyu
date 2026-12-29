@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { inviteLink, nameChild, createFarmRoom, showAnswers } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('teacher can reveal early, with a neutral result for a child who skipped', async ({ browser, baseURL }) => {
   const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()])
@@ -173,7 +174,7 @@ test('character categories keep old avatars and sync a new avatar through rejoin
     await createFarmRoom(teacher)
     const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
-    const headers = { Origin: baseURL }
+    const headers = apiHeaders(baseURL)
     await child.goto(invite)
     await nameChild(child, 'An')
     const categories = child.getByRole('group', { name: 'Danh mục nhân vật' })

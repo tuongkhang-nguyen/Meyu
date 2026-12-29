@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 const exactButton = (page, name) => page.getByRole('button', { name, exact: true })
 
 test('teacher quick actions follow the classroom state and preserve the existing commands', async ({ page, playwright, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const seat = await playwright.request.newContext({ extraHTTPHeaders: headers })
   try {
     // Deterministic local speech: no dependency on installed OS voices.

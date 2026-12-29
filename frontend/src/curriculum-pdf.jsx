@@ -4,83 +4,56 @@ import { useNavigationGuard } from './navigation.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { CardImage } from './card-image.jsx'
 import { recoverySizeComparison } from './image-recovery.js'
-import { assetUrl, availableRows, curriculumApi, labelOf, ordered, pdfUploadLimit, rowsOf } from './curriculum-data.js'
+import { candidateKey, canAcceptTogether, goodBackground, isTrusted, partLanded, reviewGroup, savingParts, tooSlowToSharpen } from './pdf-review.js'
+import { assetUrl, curriculumApi, labelOf, pdfUploadLimit, rowsOf } from './curriculum-data.js'
 import { CurriculumDialog } from './curriculum-editor.jsx'
 import { actionErrorMessage, fetchJson, generationOf, isCurriculumBook, isUnconfirmedMutation, messageFor, rememberGeneration, requestJson, RequestError, storageGenerationHeader } from './room.js'
 
-const labels = {
-  pending: 'Chờ kiểm tra',
-  accepted: 'Đã xác nhận',
-  rejected: 'Cần sửa',
-  NOT_FOUND: 'Chưa tìm thấy',
-  ALREADY_HAS_IMAGE: 'Đã có ảnh',
-  BACKGROUND_REVIEW: 'Cần kiểm tra nền',
-}
+const labels = { pending: 'Cần xem lại', accepted: 'Sẽ lưu', rejected: 'Không dùng', missing: 'Chưa có ảnh' }
+const groups = [['pending', 'Cần xem lại'], ['accepted', 'Sẽ lưu'], ['missing', 'Chưa có ảnh'], ['', 'Tất cả']]
 
 const cropNotes = {
-  UNVERIFIED: 'Chưa xác minh PDF nguồn. Cô đối chiếu ảnh trước khi xác nhận.',
+  UNVERIFIED: 'Chưa chắc đúng bản PDF này. Cô nhìn lại ảnh giúp nhé.',
   SOURCE_MISMATCH: 'PDF khác phiên bản của vùng cắt đã lưu.',
   INVALID: 'Vùng cắt từ Excel chưa đầy đủ hoặc nằm ngoài trang.',
-  UNAVAILABLE: 'Chưa cắt được vùng này. Cô kiểm tra trang và kích thước vùng.',
+  UNAVAILABLE: 'Chưa cắt được vùng này.',
 }
-
-const backgroundLabels = { PROCESSED: 'Đã xóa nền', BORDER_REMOVED: 'Đã xóa viền trắng', ILLUSTRATION: 'Giữ hình minh họa gốc',
-  PARTIAL: 'Xóa nền một phần', TRANSPARENT: 'Đã có nền trong suốt', REVIEW: 'Cần kiểm tra nền' }
-const strengths = { AUTO: 'Tự động', GENTLE: 'Nhẹ', STANDARD: 'Tiêu chuẩn', STRONG: 'Mạnh', CHARACTER: 'Bảo vệ nhân vật', BORDER_ONLY: 'Chỉ xóa viền trắng' }
-const goodBackground = status => status === 'PROCESSED' || status === 'BORDER_REMOVED'
-const needsBackgroundReview = background => ['REVIEW', 'PARTIAL'].includes(background?.status)
-const candidateKey = (code, candidate) => code + '/' + candidate
 
 const bounded = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value))
+const pageSize = 20
 
-function RecoveryPreview({ src, alt, previous, onStatus }) {
-  const [size, setSize] = useState(null)
-  const result = size?.src === src ? size : null
-  const comparison = recoverySizeComparison(previous, result)
-  return <><CardImage className="pdf-image-matte" src={src} loading="lazy" alt={alt} showStatus={!src} missingLabel="Chưa có ảnh gốc" onSourceStatus={info => {
-    setSize({ ...info, src }); onStatus?.(info.status)
-  }} />
-    {result?.status === 'UNREADABLE' ? <small role="status">Không tải được ảnh gốc</small> : result?.width && <small>{result.width} × {result.height}px</small>}
-    {previous && comparison === 'not-larger' && <small>Không tăng độ phân giải — cô kiểm tra trước khi chọn.</small>}
-    {src && result?.status === 'AVAILABLE' && <a href={src} target="_blank" rel="noopener noreferrer">Xem kích thước gốc</a>}
-  </>
+function PictureSize({ size, previous }) {
+  if (size === null) return <small role="status">Không tải được ảnh gốc</small>
+  if (!size?.width) return null
+  return <><small>{size.width} × {size.height}px</small>
+    {previous && recoverySizeComparison(previous, size) === 'not-larger' && <small>Ảnh mới không nét hơn ảnh cũ.</small>}</>
 }
 
-export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClose, onSaved }) {
+export function CurriculumPdfImport({ book, assets, recovery, onClose, onSaved }) {
   const recoveryMode = Boolean(recovery)
   const recoveryByCode = new Map((recovery ?? []).map(item => [item.row.fields.vocabulary_code, item]))
+  const recoveryParts = savingParts(recovery ?? [])
+  const [part, setPart] = useState(0)
   const [file, setFile] = useState(null)
-  const [unit, setUnit] = useState(initialUnit ?? '')
-  const [rangeMode, setRangeMode] = useState('auto')
   const [currentBook, setCurrentBook] = useState(book)
+  const [timedOut, setTimedOut] = useState(false)
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
-  const [replace, setReplace] = useState(recoveryMode)
-  const [removeBackground, setRemoveBackground] = useState(true)
-  const [confirmReplace, setConfirmReplace] = useState(false)
   const [preview, setPreview] = useState(null)
-  const [useCover, setUseCover] = useState(false)
-  const [configuring, setConfiguring] = useState(true)
-  const [confirmation, setConfirmation] = useState('')
-  const [includeReview, setIncludeReview] = useState(false)
-  const [includeUnverified, setIncludeUnverified] = useState(false)
-  const [saved, setSaved] = useState(null)
+  const [finished, setFinished] = useState(false)
+  const [tally, setTally] = useState({ pictures: 0, cover: false })
   const [choices, setChoices] = useState(() => new Map())
-  const [recoveryLoaded, setRecoveryLoaded] = useState(() => new Map())
+  const [sizes, setSizes] = useState(() => new Map())
   const [backgrounds, setBackgrounds] = useState(() => new Map())
   const [imageVersions, setImageVersions] = useState(() => new Map())
-  const [strength, setStrength] = useState('AUTO')
-  const [matte, setMatte] = useState('checker')
   const [decisions, setDecisions] = useState(() => new Map())
   const [manual, setManual] = useState(() => new Map())
-  const [status, setStatus] = useState('')
+  const [pickedGroup, setGroup] = useState('')
   const [query, setQuery] = useState('')
   const [pageIndex, setPageIndex] = useState(0)
-  const [filterUnit, setFilterUnit] = useState('')
   const [detail, setDetail] = useState(null)
   const [page, setPage] = useState(1)
   const [pageInput, setPageInput] = useState('1')
-  const [zoom, setZoom] = useState(100)
   const [region, setRegion] = useState(null)
   const [pageLoaded, setPageLoaded] = useState(false)
   const [pageFailed, setPageFailed] = useState(false)
@@ -90,81 +63,68 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState('')
   const [unconfirmedCommit, setUnconfirmedCommit] = useState(false)
-  useNavigationGuard(Boolean(busy || unconfirmedCommit || !saved && (file || preview)))
-  const [sharpen, setSharpen] = useState(true)
+  useNavigationGuard(Boolean(busy || unconfirmedCommit || !finished && (file || preview)))
   const [sharpening, setSharpening] = useState(false)
   const sharpener = useRef(null)
   const session = useRef(null)
+  const generation = useRef(null)
   const drawing = useRef(null)
   const editor = useRef(null)
-  const units = ordered(rowsOf(book, 'Units'))
-  const scopeRows = unit ? availableRows(currentBook, { unit }, 'Vocabulary') : rowsOf(currentBook, 'Vocabulary')
-  const searchRows = scopeRows.filter(row => (!recoveryMode || recoveryByCode.has(row.fields.vocabulary_code)) && (replace || !row.fields.image_key))
-  const withMetadata = searchRows.filter(row => ['pdf_page', 'image_group', 'image_order', 'image_label'].some(key => row.fields[key]))
-  const metadataPages = searchRows.map(row => /^[0-9]{1,6}$/.test(row.fields.pdf_page) ? Number(row.fields.pdf_page) : 0)
-  const expectedPages = [...new Set(metadataPages.filter(page => page >= 1 && page <= 300))].sort((a, b) => a - b)
-  const endpoint = curriculumApi + '/' + encodeURIComponent(book.info.fields.curriculum_code) + '/pdf-imports'
+  const missingRows = rowsOf(currentBook, 'Vocabulary').filter(row => !row.fields.image_key)
+  const wanted = recoveryMode ? recovery.length : missingRows.length
+  const withPage = missingRows.some(row => /^[0-9]{1,6}$/.test(row.fields.pdf_page))
+  const askPages = timedOut || !recoveryMode && !withPage
+  const bookUrl = curriculumApi + '/' + encodeURIComponent(book.info.fields.curriculum_code)
+  const endpoint = bookUrl + '/pdf-imports'
   const importUrl = preview && endpoint + '/' + preview.id
-  const matches = preview?.matches ?? []
+  const matches = (preview?.matches ?? []).filter(match => match.status !== 'ALREADY_HAS_IMAGE')
   const candidateUrl = candidate => importUrl + '/images/' + candidate.id
   const backgroundUrl = version => importUrl + '/backgrounds/' + version
   const oldImage = (key, code) => {
     const asset = recoveryByCode.get(code)?.asset ?? assets.get(key)
     return asset ? assetUrl(asset) : null
   }
-  const candidatesFor = match => [
-    ...(manual.get(match.term.code) ?? []), ...match.candidates,
-  ]
+  const candidatesFor = match => [...(manual.get(match.term.code) ?? []), ...match.candidates]
   const pickFor = match => choices.get(match.term.code) ?? match.candidates[0]
-  const reviewState = match => decisions.get(match.term.code) ?? (pickFor(match) ? 'pending' : match.status)
-  const backgroundFor = (match, candidate = pickFor(match)) => candidate && backgrounds.get(candidateKey(match.term.code, candidate.id))
-  const versionFor = (match, candidate = pickFor(match)) => {
-    const background = backgroundFor(match, candidate)
+  const backgroundFor = (match, candidate = pickFor(match), known = backgrounds) =>
+    candidate && known.get(candidateKey(match.term.code, candidate.id))
+  const versionFor = (match, candidate = pickFor(match), known = backgrounds) => {
+    const background = backgroundFor(match, candidate, known)
     if (!background?.version) return null
     const selected = imageVersions.get(candidateKey(match.term.code, candidate.id))
     return (selected ?? goodBackground(background.status)) ? background.version : null
   }
-  const imageFor = (match, candidate = pickFor(match)) => {
-    const version = versionFor(match, candidate)
+  const imageFor = (match, candidate = pickFor(match), known = backgrounds) => {
+    const version = versionFor(match, candidate, known)
     return version ? backgroundUrl(version) : candidateUrl(candidate)
   }
-  const batchTargets = matches.filter(match => {
+  const sizeFor = match => sizes.get(imageFor(match))
+  const reviewState = match => {
     const candidate = pickFor(match)
-    return candidate && (!filterUnit || match.term.units.some(item => item.code === filterUnit)) &&
-      !choices.has(match.term.code) && !decisions.has(match.term.code) &&
-      !imageVersions.has(candidateKey(match.term.code, candidate.id))
-  })
-  const unprocessed = batchTargets.filter(match => !backgroundFor(match))
-  const toRetry = batchTargets.filter(match => needsBackgroundReview(backgroundFor(match)))
-  const batchUnit = units.find(item => item.fields.unit_code === (filterUnit || unit))
+    if (!candidate) return 'missing'
+    const decision = decisions.get(match.term.code)
+    if (decision) return decision
+    if (!isTrusted(match, candidate)) return 'pending'
+    // A replacement must be readable and really larger than the picture it replaces.
+    return !recoveryMode || sizeFor(match) && recoverySizeComparison(recoveryByCode.get(match.term.code), sizeFor(match)) !== 'not-larger'
+      ? 'accepted' : 'pending'
+  }
+  const chosen = matches.filter(match => reviewState(match) === 'accepted' && (!recoveryMode || sizeFor(match)))
+  const counts = { pending: 0, accepted: 0, missing: 0, '': matches.length }
+  for (const match of matches) counts[reviewGroup(reviewState(match))]++
+  // Once nothing waits for the teacher, everything is shown again.
+  const group = pickedGroup === 'pending' && !counts.pending ? '' : pickedGroup
+  const filtered = matches.filter(match => (!group || reviewGroup(reviewState(match)) === group) &&
+    (match.term.word + ' ' + match.term.meaning).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  const lastIndex = Math.max(0, Math.ceil(filtered.length / pageSize) - 1)
+  const current = Math.min(pageIndex, lastIndex)
+  const visible = filtered.slice(current * pageSize, (current + 1) * pageSize)
+  const together = filtered.filter(match => reviewState(match) === 'pending' && canAcceptTogether(match, pickFor(match)) && (!recoveryMode || sizeFor(match)))
+  const useCover = Boolean(!recoveryMode && preview?.coverAvailable && !preview.hasCover)
+  const canSave = Boolean((chosen.length || useCover) && !busy && !unconfirmedCommit)
   const currentCandidate = detail && pickFor(detail)
   const currentBackground = currentCandidate && backgroundFor(detail, currentCandidate)
-  const recoveryReady = match => !recoveryMode || recoveryLoaded.get(imageFor(match)) === 'AVAILABLE'
-  const chosen = matches.filter(match => reviewState(match) === 'accepted' && pickFor(match) && recoveryReady(match))
-  const replacing = chosen.some(match => match.term.imageKey)
-  const filtered = matches.filter(match => (!status || (status === 'BACKGROUND_REVIEW'
-    ? needsBackgroundReview(backgroundFor(match)) : reviewState(match) === status)) &&
-    (!filterUnit || match.term.units.some(item => item.code === filterUnit)) &&
-    (match.term.word + ' ' + match.term.meaning).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-  const lastIndex = Math.max(0, Math.ceil(filtered.length / 20) - 1)
-  const current = Math.min(pageIndex, lastIndex)
-  const visible = filtered.slice(current * 20, (current + 1) * 20)
-  const candidateIsUnverified = match => !pickFor(match)?.manual && match.cropStatus === 'UNVERIFIED'
-  const candidateNeedsReview = match => needsBackgroundReview(backgroundFor(match)) ||
-    !pickFor(match)?.manual && match.status === 'NEEDS_REVIEW'
-  const canBulkConfirm = match => {
-    const candidate = pickFor(match)
-    return !recoveryMode && candidate && !match.term.imageKey && (candidate.manual || match.source !== 'EXCEL_CONFLICT' &&
-      !['SOURCE_MISMATCH', 'INVALID'].includes(match.cropStatus))
-  }
-  const pendingBulk = rows => rows.filter(match => canBulkConfirm(match) && reviewState(match) === 'pending')
-  const pending = pendingBulk(filtered)
-  const allPending = pendingBulk(matches)
-  const confirmationRows = confirmation === 'all' ? matches : filtered
-  const confirmationCandidates = confirmation === 'all' ? allPending : pending
-  const toConfirm = confirmationCandidates.filter(match => (includeReview || !candidateNeedsReview(match)) &&
-    (includeUnverified || !candidateIsUnverified(match)))
-  const alreadyConfirmedInScope = confirmationRows.filter(match => reviewState(match) === 'accepted').length
+  const nextPart = recoveryMode && part + 1 < recoveryParts.length
 
   useEffect(() => () => {
     sharpener.current?.abort()
@@ -175,18 +135,34 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
     if (detail && window.matchMedia('(max-width: 829px)').matches) editor.current?.scrollIntoView({ block: 'nearest' })
   }, [detail, showPage])
 
-  async function analyze(event) {
-    event.preventDefault()
-    if ((!file && !session.current) || busy) return
-    if (!session.current && file.size > pdfUploadLimit) return setError(new RequestError('PDF_SIZE').message)
+  // Replacements are measured up front, also those in a group that is not on screen.
+  const measured = recoveryMode && preview ? matches.filter(pickFor).map(match => imageFor(match)).join('\n') : ''
+  useEffect(() => {
+    let active = true
+    for (const src of measured.split('\n').filter(Boolean)) {
+      if (sizes.has(src)) continue
+      const image = new Image()
+      image.onload = () => { if (active) setSizes(old => new Map(old).set(src, { width: image.naturalWidth, height: image.naturalHeight })) }
+      image.onerror = () => { if (active) setSizes(old => new Map(old).set(src, null)) }
+      image.src = src
+    }
+    return () => { active = false }
+  }, [measured])
+
+  async function analyze({ nextIndex = part, from = currentBook } = {}) {
+    if (!session.current && !file) return
+    if (!session.current && file.size > pdfUploadLimit) {
+      setError(new RequestError('PDF_SIZE').message)
+      return
+    }
     setError('')
-    setBusy(session.current ? 'Đang đối chiếu từ vựng…' : 'Đang tải PDF và đối chiếu từ vựng…')
-    const scope = { unit: unit || null, replace, removeBackground, first: rangeMode === 'manual' && first ? Number(first) : null,
-      last: rangeMode === 'manual' && last ? Number(last) : null }
+    setBusy(session.current ? 'Đang đối chiếu từ vựng…' : 'Đang tải PDF và tìm ảnh cho từng từ…')
+    const scope = { unit: null, replace: recoveryMode, removeBackground: true,
+      first: askPages && first ? Number(first) : null, last: askPages && last ? Number(last) : null }
     const params = new URLSearchParams(Object.entries(scope).filter(([, value]) => value !== null))
     if (recoveryMode) {
-      scope.vocabulary = [...recoveryByCode.keys()]
-      scope.recoveryRevision = book.revision
+      scope.vocabulary = recoveryParts[nextIndex].map(item => item.row.fields.vocabulary_code)
+      scope.recoveryRevision = from.revision
       for (const code of scope.vocabulary) params.append('vocabulary', code)
       params.set('recoveryRevision', String(scope.recoveryRevision))
     }
@@ -212,22 +188,23 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
         method: 'POST',
         body: session.current ? JSON.stringify(scope) : file,
         headers: { 'Content-Type': session.current ? 'application/json' : 'application/pdf',
-          [storageGenerationHeader]: generationOf(currentBook) },
+          [storageGenerationHeader]: generationOf(from) },
       }, { timeout: 240_000, readOnly: true, codes: { 413: 'PDF_SIZE', 504: 'PDF_TIMEOUT' },
         expected: data => typeof data?.id === 'string' && Number.isInteger(data.revision) && Array.isArray(data.matches) })
-      if (recoveryMode || !preview || data.id !== preview.id || data.revision !== preview.revision) {
-        if (preview) resetReview()
-        setUseCover(!recoveryMode && data.coverAvailable && !data.hasCover)
-      }
+      resetReview()
       session.current = endpoint + '/' + data.id
-      setConfiguring(false)
-      if (recoveryMode) setDetail(null)
-      setFilterUnit(unit)
+      generation.current = generationOf(data)
+      setPart(nextIndex)
+      setFinished(false)
       setBackgrounds(new Map((data.backgrounds ?? []).map(item => [candidateKey(item.ref.vocabulary, item.ref.candidate), item])))
+      setGroup(!recoveryMode && data.matches.some(match => match.candidates.length && !isTrusted(match, match.candidates[0])) ? 'pending' : '')
       setPreview(data)
+      return true
     } catch (failure) {
       if (failure.code === 'PDF_SESSION') session.current = null
-      setError(failure.kind === 'timeout' ? messageFor('PDF_TIMEOUT') : actionErrorMessage(failure))
+      const slow = failure.kind === 'timeout' || failure.code === 'PDF_TIMEOUT'
+      if (slow) setTimedOut(true)
+      setError(slow ? messageFor('PDF_TIMEOUT') : actionErrorMessage(failure))
     } finally {
       clearTimeout(progressTimer)
       progressController.abort()
@@ -236,29 +213,26 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
     }
   }
 
-  function resetReview() {
-    setChoices(new Map())
-    setRecoveryLoaded(new Map())
-    setBackgrounds(new Map())
-    setImageVersions(new Map())
-    setDecisions(new Map())
-    setManual(new Map())
-    setConfirmReplace(false)
+  // An expired review goes back to the first step, where the same file can be read again.
+  function fail(failure) {
+    if (failure.code === 'PDF_SESSION') {
+      session.current = null
+      setPreview(null)
+      setDetail(null)
+    }
+    setError(actionErrorMessage(failure))
   }
 
-  function changeScope() {
-    if (saved) {
-      setPreview(null)
-      setSaved(null)
-      resetReview()
-    }
-    setConfiguring(true)
+  // A picture the teacher turned down stays turned down when the same file is searched again.
+  function resetReview() {
+    setChoices(new Map())
+    setSizes(new Map())
+    setImageVersions(new Map())
+    setDecisions(previous => new Map([...previous].filter(([, value]) => value === 'rejected')))
+    setManual(new Map())
     setDetail(null)
-    setStatus('')
     setQuery('')
-    setFilterUnit('')
     setPageIndex(0)
-    setError('')
   }
 
   function changePage(next, currentRegion = null) {
@@ -272,60 +246,33 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
     drawing.current = null
   }
 
-  function openDetail(match, viewPage) {
+  function openDetail(match, viewPage = !pickFor(match)) {
     setDetail(match)
     setShowPage(viewPage)
-    setStrength(backgroundFor(match)?.strength ?? 'AUTO')
     const candidate = pickFor(match)
     const hintedPage = Number(match.term.hints?.page)
     const target = candidate?.page ?? (hintedPage >= 1 && hintedPage <= preview.pages ? hintedPage : preview.first)
     changePage(target, candidate?.region ?? null)
-    setZoom(100)
   }
 
-  function mark(match, decision) {
-    if (decision === "accepted" && !recoveryReady(match)) return
-    const code = match.term.code
-    if (match.term.imageKey) setConfirmReplace(false)
+  function decide(matching, decision) {
     setDecisions(previous => {
       const next = new Map(previous)
-      if (!decision || next.get(code) === decision) next.delete(code)
-      else next.set(code, decision)
+      for (const match of matching) next.set(match.term.code, decision)
       return next
     })
   }
 
   function choose(match, candidate) {
-    if (pickFor(match)?.id === candidate.id) return
     setChoices(previous => new Map(previous).set(match.term.code, candidate))
-    mark(match, null)
+    decide([match], 'accepted')
   }
 
   function selectImageVersion(match, processed) {
     const candidate = pickFor(match)
     if (!candidate || busy) return
-    const key = candidateKey(match.term.code, candidate.id)
-    setImageVersions(previous => new Map(previous).set(key, processed))
-    if (Boolean(versionFor(match, candidate)) !== processed) mark(match, null)
-  }
-
-  async function removePaper(targets, level, individual = false) {
-    if (!targets.length || busy) return
-    setBusy('Đang xử lý nền ảnh…')
-    setError('')
-    const candidates = targets.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id }))
-    try {
-      const result = await requestJson(importUrl + '/backgrounds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidates, strength: level }) }, { timeout: 60_000, readOnly: true,
-        expected: data => Array.isArray(data) && data.every(item => item?.ref && typeof item.status === 'string') })
-      setBackgrounds(previous => new Map([...previous, ...result.map(item => [candidateKey(item.ref.vocabulary, item.ref.candidate), item])]))
-      if (individual) {
-        const key = candidateKey(candidates[0].vocabulary, candidates[0].candidate)
-        setImageVersions(previous => new Map(previous).set(key, previous.get(key) ?? goodBackground(result[0]?.status)))
-        mark(targets[0], null)
-      }
-    } catch (failure) { setError(actionErrorMessage(failure)) }
-    finally { setBusy('') }
+    setImageVersions(previous => new Map(previous).set(candidateKey(match.term.code, candidate.id), processed))
+    decide([match], 'accepted')
   }
 
   function pointerPosition(event) {
@@ -371,194 +318,185 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
     try {
       const result = await fetchJson(importUrl + '/crop', {
         vocabulary: detail.term.code, region: { ...region, page },
-      }, undefined, undefined, { readOnly: true, expected: data => typeof data?.id === 'string' })
+      }, undefined, undefined, { timeout: 60_000, readOnly: true, expected: data => typeof data?.id === 'string' })
       const { background, ...cropped } = result
       const candidate = { ...cropped, manual: true }
-      if (background) setBackgrounds(previous => new Map(previous).set(candidateKey(detail.term.code, candidate.id), background))
-      setStrength(background?.strength ?? 'AUTO')
       const previousCrop = manual.get(detail.term.code)?.[0]
-      if (previousCrop) {
-        const key = candidateKey(detail.term.code, previousCrop.id)
-        setBackgrounds(previous => { const next = new Map(previous); next.delete(key); return next })
-        setImageVersions(previous => { const next = new Map(previous); next.delete(key); return next })
-      }
+      const previousKey = previousCrop && candidateKey(detail.term.code, previousCrop.id)
+      setBackgrounds(previous => {
+        const next = new Map(previous)
+        next.delete(previousKey)
+        if (background) next.set(candidateKey(detail.term.code, candidate.id), background)
+        return next
+      })
+      setImageVersions(previous => { const next = new Map(previous); next.delete(previousKey); return next })
       setManual(previous => new Map(previous).set(detail.term.code, [candidate]))
       choose(detail, candidate)
       setRegion(null)
       setShowPage(false)
       setPageLoaded(false)
-    } catch (failure) { setError(actionErrorMessage(failure)) }
-    finally { setBusy('') }
-  }
-
-  function openConfirmation(scope) {
-    setIncludeReview(scope === 'filtered')
-    setIncludeUnverified(false)
-    setConfirmation(scope)
-  }
-
-  async function confirmImages(targets, allowUnverified = false) {
-    if (!targets.length || busy) return
-    setBusy('Đang kiểm tra ảnh đề xuất…')
-    setError('')
-    try {
-      const valid = await fetchJson(importUrl + '/review-check', { revision: preview.revision, includeUnverified: allowUnverified,
-        picks: targets.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match) })) },
-        undefined, undefined, { readOnly: true, expected: Array.isArray })
-      setDecisions(previous => {
-        const next = new Map(previous)
-        for (const code of valid) if (!next.has(code)) next.set(code, 'accepted')
-        return next
-      })
-      setConfirmation('')
-      if (valid.length !== targets.length) setError('Đã bỏ qua ' + (targets.length - valid.length) + ' ảnh không còn hợp lệ.')
     } catch (failure) {
-      setConfirmation('')
-      setError(actionErrorMessage(failure))
+      if (failure.code === 'PDF_LIMIT') setError('Cô đã cắt khá nhiều ảnh. Cô bấm Lưu trước rồi cắt tiếp nhé.')
+      else fail(failure)
     } finally { setBusy('') }
   }
 
-  function clearConfirmations() {
-    setDecisions(previous => new Map([...previous].filter(([, value]) => value !== 'accepted')))
-    setConfirmReplace(false)
+  // Backgrounds that did not fit the first pass are cleaned just before saving. Without one, the original is kept.
+  async function preparePapers(targets, known) {
+    let result = known
+    for (let round = 0; round < 3; round++) {
+      const waiting = targets.filter(match => backgroundFor(match, pickFor(match), result)?.status === 'PENDING')
+      if (!waiting.length) break
+      try {
+        const items = await requestJson(importUrl + '/backgrounds', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidates: waiting.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id })), strength: 'AUTO' }) },
+        { timeout: 90_000, readOnly: true, expected: data => Array.isArray(data) && data.every(item => item?.ref && typeof item.status === 'string') })
+        result = new Map([...result, ...items.map(item => [candidateKey(item.ref.vocabulary, item.ref.candidate), item])])
+        if (items.every(item => item.status === 'PENDING')) break
+      } catch (failure) {
+        if (failure.code === 'PDF_SESSION') throw failure
+        break
+      }
+    }
+    return result
   }
 
-  // Sharpens small chosen pictures before saving. Skipping or failing keeps the reviewed picture.
-  async function sharpenChosen() {
-    const done = new Set()
-    const controller = sharpener.current = new AbortController()
+  // Sharpens small pictures one at a time. Skipping or failing keeps the reviewed picture.
+  async function sharpenPart(targets, known, done, controller) {
+    const sharper = new Set()
+    if (controller.signal.aborted) return sharper
     setSharpening(true)
     try {
-      for (const [index, match] of chosen.entries()) {
-        setBusy('Đang làm nét ảnh nhỏ ' + (index + 1) + '/' + chosen.length + '…')
+      for (const [index, match] of targets.entries()) {
+        setBusy('Đang làm nét ảnh nhỏ ' + (done + index + 1) + '/' + chosen.length + '…')
         const started = performance.now()
         try {
-          const file = await enhanceImage(imageFor(match), controller.signal)
-          if (file) {
+          const candidate = pickFor(match)
+          const version = versionFor(match, candidate, known)
+          const image = await enhanceImage(imageFor(match, candidate, known), controller.signal)
+          if (image) {
             const body = new FormData()
-            body.set('image', file)
-            const query = new URLSearchParams({ vocabulary: match.term.code, candidate: pickFor(match).id })
-            if (versionFor(match)) query.set('version', versionFor(match))
+            body.set('image', image)
+            const query = new URLSearchParams({ vocabulary: match.term.code, candidate: candidate.id })
+            if (version) query.set('version', version)
             await fetchJson(importUrl + '/enhanced?' + query, body, controller.signal)
-            done.add(match.term.code)
+            sharper.add(match.term.code)
           }
         } catch (failure) {
-          if (['PDF_LIMIT', 'PDF_SESSION'].includes(failure?.code)) break
+          if (failure?.code === 'PDF_SESSION') throw failure
+          if (failure?.code === 'PDF_LIMIT') break
         }
-        // On a computer this slow, keep the remaining originals instead of holding up the save.
-        if (controller.signal.aborted || performance.now() - started > 40_000) break
+        // A few pictures may take their time; on a slow computer a long list keeps its originals instead of holding up the save.
+        if (tooSlowToSharpen(performance.now() - started, chosen.length - done - index - 1, done + index === 0)) controller.abort()
+        if (controller.signal.aborted) break
       }
     } finally { setSharpening(false) }
-    return done
+    return sharper
   }
 
-  async function commit() {
-    if ((!chosen.length && !useCover) || busy || unconfirmedCommit || replacing && !confirmReplace) return
-    setBusy('Đang lưu ảnh đã chọn…')
-    setError('')
+  // When the answer is lost, the curriculum itself tells whether this part was saved.
+  async function commitPart(body, codes, before) {
     try {
-      const enhanced = sharpen ? await sharpenChosen() : new Set()
-      setBusy('Đang lưu ảnh đã chọn…')
-      const result = await fetchJson(importUrl + '/commit', { revision: preview.revision, replace: confirmReplace && replacing, useCover,
-        picks: chosen.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id, version: versionFor(match), enhanced: enhanced.has(match.term.code) })) },
-        undefined, generationOf(preview), { expected: data => isCurriculumBook(data?.book) })
-      rememberGeneration(result.book, generationOf(result))
-      setCurrentBook(result.book)
-      setSaved(result)
-      onSaved(result.book)
+      const result = await fetchJson(importUrl + '/commit', body, undefined, generation.current,
+        { timeout: 90_000, expected: data => isCurriculumBook(data?.book) })
+      return rememberGeneration(result.book, generationOf(result))
+    } catch (failure) {
+      const lost = isUnconfirmedMutation(failure)
+      if (!lost && failure.code !== 'CURRICULUM_CHANGED') throw failure
+      const now = await fetchJson(bookUrl, undefined, undefined, undefined, { expected: isCurriculumBook }).catch(() => null)
+      if (partLanded(codes, before, now, body.useCover)) return now
+      if (lost && now?.revision === before.revision) throw new RequestError('PDF_SAVE_LOST')
+      throw failure
+    }
+  }
+
+  async function save() {
+    if (!canSave) return
+    setError('')
+    setDetail(null)
+    const controller = sharpener.current = new AbortController()
+    const parts = savingParts(chosen)
+    const more = !recoveryMode && preview.limited && chosen.length > 0
+    let latest = { ...currentBook, revision: preview.revision }
+    let known = backgrounds
+    let done = 0
+    try {
+      for (const [index, targets] of parts.entries()) {
+        const codes = targets.map(match => match.term.code)
+        setBusy('Đang chuẩn bị ảnh…')
+        known = await preparePapers(targets, known)
+        setBackgrounds(known)
+        const sharper = await sharpenPart(targets, known, done, controller)
+        setBusy(chosen.length ? 'Đang lưu ảnh ' + (done + targets.length) + '/' + chosen.length + '…' : 'Đang lưu ảnh bìa…')
+        latest = await commitPart({ revision: latest.revision, replace: recoveryMode, useCover: useCover && index === 0,
+          picks: targets.map(match => ({ vocabulary: match.term.code, candidate: pickFor(match).id,
+            version: versionFor(match, pickFor(match), known), enhanced: sharper.has(match.term.code) })),
+          more: index + 1 < parts.length }, codes, latest)
+        done += targets.length
+        const saved = latest
+        setCurrentBook(saved)
+        setTally(old => ({ pictures: old.pictures + codes.length, cover: old.cover || useCover }))
+        setPreview(old => ({ ...old, revision: saved.revision, hasCover: old.hasCover || useCover,
+          matches: old.matches.map(match => codes.includes(match.term.code) ? { ...match, status: 'ALREADY_HAS_IMAGE', candidates: [] } : match) }))
+        onSaved(saved)
+      }
+      const going = more ? await analyze({ from: latest }) : nextPart && await analyze({ nextIndex: part + 1, from: latest })
+      if (!going) setFinished(true)
     } catch (failure) {
       if (isUnconfirmedMutation(failure)) setUnconfirmedCommit(true)
-      else setError(actionErrorMessage(failure))
-    }
-    finally { setBusy('') }
+      else fail(failure)
+    } finally { setBusy('') }
   }
 
-  return <CurriculumDialog title={recoveryMode ? "Nâng cấp ảnh từ PDF" : "Import ảnh từ PDF"} wide closeButton busy={Boolean(busy)} onClose={() => { if (!busy) onClose() }}>
+  const remaining = matches.length
+  const reviewing = preview && !finished
+  return <CurriculumDialog title={recoveryMode ? 'Sửa ảnh từ PDF' : 'Import ảnh từ PDF'} wide closeButton busy={Boolean(busy)} onClose={() => { if (!busy) onClose() }}>
     <p className="pdf-import-book">{labelOf(book.info)}</p>
-    {configuring && !saved && <form className="curriculum-form pdf-import-form" onSubmit={analyze}>
-      {session.current ? <p>Dùng lại tệp PDF {file?.name}</p> :
-        <label>Tệp PDF <input type="file" accept="application/pdf,.pdf" required={!file} disabled={Boolean(busy)}
-          onChange={event => {
-            const next = event.target.files[0]
-            setFile(next ?? null)
-            setError(next?.size > pdfUploadLimit ? new RequestError('PDF_SIZE').message : '')
-          }} /></label>}
-      <label>Phạm vi giáo trình <select value={unit} disabled={recoveryMode || Boolean(busy)} onChange={event => setUnit(event.target.value)}>
-        <option value="">Toàn bộ giáo trình</option>
-        {units.map(item => <option key={item.fields.unit_code} value={item.fields.unit_code}>{labelOf(item)}</option>)}
-      </select></label>
-      <label>Cách chọn trang <select value={rangeMode} disabled={Boolean(busy)} onChange={event => setRangeMode(event.target.value)}>
-        <option value="auto">Tự động xác định trang từ giáo trình</option>
-        <option value="manual">Chọn phạm vi trang thủ công</option>
-      </select></label>
-      {rangeMode === 'auto' ? <small>{searchRows.length} từ cần tìm ảnh · {withMetadata.length} từ có thông tin Excel.
-        {expectedPages.length ? ' Trang PDF dự kiến: ' + expectedPages.join(', ') + '.' : ' Chưa có số trang trong Excel.'}
-        {expectedPages.length > 0 && metadataPages.some(page => !expectedPages.includes(page)) &&
-          ' Với từ chưa có số trang, cô có thể chọn thêm phạm vi thủ công.'}
-      </small> : <div className="pdf-import-tools">
-        <label>Từ trang PDF <input type="number" min="1" max="300" required placeholder="1" value={first} disabled={Boolean(busy)}
+    {!preview && <form className="curriculum-form pdf-import-form" onSubmit={event => { event.preventDefault(); if (!busy) void analyze() }}>
+      <label>Tệp PDF của giáo trình <input type="file" accept="application/pdf,.pdf" required={!file} disabled={Boolean(busy)}
+        onChange={event => {
+          const next = event.target.files[0]
+          setFile(next ?? null)
+          setError(next?.size > pdfUploadLimit ? new RequestError('PDF_SIZE').message : '')
+        }} />{file && <small>Đang dùng tệp {file.name}</small>}</label>
+      <p>{wanted ? 'MeYu sẽ tự tìm trang, cắt ảnh, xóa nền trắng và làm nét cho ' + wanted + (recoveryMode ? ' từ cần sửa.' : ' từ chưa có ảnh.')
+        : 'Mọi từ trong giáo trình đã có ảnh.'}</p>
+      {askPages && <fieldset className="pdf-import-tools pdf-import-pages" disabled={Boolean(busy)}>
+        <legend>{timedOut ? 'Cô chọn ít trang hơn để tìm nhanh hơn' : 'Excel chưa có số trang. Cô có thể chỉ chỗ để tìm nhanh hơn, hoặc để trống.'}</legend>
+        <label>Từ trang <input type="number" min="1" max="300" placeholder="Đầu tệp" value={first} required={Boolean(last)}
           onChange={event => setFirst(event.target.value)} /></label>
-        <label>Đến trang PDF <input type="number" min={Number(first) || 1} max={Math.min(300, (Number(first) || 1) + 99)} required placeholder="Trang cuối" value={last} disabled={Boolean(busy)}
+        <label>Đến trang <input type="number" min={Number(first) || 1} max={Math.min(300, (Number(first) || 1) + 99)} placeholder="Cuối tệp" value={last} required={Boolean(first)}
           onChange={event => setLast(event.target.value)} /></label>
-      </div>}
-      <small>Tối đa 100 MB, 300 trang mỗi tệp và 100 trang mỗi đợt phân tích. Số trang tính từ đầu tệp PDF.</small>
-      {recoveryMode && <p className="ui-feedback" data-tone="info">Chỉ xử lý {recovery.length} từ đã chọn từ kết quả kiểm tra ảnh. Cô cần đối chiếu đúng PDF gốc và duyệt từng ảnh; nhiều pixel hơn không đảm bảo ảnh sắc nét hơn.</p>}
-      {!recoveryMode && <label className="pdf-import-check"><input type="checkbox" checked={replace} disabled={Boolean(busy)}
-        onChange={event => setReplace(event.target.checked)} /> Tìm cả ảnh thay thế cho từ đã có ảnh</label>}
-      <label className="pdf-import-check"><input type="checkbox" checked={removeBackground} disabled={Boolean(busy)}
-        onChange={event => setRemoveBackground(event.target.checked)} />
-        <span>Tự động xóa nền trắng<small>Giúp hình ảnh hiển thị đẹp hơn trong trò chơi. Ảnh gốc vẫn được giữ lại.</small></span>
-      </label>
+      </fieldset>}
+      <small>Tệp tối đa 100 MB và 300 trang.</small>
       <div className="create-actions">
-        {preview && <button type="button" className="button quiet" disabled={Boolean(busy) || !session.current}
-          onClick={() => { setConfiguring(false); setError('') }}>Quay lại duyệt ảnh</button>}
         <button type="button" className="button quiet" onClick={onClose} disabled={Boolean(busy)}>Hủy</button>
-        <button className="button primary" disabled={(!session.current && (!file || file.size > pdfUploadLimit)) || Boolean(busy)}>{recoveryMode ? "Bắt đầu nâng cấp" : "Tự động tìm hình ảnh"}</button>
+        <button className="button primary" disabled={!session.current && !file || file?.size > pdfUploadLimit || Boolean(busy) || !wanted}>Tìm ảnh</button>
       </div>
     </form>}
-    {preview && !configuring && !saved && <div className="pdf-review-workspace">
+    {reviewing && <div className="pdf-review-workspace">
       <div className="pdf-review-scroll">
-        <div className="pdf-import-summary" aria-label="Tổng quan">
-          <strong>{matches.length} từ vựng</strong>
-          <span>Đã phân tích {preview.analyzedPages.length}/{preview.pages} trang PDF.</span>
-          {recoveryMode && <span>{matches.filter(match => pickFor(match)).length} có đề xuất · {matches.filter(match => !pickFor(match)).length} cần tìm/cắt lại · {chosen.length} đã duyệt</span>}
-        </div>
-        {!recoveryMode && (preview.coverAvailable ? <div className="pdf-cover-preview">
+        <p className="pdf-review-guide" role="status">
+          {recoveryParts.length > 1 && recoveryMode && <strong>Đợt {part + 1}/{recoveryParts.length}. </strong>}
+          {tally.pictures > 0 && <strong>Đã lưu {tally.pictures} ảnh. </strong>}
+          {counts.accepted ? 'MeYu đã chọn sẵn ' + counts.accepted + ' ảnh. Cô chỉ cần bấm Sai ở ảnh chưa đúng rồi Lưu.'
+            : counts.pending ? 'Cô xem giúp ' + counts.pending + ' ảnh MeYu chưa chắc nhé.' : 'MeYu chưa tìm thấy ảnh. Cô có thể tự cắt từ trang PDF.'}
+          {preview.limited && ' Giáo trình dài nên MeYu sẽ tìm tiếp các từ còn lại sau khi cô lưu.'}
+        </p>
+        {useCover && <div className="pdf-cover-preview">
           <CardImage src={importUrl + '/cover'} alt="Ảnh bìa từ trang đầu PDF" />
-          <div>
-            <label className="pdf-import-check"><input type="checkbox" checked={useCover} disabled={Boolean(busy)}
-              onChange={event => setUseCover(event.target.checked)} /> Sử dụng trang đầu PDF làm ảnh bìa giáo trình</label>
-            {preview.hasCover && <small>Chọn mục này để thay ảnh bìa hiện tại.</small>}
-          </div>
-        </div> : <p role="status">Không tạo được ảnh bìa từ trang đầu. Cô vẫn có thể nhập ảnh từ vựng.</p>)}
-        {matches.some(match => match.cropStatus === "SOURCE_MISMATCH") && <p role="status">PDF đã tải khác phiên bản ghi trong Excel. Cô kiểm tra ảnh dự phòng hoặc cập nhật thông tin nguồn.</p>}
-        {matches.some(match => match.source === "EXCEL_CONFLICT" && match.cropStatus === "NONE") && <p role="status">
-          Một số thông tin Excel không khớp trang, ảnh hoặc phiên bản PDF. Cô kiểm tra các đề xuất tìm tự động.
-        </p>}
-        {matches.some(match => match.status !== "ALREADY_HAS_IMAGE") && !matches.some(match => pickFor(match)) &&
-          <p role="status">Đã đọc được các trang PDF. Cô chọn <strong>Chỉnh vùng cắt</strong> để lấy ảnh từ trang gốc.</p>}
-        {!!preview.skippedPages && <p>{preview.skippedPages} trang chưa phân tích được. Các đề xuất từ những trang còn lại vẫn dùng được.</p>}
+          <p>Giáo trình chưa có ảnh bìa nên trang đầu PDF sẽ làm ảnh bìa.</p>
+        </div>}
+        {matches.some(match => match.cropStatus === 'SOURCE_MISMATCH') &&
+          <p role="status">PDF này khác phiên bản ghi trong Excel, nên MeYu tìm ảnh theo chữ trên trang. Cô xem lại kỹ hơn nhé.</p>}
+        {!!preview.skippedPages && <p>{preview.skippedPages} trang chưa đọc được. Ảnh từ các trang còn lại vẫn dùng được.</p>}
         <div className="pdf-import-tools">
-          <label>Tìm từ vựng<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPageIndex(0) }} /></label>
-          <label>Trạng thái<select value={status} onChange={event => { setStatus(event.target.value); setPageIndex(0) }}>
-            <option value="">Tất cả</option>
-            {Object.entries(labels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-          </select></label>
-          <label>Chủ đề<select value={filterUnit} onChange={event => { setFilterUnit(event.target.value); setPageIndex(0) }}>
-            <option value="">Tất cả</option>
-            {units.map(item => <option key={item.fields.unit_code} value={item.fields.unit_code}>{labelOf(item)}</option>)}
-          </select></label>
-          {!recoveryMode && <><button type="button" className="button secondary" disabled={!pending.length || Boolean(busy)}
-            onClick={() => pending.some(candidateIsUnverified) ? openConfirmation("filtered") : confirmImages(pending)}>
-            Xác nhận ảnh đang hiển thị ({pending.length})
-          </button>
-          <button type="button" className="button secondary" disabled={!allPending.length || Boolean(busy)}
-            onClick={() => openConfirmation("all")}>Xác nhận tất cả ảnh ({allPending.length})</button></>}
-          <small>{batchUnit ? "Phạm vi xóa nền: " + labelOf(batchUnit) : "Phạm vi xóa nền: Toàn bộ giáo trình"}</small>
-          <button type="button" className="button quiet" disabled={!unprocessed.length || Boolean(busy)}
-            onClick={() => removePaper(unprocessed, "AUTO")}>Xóa nền hàng loạt ({unprocessed.length})</button>
-          <button type="button" className="button quiet" disabled={!toRetry.length || Boolean(busy)}
-            onClick={() => removePaper(toRetry, "CHARACTER")}>Thử lại ảnh cần kiểm tra ({toRetry.length})</button>
+          <div className="pdf-review-groups" role="group" aria-label="Nhóm ảnh">{groups.map(([value, label]) =>
+            <button type="button" key={value} className="button quiet" aria-pressed={group === value}
+              onClick={() => { setGroup(value); setPageIndex(0) }}>{label} ({counts[value]})</button>)}</div>
+          <label>Tìm từ<input type="search" value={query} onChange={event => { setQuery(event.target.value); setPageIndex(0) }} /></label>
+          {group === 'pending' && together.length > 1 && <button type="button" className="button secondary" disabled={Boolean(busy)}
+            onClick={() => { decide(together, 'accepted'); setGroup('accepted'); setPageIndex(0) }}>Dùng cả {together.length} ảnh này</button>}
         </div>
         <div className="pdf-import-review" data-detail={Boolean(detail)}>
           <div>
@@ -567,35 +505,31 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
                 const { code, word, meaning, units, imageKey, hints } = match.term
                 const candidate = pickFor(match)
                 const state = reviewState(match)
-                const background = backgroundFor(match, candidate)
-                const backgroundLabel = !versionFor(match, candidate) && goodBackground(background?.status) ? 'Giữ ảnh gốc'
-                  : backgroundLabels[background?.status] ?? 'Giữ ảnh gốc'
-                const source = candidate?.manual ? "Cắt thủ công" : candidate?.region ? "Tọa độ Excel" :
-                  match.source === "EXCEL" ? "Tìm theo thông tin Excel" : "Tìm tự động"
+                const src = candidate && imageFor(match, candidate)
                 return <li key={code} data-review={state}>
                   <div className="pdf-import-thumbs">
-                    {imageKey && <figure>{recoveryMode ? <RecoveryPreview src={oldImage(imageKey, code)} alt={"Ảnh hiện tại của " + word} /> : <CardImage src={oldImage(imageKey, code)} loading="lazy" alt={"Ảnh hiện tại của " + word} />}<figcaption>Ảnh hiện tại</figcaption></figure>}
-                    {candidate && <figure>{recoveryMode ? <RecoveryPreview key={imageFor(match, candidate)} src={imageFor(match, candidate)} previous={recoveryByCode.get(code)} onStatus={value => setRecoveryLoaded(old => new Map(old).set(imageFor(match, candidate), value))} alt={"Ảnh đề xuất cho " + word} /> : <CardImage className="pdf-image-matte" src={imageFor(match, candidate)} loading="lazy" alt={"Ảnh đề xuất cho " + word} />}
-                      {(imageKey || recoveryMode) && <figcaption>Ảnh mới</figcaption>}</figure>}
+                    {recoveryMode && imageKey && <figure><CardImage className="pdf-image-matte" src={oldImage(imageKey, code)} alt={'Ảnh hiện tại của ' + word} />
+                      <PictureSize size={recoveryByCode.get(code)} /><figcaption>Ảnh hiện tại</figcaption></figure>}
+                    {candidate && <figure><CardImage className="pdf-image-matte" src={src} loading="lazy" alt={'Ảnh đề xuất cho ' + word} />
+                      {recoveryMode && <><PictureSize size={sizes.get(src)} previous={recoveryByCode.get(code)} /><figcaption>Ảnh mới</figcaption></>}</figure>}
                   </div>
                   <div className="pdf-review-title"><strong lang="en">{word}</strong><span className="pdf-review-state">{labels[state]}</span></div>
                   {meaning && <span>{meaning}</span>}
-                  <small>{units.map(item => item.title || item.number).join(" / ")}
-                    {(candidate?.page || hints.page) && " · Trang PDF " + (candidate?.page || hints.page)}</small>
-                  {candidate && <small><span>{source}</span> · <span>{backgroundLabel}</span></small>}
-                  {!candidate?.manual && cropNotes[match.cropStatus] && <small>{cropNotes[match.cropStatus]}</small>}
-                  {match.status !== "ALREADY_HAS_IMAGE" && <div className="pdf-import-row-actions">
-                    {candidate && <>
-                      <button type="button" className="button secondary" disabled={Boolean(busy) || !recoveryReady(match)} aria-pressed={state === "accepted"} onClick={() => mark(match, "accepted")}>Đúng</button>
-                      <button type="button" className="button quiet" disabled={Boolean(busy)} aria-pressed={state === "rejected"} onClick={() => mark(match, "rejected")}>Sai</button>
-                      <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => openDetail(match, false)}>Chỉnh sửa ảnh</button>
-                    </>}
-                    <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => openDetail(match, true)}>Chỉnh vùng cắt</button>
-                  </div>}
+                  <small>{units.map(item => item.title || item.number).join(' / ')}
+                    {(candidate?.page || hints.page) && ' · Trang ' + (candidate?.page || hints.page)}</small>
+                  {!candidate?.manual && state !== 'accepted' && cropNotes[match.cropStatus] && <small>{cropNotes[match.cropStatus]}</small>}
+                  <div className="pdf-import-row-actions">
+                    {candidate && (state === 'accepted'
+                      ? <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => decide([match], 'rejected')}>Sai</button>
+                      : <button type="button" className="button secondary" disabled={Boolean(busy) || recoveryMode && !sizeFor(match)}
+                          onClick={() => decide([match], 'accepted')}>Dùng ảnh này</button>)}
+                    {state === 'pending' && <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => decide([match], 'rejected')}>Sai</button>}
+                    <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => openDetail(match)}>{candidate ? 'Sửa ảnh' : 'Cắt ảnh từ PDF'}</button>
+                  </div>
                 </li>
               })}
             </ul>
-            {!filtered.length && <p>Không tìm thấy từ phù hợp.</p>}
+            {!filtered.length && <p>{query ? 'Không tìm thấy từ phù hợp.' : 'Không có từ nào trong nhóm này.'}</p>}
             {lastIndex > 0 && <nav className="create-actions" aria-label="Trang kết quả">
               <button type="button" className="button quiet" disabled={current === 0} onClick={() => setPageIndex(current - 1)}>Trước</button>
               <span>{current + 1}/{lastIndex + 1}</span>
@@ -605,10 +539,10 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
           {detail && <aside ref={editor} className="pdf-import-detail" aria-label={'Ảnh cho ' + detail.term.word}>
             <div className="pdf-import-tools">
               <strong lang="en">{detail.term.word}</strong>
-              <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => openDetail(detail, !showPage)}>
-                {showPage ? 'Chỉnh sửa ảnh' : 'Cắt lại từ PDF'}
-              </button>
-              <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => setDetail(null)}>Đóng bản xem</button>
+              {(!showPage || currentCandidate) && <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => openDetail(detail, !showPage)}>
+                {showPage ? 'Xem ảnh đã cắt' : 'Cắt lại từ trang PDF'}
+              </button>}
+              <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => setDetail(null)}>Xong</button>
             </div>
             {showPage ? <>
               <div className="pdf-import-tools">
@@ -624,9 +558,6 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
                   <button className="button quiet" disabled={Boolean(busy)}>Mở trang</button>
                 </form>
                 <button type="button" className="button quiet" disabled={page >= preview.pages || Boolean(busy) || (!pageLoaded && !pageFailed)} onClick={() => changePage(page + 1)}>Trang sau</button>
-                <label>Thu phóng <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-                  {[75, 100, 125, 150].map(value => <option key={value} value={value}>{value}%</option>)}
-                </select></label>
               </div>
               {pageFailed ? <div>
                 <p role="alert">Chưa tải được trang PDF.</p>
@@ -635,9 +566,9 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
                   setPageRequest(value => value + 1)
                 }}>Thử tải lại trang</button>
               </div> : <>
-                <p role="status">{pageLoaded ? 'Kéo vùng cắt để di chuyển, kéo góc để đổi cỡ hoặc khoanh vùng mới.' : 'Đang tải trang PDF…'}</p>
+                <p role="status">{pageLoaded ? 'Kéo để khoanh hình cần lấy. Kéo góc khung để đổi cỡ.' : 'Đang tải trang PDF…'}</p>
                 <div className="pdf-import-page">
-                  <div className="pdf-import-sheet" style={{ width: zoom + '%' }} onPointerDown={startCrop}
+                  <div className="pdf-import-sheet" onPointerDown={startCrop}
                     onPointerMove={moveCrop} onPointerUp={event => { moveCrop(event); drawing.current = null }}
                     onPointerCancel={() => { setRegion(drawing.current?.original ?? null); drawing.current = null }}>
                     <img key={page + ':' + pageRequest} src={importUrl + '/pages/' + page + (pageRequest ? '?retry=' + pageRequest : '')} alt={'Trang PDF ' + page} draggable={false}
@@ -645,100 +576,60 @@ export function CurriculumPdfImport({ book, initialUnit, assets, recovery, onClo
                     {region && pageLoaded && <span className="pdf-crop-region" data-crop-action="move" aria-hidden="true"
                       style={{ left: region.x * 100 + '%', top: region.y * 100 + '%',
                         width: region.width * 100 + '%', height: region.height * 100 + '%' }}>
-                      {["nw", "ne", "sw", "se"].map(corner => <span key={corner} data-crop-action={corner} />)}
+                      {['nw', 'ne', 'sw', 'se'].map(corner => <span key={corner} data-crop-action={corner} />)}
                     </span>}
                   </div>
                 </div>
-                <button type="button" className="button secondary" disabled={!region || Boolean(busy)} onClick={cut}>Xem ảnh vừa cắt</button>
+                <button type="button" className="button primary" disabled={!region || Boolean(busy)} onClick={cut}>Cắt ảnh này</button>
               </>}
-            </> : <>
-              {currentCandidate && <>
-                <div className="pdf-import-tools">
-                  <label>Nền xem trước<select value={matte} onChange={event => setMatte(event.target.value)}>
-                    <option value="checker">Ô caro</option><option value="light">Màu sáng</option><option value="dark">Màu tối</option>
-                  </select></label>
-                  <label>Mức xóa nền<select value={strength} disabled={Boolean(busy)} onChange={event => setStrength(event.target.value)}>
-                    {Object.entries(strengths).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select></label>
-                  <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => removePaper([detail], strength, true)}>Xử lý lại ảnh</button>
-                </div>
-                <div className="pdf-image-comparison">
-                  <figure>
-                    <figcaption>Ảnh gốc</figcaption>
-                    <div className="pdf-image-matte" data-matte={matte}>
-                      <CardImage className="pdf-import-large" src={candidateUrl(currentCandidate)} alt={"Ảnh gốc của " + detail.term.word} />
-                    </div>
-                    <button type="button" className="button quiet" disabled={Boolean(busy)} aria-pressed={!versionFor(detail)}
-                      onClick={() => selectImageVersion(detail, false)}>{versionFor(detail) ? "Khôi phục ảnh gốc" : "Dùng ảnh gốc"}</button>
-                  </figure>
-                  {currentBackground?.version && <figure>
-                    <figcaption>{backgroundLabels[currentBackground.status]}</figcaption>
-                    <div className="pdf-image-matte" data-matte={matte}>
-                      <CardImage className="pdf-import-large" src={backgroundUrl(currentBackground.version)} alt={"Ảnh đã xóa nền của " + detail.term.word} />
-                    </div>
-                    <button type="button" className="button quiet" disabled={Boolean(busy)} aria-pressed={Boolean(versionFor(detail))}
-                      onClick={() => selectImageVersion(detail, true)}>Dùng ảnh đã xóa nền</button>
-                  </figure>}
-                </div>
-                {needsBackgroundReview(currentBackground) && <p role="status">Kiểm tra chi tiết và viền ảnh trước khi chọn. Cô có thể giữ ảnh gốc, thử mức khác hoặc cắt lại.</p>}
-                {currentBackground?.status === "TRANSPARENT" && <p>Ảnh gốc đã có nền trong suốt.</p>}
-                {currentBackground?.status === "ILLUSTRATION" && <p>Giữ hình minh họa gốc để bảo toàn chi tiết trong cảnh.</p>}
-              </>}
+            </> : currentCandidate && <>
+              <div className="pdf-image-comparison">
+                <figure>
+                  <figcaption>Ảnh gốc</figcaption>
+                  <div className="pdf-image-matte">
+                    <CardImage className="pdf-import-large" src={candidateUrl(currentCandidate)} alt={'Ảnh gốc của ' + detail.term.word} />
+                  </div>
+                  {currentBackground?.version && <button type="button" className="button quiet" disabled={Boolean(busy)} aria-pressed={!versionFor(detail)}
+                    onClick={() => selectImageVersion(detail, false)}>Dùng ảnh gốc</button>}
+                </figure>
+                {currentBackground?.version && <figure>
+                  <figcaption>Đã xóa nền</figcaption>
+                  <div className="pdf-image-matte">
+                    <CardImage className="pdf-import-large" src={backgroundUrl(currentBackground.version)} alt={'Ảnh đã xóa nền của ' + detail.term.word} />
+                  </div>
+                  <button type="button" className="button quiet" disabled={Boolean(busy)} aria-pressed={Boolean(versionFor(detail))}
+                    onClick={() => selectImageVersion(detail, true)}>Dùng ảnh đã xóa nền</button>
+                </figure>}
+              </div>
+              {currentBackground?.status === 'PENDING' && <p>Nền trắng sẽ được xóa khi lưu.</p>}
               {candidatesFor(detail).length > 1 && <div className="pdf-import-alternatives">{candidatesFor(detail).map((candidate, index) => <button type="button" key={candidate.id} className="button quiet"
-                disabled={Boolean(busy)} aria-pressed={pickFor(detail)?.id === candidate.id} onClick={() => { choose(detail, candidate); setStrength(backgroundFor(detail, candidate)?.strength ?? "AUTO") }}>
-                <CardImage src={candidateUrl(candidate)} loading="lazy" /><span>Ảnh {index + 1} · PDF trang {candidate.page}</span>
+                disabled={Boolean(busy)} aria-pressed={currentCandidate.id === candidate.id} onClick={() => choose(detail, candidate)}>
+                <CardImage src={candidateUrl(candidate)} loading="lazy" /><span>Ảnh {index + 1} · Trang {candidate.page}</span>
               </button>)}</div>}
-              {!pickFor(detail) && <p>Chưa có ảnh đề xuất. Cô có thể cắt ảnh từ trang PDF.</p>}
             </>}
           </aside>}
         </div>
       </div>
       <footer className="pdf-import-footer">
-        <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={changeScope}>{recoveryMode ? "Đổi cách chọn trang" : "Đổi phạm vi"}</button>
-        {replacing && <label className="pdf-import-check"><input type="checkbox" checked={confirmReplace}
-          onChange={event => setConfirmReplace(event.target.checked)} /> Tôi xác nhận thay các ảnh hiện tại đã chọn</label>}
-        <span>{chosen.length} ảnh đã xác nhận</span>
-        {chosen.length > 0 && <button type="button" className="button quiet" disabled={Boolean(busy)}
-          onClick={clearConfirmations}>Bỏ xác nhận toàn bộ</button>}
-        <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={onClose}>Hủy</button>
-        {sharpening ? <button type="button" className="button quiet" onClick={() => sharpener.current?.abort()}>Bỏ qua, dùng ảnh gốc</button>
-          : <label className="pdf-sharpen"><input type="checkbox" checked={sharpen} disabled={Boolean(busy)}
-            onChange={event => setSharpen(event.target.checked)} /> Tự làm nét ảnh nhỏ</label>}
-        <button type="button" className="button primary" disabled={(!chosen.length && !useCover) || Boolean(busy) || unconfirmedCommit || replacing && !confirmReplace}
-          onClick={commit}>Xác nhận và lưu hình ảnh</button>
+        {recoveryMode && chosen.length > 0 && <span>Ảnh mới sẽ thay ảnh hiện tại.</span>}
+        <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={onClose}>{tally.pictures ? 'Đóng' : 'Hủy'}</button>
+        {sharpening && <button type="button" className="button quiet" onClick={() => sharpener.current?.abort()}>Bỏ qua, dùng ảnh gốc</button>}
+        {!chosen.length && nextPart
+          ? <button type="button" className="button primary" disabled={Boolean(busy)} onClick={() => analyze({ nextIndex: part + 1 })}>Sang đợt tiếp theo</button>
+          : <button type="button" className="button primary" disabled={!canSave} onClick={save}>
+            {chosen.length ? (recoveryMode ? 'Thay ' : 'Lưu ') + chosen.length + ' ảnh' : useCover ? 'Lưu ảnh bìa' : 'Lưu ảnh'}</button>}
       </footer>
     </div>}
-    {confirmation && <CurriculumDialog title={confirmation === "all" ? "Xác nhận tất cả ảnh" : "Xác nhận ảnh đang hiển thị"}
-      closeButton busy={Boolean(busy)} onClose={() => { if (!busy) setConfirmation("") }}>
-      <p>{confirmation === "all" ? "Áp dụng cho các chủ đề đã phân tích trong phiên nhập này." : "Áp dụng cho kết quả tìm kiếm và bộ lọc hiện tại."}</p>
-      <dl className="pdf-confirm-summary">
-        <div><dt>Tổng số từ vựng</dt><dd>{confirmationRows.length}</dd></div>
-        <div><dt>Có ảnh đề xuất hợp lệ</dt><dd>{confirmationRows.filter(canBulkConfirm).length}</dd></div>
-        <div><dt>Đã xác nhận</dt><dd>{alreadyConfirmedInScope}</dd></div>
-        <div><dt>Sẽ xác nhận thêm</dt><dd>{toConfirm.length}</dd></div>
-        <div><dt>Bỏ qua</dt><dd>{confirmationRows.length - alreadyConfirmedInScope - toConfirm.length}</dd></div>
-        <div><dt>Chờ kiểm tra</dt><dd>{confirmationCandidates.filter(candidateNeedsReview).length}</dd></div>
-      </dl>
-      <p>Ảnh được đánh dấu xác nhận và chờ cô bấm lưu.</p>
-      <label className="pdf-import-check"><input type="checkbox" checked={includeReview} disabled={Boolean(busy)}
-        onChange={event => setIncludeReview(event.target.checked)} /> Xác nhận cả ảnh đang chờ kiểm tra</label>
-      {confirmationCandidates.some(candidateIsUnverified) && <label className="pdf-import-check">
-        <input type="checkbox" checked={includeUnverified} disabled={Boolean(busy)} onChange={event => setIncludeUnverified(event.target.checked)} />
-        Tôi đồng ý xác nhận cả {confirmationCandidates.filter(candidateIsUnverified).length} ảnh chưa xác minh PDF nguồn
-      </label>}
+    {finished && <div>
+      <p role="status">Đã lưu {tally.pictures} ảnh.{tally.cover && ' Đã lưu ảnh bìa giáo trình.'}
+        {remaining > 0 && ' Còn ' + remaining + ' từ ' + (recoveryMode ? 'chưa sửa.' : 'chưa có ảnh.')}</p>
       <div className="create-actions">
-        <button type="button" className="button quiet" disabled={Boolean(busy)} onClick={() => setConfirmation("")}>Hủy</button>
-        <button type="button" className="button primary" disabled={!toConfirm.length || Boolean(busy)}
-          onClick={() => confirmImages(toConfirm, includeUnverified)}>Xác nhận ({toConfirm.length})</button>
+        {nextPart && <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => analyze({ nextIndex: part + 1 })}>Sang đợt tiếp theo</button>}
+        {!recoveryMode && remaining > 0 && <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => analyze()}>Tìm tiếp {remaining} từ còn thiếu</button>}
+        <button type="button" className="button primary" disabled={Boolean(busy)} onClick={onClose}>Xong</button>
       </div>
-    </CurriculumDialog>}
-    {saved && <div>
-      <p role="status">Đã lưu {saved.newImages} ảnh mới, dùng lại {saved.reusedImages} ảnh, cập nhật {saved.updated} từ và bỏ qua {saved.skipped} từ.{saved.coverSaved && ' Đã lưu ảnh bìa giáo trình.'}</p>
-      {recoveryMode ? <p>Ảnh cũ hợp lệ không bị xóa. Đóng cửa sổ để xem thống kê mới và chọn đợt tiếp theo.</p> :
-        <button style={{marginRight: "10px", marginTop: "10px"}} type="button" className="button secondary" disabled={Boolean(busy)} onClick={changeScope}>Phân tích phạm vi khác</button>}
-      <button type="button" className="button primary" onClick={onClose}>Xong</button>
     </div>}
-    {busy && <p role="status" className="meyu-loading-message"><LoadingSpinner />{progress ? "Đã xử lý " + progress.pagesRead + "/" + progress.totalPages + " trang PDF…" : busy}</p>}
+    {busy && <p role="status" className="meyu-loading-message"><LoadingSpinner />{progress ? 'Đã đọc ' + progress.pagesRead + '/' + progress.totalPages + ' trang PDF…' : busy}</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {unconfirmedCommit && <p className="ui-feedback" data-tone="warning" role="alert">
       Chưa xác nhận được kết quả lưu ảnh. <a href={location.href} target="_blank" rel="noopener">Kiểm tra giáo trình trong tab khác</a>

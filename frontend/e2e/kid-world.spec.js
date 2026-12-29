@@ -127,8 +127,11 @@ test('clothes, pets and the garden respond', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^cap,/ })).toHaveAttribute('aria-pressed', 'true')
   await openTab(page, 'Thú cưng')
   await groups(page).getByRole('button', { name: /^Sân của cún/ }).click()
+  // Chưa nhận nuôi thì đồ của thú không được ghi là miễn phí hay đã có.
+  await expect(page.locator('.kw-card')).toHaveText(Array(5).fill(/Chưa có$/))
   await page.getByRole('button', { name: 'Đổi 80' }).click()
   await wallet(page, 24)
+  await expect(page.locator('.kw-card')).toHaveText(Array(5).fill(/Đã có$/))
   await page.getByRole('button', { name: /^dog food,/ }).last().click()
   await expect(page.getByText('The dog is eating.')).toBeVisible()
   await groups(page).getByRole('button', { name: /^Bờ băng của cánh cụt/ }).click()

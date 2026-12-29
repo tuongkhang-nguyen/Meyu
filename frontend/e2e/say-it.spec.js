@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { inviteLink, nameChild, nameTeacher } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('children report speaking and the teacher finalizes their marks', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
   await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
   const saved = await teacher.request.post(baseURL + '/api/lessons', {
-    headers: { Origin: baseURL },
+    headers: apiHeaders(baseURL),
     data: { name: 'Speaking practice', cards: [{ word: 'duck', meaning: 'Vịt', picture: { kind: 'EMOJI', value: '🦆' } }] },
   })
   expect(saved.status()).toBe(201)
@@ -59,7 +60,7 @@ test('children report speaking and the teacher finalizes their marks', async ({ 
 })
 
 test('the teacher can invite one speaker, switch pupils and clear the invitation', async ({ page: teacher, browser, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const an = await browser.newPage({ viewport: { width: 360, height: 720 } })
   const binh = await browser.newPage({ viewport: { width: 360, height: 720 } })
   const turn = page => page.getByText('Đến lượt con nói!', { exact: true })

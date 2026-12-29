@@ -187,7 +187,6 @@ class LessonController {
             .withMysterySettings(body.mystery()).withFindSettings(body.findObjects()).withWheelSettings(body.wheel());
         var site = website.get();
         boolean oneToOne = Boolean.TRUE.equals(body.oneToOne());
-        if (oneToOne && deck.mode() == GameDeck.Mode.RELAY) throw new RoomError(BAD_REQUEST, "RELAY_NEEDS_PLAYERS");
         if (body.draft() != null) {
             lessons.update(id, body.revision(), draft);
         }

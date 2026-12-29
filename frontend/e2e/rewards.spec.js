@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createFarmRoom, inviteLink, nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const answerStars = (page, count) => expect(page.locator('.reward-strip').getByText(count + ' sao trò chơi', { exact: true })).toBeVisible()
 const sessionStars = (page, count) => expect(page.locator('.reward-strip').getByText(count + ' sao buổi học', { exact: true })).toBeVisible()
@@ -30,7 +31,7 @@ test('room rewards stay private until grading and survive duplicate frames and r
     await child.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
     await friend.getByRole('button', { name: 'Chọn Gà con', exact: true }).click()
     const api = invite.replace('/join/', '/api/rooms/')
-    const post = (page, path, data) => page.request.post(api + path, { headers: { Origin: baseURL }, data })
+    const post = (page, path, data) => page.request.post(api + path, { headers: apiHeaders(baseURL), data })
     const lobby = await (await teacher.request.get(api)).json()
     const pupil = lobby.players[0].id
     const manual = '/players/' + pupil + '/reward'

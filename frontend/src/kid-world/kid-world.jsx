@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '../use-reduced-motion.js'
 import { findItem, findPet, findSpace, firstPicks, flowerColors, gardenLines, heroGroups, spaces, tabs, thingRatio, wallColors } from './catalog.js'
 import { buy, dressed, inUse, isOpen, owns, petsOf, toggleWish, undo, useItem as wearItem, wallOf } from './kid-state.js'
-import { plainLook, thingWidth } from './drawings.js'
+import { thingWidth } from './drawings.js'
 import { canFollow } from './pet-homes.js'
 import { heightOf } from './scale.js'
 import { childUsing, extrasOf, heroHeight, itemHeight, petHeight, petWidth, pivotOf, placeNear } from './scene.js'
@@ -38,24 +38,30 @@ function effectSparks(fx, focus) {
   return []
 }
 
-export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLeave, unlimited = false }) {
+const round = value => Math.round(value * 10) / 10
+const halt = event => { event.preventDefault(); event.stopPropagation() }
+
+// watch: máy cô vẽ lại đúng chỗ bé đang đứng, chỉ để xem. onPlace: máy bé báo chỗ đó mỗi khi có thay đổi.
+export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLeave, onPlace, watch, unlimited = false }) {
   const stars = unlimited ? Infinity : kid.wallet, flowers = unlimited ? flowerColors.length : kid.flowers
-  const [tabId, setTab] = useState('home')
-  const [space, setSpace] = useState('bedroom')
-  const [groupId, setGroup] = useState('')
-  const [partId, setPart] = useState('')
+  const [ownTab, setTab] = useState('home')
+  const [ownSpace, setSpace] = useState('bedroom')
+  const [ownGroup, setGroup] = useState('')
+  const [ownPart, setPart] = useState('')
   const [page, setPage] = useState(0)
-  const [selId, setSel] = useState('')
+  const [ownSel, setSel] = useState('')
   const [note, setNote] = useState('')
   const [fx, setFx] = useState(null)
   const [touched, setTouched] = useState(false)
   const [said, setSaid] = useState('')
-  const [lit, setLit] = useState([])
-  const [carry, setCarry] = useState('')
+  const [ownLit, setLit] = useState([])
+  const [ownCarry, setCarry] = useState('')
   const [pictures, setPictures] = useState({})
-  const [den, setDen] = useState(() => kid.pal || petsOf(kid)[0] || 'cat')
+  const [ownDen, setDen] = useState(() => kid.pal || petsOf(kid)[0] || 'cat')
+  const { tabId, space, groupId, partId, selId, lit, carry, den } = watch
+    ?? { tabId: ownTab, space: ownSpace, groupId: ownGroup, partId: ownPart, selId: ownSel, lit: ownLit, carry: ownCarry, den: ownDen }
   const fxCount = useRef(0), nextFocus = useRef('')
-  const [root, size] = useStageSize(full, tabId === 'hero' ? 58 : 0)
+  const [root, size] = useStageSize(full, tabId === 'hero' ? 58 : 0, watch?.count)
   const calm = useReducedMotion(comfort.calm)
   const say = useKidVoice()
 
@@ -83,22 +89,51 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
   const dayOne = space === 'bedroom' && tabId === 'home' && group.id === 'bedroom' && nothingYet && firstPicks.some(item => item.price <= stars)
   const part = group.parts?.find(item => item.id === partId) ?? group.parts?.[0]
   const list = dayOne ? firstPicks : part ? group.items.filter(item => item.slot === part.id) : group.items
-  const perPage = size.cols * size.rows, pages = Math.ceil(list.length / perPage), shownPage = Math.min(page, pages - 1)
+  const perPage = watch?.count ?? size.cols * size.rows, pages = Math.ceil(list.length / perPage)
+  const shownPage = watch ? Math.floor(Math.max(0, list.findIndex(item => item.id === watch.first)) / perPage) : Math.min(page, pages - 1)
 
   // Bé vừa tới nơi mà cô đã chọn món khác để đổi thì giữ nguyên lời hướng dẫn của món đó.
   const choosing = useRef(false)
   choosing.current = Boolean(sel)
   function tell(en, text) {
-    if (choosing.current) return
+    if (choosing.current || watch) return
     setSaid(en)
     setNote(text)
   }
-  const stroll = useStroll({ start: here.me, floor: here.floor, calm, onArrive: startUsing })
+  const stroll = useStroll({ start: here.me, floor: here.floor, calm, onArrive: watch ? () => {} : startUsing })
   const buddy = useFollower({ start: here.pal, spot: stroll.spot, going: stroll.going, onFetched: () => {
     tell('Good ' + findPet(kid.pal).en + '!', 'Bạn ' + findPet(kid.pal).vi + ' mang bóng về rồi!')
     effect('pat', {}, 1700)
   } })
   const petHome = usePetHome({ pet: den, owned: tamed, calm, onSay: tell })
+
+  const goal = petTab ? petHome.walker.goal : stroll.goal
+  const place = { t: tabId, s: space, g: group.id, b: part?.id, d: den, c: selId, i: list[shownPage * perPage]?.id, m: perPage, x: round(stroll.spot.x), y: round(stroll.spot.y), u: goal, h: carry, l: lit }
+  const told = JSON.stringify(place)
+  useEffect(() => { onPlace?.(place) }, [told])
+  // Máy cô: bé tới đâu, dùng gì thì hình trên màn hình cô đi theo.
+  useEffect(() => {
+    if (!watch) return
+    if (petTab) {
+      stroll.reset()
+      const act = petHome.home.acts.find(item => item.id === watch.using)
+      if (act) petHome.go(act)
+      else if (watch.using === 'pat') petHome.pat()
+      else if (!watch.using) petHome.reset()
+      return
+    }
+    petHome.reset()
+    if (watch.x == null || watch.y == null || !watch.using && watch.x === round(here.me[0]) && watch.y === round(here.me[1])) return stroll.reset()
+    buddy.follow(findItem(watch.using)?.use?.pal)
+    stroll.walkTo(watch.x, watch.y, watch.using)
+  }, [watch?.tabId, watch?.space, watch?.den, watch?.x, watch?.y, watch?.using])
+  // Món bé vừa đổi cũng bay về chỗ của nó trên màn hình cô.
+  const seen = useRef(kid.owned)
+  useEffect(() => {
+    const fresh = watch && opened ? here.items.find(item => kid.owned.includes(item.id) && !seen.current.includes(item.id)) : null
+    seen.current = kid.owned
+    if (fresh) effect('place', { id: fresh.id }, 2400)
+  }, [kid.owned])
 
   function startUsing(id) {
     const use = id === 'flowerbed' ? flowerBed : findItem(id).use
@@ -150,6 +185,7 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
     setTab(next.id)
     setGroup('')
     setPage(0)
+    if (next.id === 'pet' && !tamed) setSel('pet:' + den)
     const places = next.groups.filter(item => item.space)
     if (places.length && !(opened && places.some(item => item.id === space))) enter(places[0].id)
     else settle()
@@ -401,10 +437,10 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
       { name: pinned ? 'Bỏ ghim' : 'Ghim', icon: 'pin', pinned, run: () => { onChange(toggleWish(kid, sel.id)); setNote('') } }]
     if (missing > 0) {
       guide = { en: missing + ' more stars!', vi: 'Còn ' + missing + ' sao nữa. Con ghim lại để dành nhé!' }
-      text = note || capital(sel.vi) + ': còn ' + missing + ' sao nữa.'
+      text = note || capital(sel.vi) + ': còn ' + missing + ' sao nữa.' + (sel.slot === 'pet' ? ' Đồ trong nhà đi kèm bạn ấy.' : '')
     } else {
       const ask = sel.opens ? 'Con muốn mở không?' : sel.slot === 'pet' ? 'Con muốn làm bạn không?' : sel.space ? 'Món này sẽ ở đâu nhỉ?' : 'Con thích không?'
-      text = note || capital(sel.vi) + '. ' + ask
+      text = note || capital(sel.vi) + '. ' + ask + (sel.slot === 'pet' ? ' Đồ trong nhà đi kèm bạn ấy.' : '')
       guide = { en: (sel.opens ? 'Open the door?' : sel.slot === 'pet' ? 'Be my friend?' : sel.space ? 'Where will it go?' : 'Do you like it?') + ' Tap the green button!', vi: ask + ' Con chạm nút xanh nhé!' }
       actions.push({ name: (sel.opens ? 'Mở ' : 'Đổi ') + sel.price, icon: 'star', main: true, run: keyboard => buyItem(sel, keyboard) })
       if (dayOne) hand = 'main'
@@ -412,7 +448,8 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
   } else {
     const some = here.items.some(item => kid.owned.includes(item.id))
     const [vi, en] = heroTab ? ['Con chạm một món để mặc thử nhé.', 'Tap a picture to try it on!']
-      : petTab ? group.id === 'dress' ? ['Con chọn đồ cho bạn thú nhé!', 'Dress up your pet!'] : ['Con chạm từng chỗ xem bạn ' + findPet(den).vi + ' sống thế nào nhé!', petHome.home.en]
+      : petTab ? group.id === 'dress' ? ['Con chọn đồ cho bạn thú nhé!', 'Dress up your pet!']
+        : !tamed ? ['Bạn ' + findPet(den).vi + ' chưa về với con. Con nhận nuôi bạn thì có cả đồ trong nhà.', 'Do you want this friend?'] : ['Con chạm từng chỗ xem bạn ' + findPet(den).vi + ' sống thế nào nhé!', petHome.home.en]
         : group.id === 'paint' ? ['Con chọn màu tường mới nhé!', 'Choose a colour!']
           : group.id === 'tend' ? ['Con chăm vườn và gọi các bạn nhỏ đến chơi nhé!', 'Water the flowers!']
             : nothingYet && !dayOne && !gardenTab ? ['Con trả lời đúng để có sao đổi đồ nhé!', 'Answer and get stars!']
@@ -425,6 +462,7 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
       if (canFollow(kid.pal)) actions.push({ name: 'Ném bóng', icon: 'ball', off: buddy.mode === 'out' || buddy.mode === 'back', run: throwBall },
         buddy.mode === 'nap' ? { name: 'Gọi dậy', icon: 'pet', run: restPet } : { name: 'Cho ngủ', icon: 'moon', run: restPet })
     }
+    if (petTab && !tamed) actions.push({ name: 'Nhận nuôi', icon: 'pet', run: () => { clear(); setSel('pet:' + den) } })
     if (petTab && tamed) {
       actions.push({ name: 'Vuốt ve', icon: 'hand', run: patPet })
       if (canFollow(den)) actions.push({ name: kid.pal === den ? 'Để ở nhà' : 'Rủ đi cùng', icon: kid.pal === den ? 'home' : 'pet', pinned: kid.pal === den, run: followMe })
@@ -436,14 +474,15 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
   const wishText = wishLeft ? 'Còn ' + wishLeft + ' sao nữa' : 'Đủ sao rồi!'
   const pager = pages > 1
   const parts = group.parts && <div className="kw-parts" role="group" aria-label={'Phần của ' + group.name}>
-    {group.parts.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name} aria-pressed={item === part} onClick={() => openPart(item)}>
+    {group.parts.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name} aria-pressed={item === part} data-pointer-target={'kid:part:' + item.id} onClick={() => openPart(item)}>
       <Art art={{ kind: 'hero', only: partNames[item.id] ?? lookParts[item.id] ?? item.id, ratio: 1, look: { ...kid.look, ...group.icon.look, ...partLooks[item.id] } }} height={34} most={34} />
       {(item === part || group.parts.length < 3) && size.wide && <span>{item.name}</span>}</button>)}
   </div>
   const turn = step => setPage((shownPage + step + pages) % pages)
   const roomy = size.wide && size.stageWidth > 560
 
-  return <section ref={root} className="kw" data-shape={size.shape} aria-label={'Thế giới của ' + kid.name}
+  return <section ref={root} className="kw" data-shape={size.shape} data-pointer-board="" aria-label={'Thế giới của ' + kid.name}
+    data-watch={watch ? '' : undefined} onClickCapture={watch && halt} onKeyDownCapture={watch && (event => { if (event.key !== 'Tab') halt(event) })}
     onKeyDown={event => { if (event.key === 'Escape' && sel) { event.stopPropagation(); leaveItem() } }}
     style={{ '--kw-stage-width': size.stageWidth + 'px', '--kw-stage-height': size.stageHeight + 'px', '--kw-bar': size.bar + 'px',
       '--kw-card': size.card + 'px', '--kw-art': size.art + 'px', '--kw-cols': dayOne && size.wide && size.rows > 1 ? 2 : size.cols }}>
@@ -453,22 +492,22 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
         <h2>Thế giới của {kid.name}</h2>
       </div>
       <nav className="kw-tabs" aria-label="Không gian của con">
-        {tabs.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name} aria-pressed={item.id === tabId}
+        {tabs.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name} aria-pressed={item.id === tabId} data-pointer-target={'kid:tab:' + item.id}
           onClick={() => openTab(item)}><Glyph name={item.id} />{roomy && <span>{item.name}</span>}</button>)}
       </nav>
       <div className="kw-tools">
         <Moving key={kid.wallet} calm={calm} anim={touched || kid.undo.length ? 'pop' : ''} className="kw-wallet" role="status" aria-label={unlimited ? 'Sao không giới hạn' : kid.wallet + ' sao trong ví'}>
           <StarIcon size={30} />{unlimited ? '∞' : kid.wallet}</Moving>
-        <button type="button" className="kw-square kw-calm" aria-label={comfort.calm ? 'Bật chuyển động' : 'Giảm chuyển động'} aria-pressed={comfort.calm}
-          title={comfort.calm ? 'Bật chuyển động' : 'Giảm chuyển động'} onClick={() => onComfort({ ...comfort, calm: !comfort.calm })}><Glyph name={comfort.calm ? 'still' : 'move'} /></button>
+        {!watch && <button type="button" className="kw-square kw-calm" aria-label={comfort.calm ? 'Bật chuyển động' : 'Giảm chuyển động'} aria-pressed={comfort.calm}
+          title={comfort.calm ? 'Bật chuyển động' : 'Giảm chuyển động'} onClick={() => onComfort({ ...comfort, calm: !comfort.calm })}><Glyph name={comfort.calm ? 'still' : 'move'} /></button>}
         {onFull && <button type="button" className="kw-square" aria-label={full ? 'Thu nhỏ, về màn hình cô' : 'Phóng to cho bé xem'} title={full ? 'Thu nhỏ, về màn hình cô' : 'Phóng to cho bé xem'}
           onClick={() => onFull(!full)}><Glyph name={full ? 'shrink' : 'grow'} /></button>}
-        {onLeave && <button type="button" className="kw-square kw-leave" aria-label="Con xong rồi, về phòng chờ" title="Con xong rồi, về phòng chờ" onClick={onLeave}><Glyph name="check" width={3.2} /></button>}
+        {onLeave && <button type="button" className="kw-square kw-leave" data-pointer-target="kid:leave" aria-label="Con xong rồi, về phòng chờ" title="Con xong rồi, về phòng chờ" onClick={onLeave}><Glyph name="check" width={3.2} /></button>}
       </div>
     </header>
 
     <div className="kw-main">
-      <section className="kw-stage" aria-label={tab.name} data-floor={placeTab && opened || undefined} onClick={tapFloor}>
+      <section className="kw-stage" data-pointer-board="board:kid-stage" aria-label={tab.name} data-floor={placeTab && opened || undefined} onClick={tapFloor}>
         {!heroTab && <Backdrop scene={petTab ? 'home-' + den : space} wall={wallColors[wall] ?? here.wall} night={night} />}
         {heroTab && <DressingRoom kid={kid} groups={groups} active={group.id} onOpen={openGroup} scale={size.stageWidth / 800}><Moving as="div" calm={calm} anim={fx?.type === 'sparkle' ? 'jump#' + fx.n : ''} className="kw-model"><Sprite kind="hero" look={wornLook} mood={fx?.plain ? '' : happy} /></Moving></DressingRoom>}
         {actors.map(({ key, at: [x, y, width], front = 0, layer, label, anim, from, tap, still, ghost, move, flip, turn, pivot, origin = pivot || middleOf(anim), swap, sleepy, onKeyDown, clip, onItem, lift, under, ...picture }) => {
@@ -478,7 +517,7 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
           const place = { left: percent(x), top: percent(y), width: percent(width), zIndex: layer ?? Math.round(y * 2) + front,
             transition: move && !calm ? ['left', 'top', 'width'].map(name => name + ' ' + move + 'ms linear').join(', ') : undefined }
           return still ? <span key={key} className="kw-actor" data-prop={key} style={place}>{body}</span>
-            : <button key={key} type="button" className="kw-actor" data-actor={key} data-ghost={ghost || undefined} aria-label={label} style={place} onClick={tap} onKeyDown={onKeyDown}>{body}</button>
+            : <button key={key} type="button" className="kw-actor" data-actor={key} data-pointer-target={'kid:at:' + key} data-ghost={ghost || undefined} aria-label={label} style={place} onClick={tap} onKeyDown={onKeyDown}>{body}</button>
         })}
         {placeTab && <span className="kw-night" data-on={night || undefined} aria-hidden="true" />}
         {lights.map(([x, y, radius]) => <span key={x + '-' + y} className="kw-glow" aria-hidden="true" style={{ left: percent(x), top: percent(y), width: percent(radius * 2) }} />)}
@@ -494,18 +533,18 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
       </section>
 
       <div className="kw-side">
-        {wish ? <button type="button" className="kw-wish" data-ready={!wishLeft || undefined} aria-label={'Món con mong muốn: ' + wish.en + ', ' + wishText} onClick={() => openWish(wish)}>
+        {wish ? <button type="button" className="kw-wish" data-pointer-target="kid:wish" data-ready={!wishLeft || undefined} aria-label={'Món con mong muốn: ' + wish.en + ', ' + wishText} onClick={() => openWish(wish)}>
           <Moving calm={calm} anim={wishLeft ? '' : 'pulse'} className="kw-wish-art"><Art art={artOf(wish, kid, den)} height={46} most={56} /></Moving>
           <span className="kw-wish-text">{wishText}<Meter value={stars / wish.price} /></span>
         </button> : <div className="kw-wish kw-no-wish"><Glyph name="pin" size={30} /><span>Ghim món con thích</span></div>}
-        <button type="button" className="kw-undo" aria-label="Quay lại bước trước" title="Quay lại bước trước" disabled={!kid.undo.length} onClick={goBack}><Glyph name="undo" size={30} /></button>
+        <button type="button" className="kw-undo" data-pointer-target="kid:undo" aria-label="Quay lại bước trước" title="Quay lại bước trước" disabled={!watch && !kid.undo.length} onClick={goBack}><Glyph name="undo" size={30} /></button>
       </div>
 
       <div className="kw-bar" data-tone={tone}>
-        <Moving as="button" type="button" calm={calm} anim={!touched ? 'pulse' : ''} className="kw-hear" aria-label="Nghe lại" title="Nghe lại" onClick={hear}><Glyph name="sound" size={36} /></Moving>
+        <Moving as="button" type="button" calm={calm} anim={!touched ? 'pulse' : ''} className="kw-hear" data-pointer-target="kid:hear" aria-label="Nghe lại" title="Nghe lại" onClick={hear}><Glyph name="sound" size={36} /></Moving>
         <p className="kw-guide" aria-live="polite">{title && <b lang="en">{title}</b>}{text}</p>
         {actions.map(({ name, icon, main, pinned, off, run }) => <span className="kw-action" key={name}>
-          <Moving as="button" type="button" calm={calm} anim={main && hand === 'main' ? 'pulse' : ''} data-main={main ? '' : undefined} data-pinned={pinned || undefined} disabled={off} aria-label={name} title={name}
+          <Moving as="button" type="button" calm={calm} anim={main && hand === 'main' ? 'pulse' : ''} data-pointer-target={'kid:do:' + icon} data-main={main ? '' : undefined} data-pinned={pinned || undefined} disabled={off && !watch} aria-label={name} title={name}
             onClick={event => run(event.detail === 0)}>{icon && <Glyph name={icon} size={27} width={2.8} />}{(main || size.wide && actions.length < 3) && <span>{name}</span>}</Moving>
           {main && hand === 'main' && <Moving calm={calm} anim="hand" className="kw-hand"><HandIcon size={34} /></Moving>}
         </span>)}
@@ -520,28 +559,29 @@ export function KidWorld({ kid, onChange, comfort, onComfort, full, onFull, onLe
                 : item.pet ? { kind: 'pet', item: item.pet, acc: kid.petAcc[item.pet] ?? '', ratio: .8 }
                   : item.id === 'dress' ? { kind: 'pet', item: den, acc: 'party', ratio: .85 } : { kind: 'thing', item: 'water', ratio: 1.2 }
             const name = item.name + (shut ? (item.pet ? ', làm bạn bằng ' : ', mở bằng ') + cost + ' sao' : '')
-            return <button key={item.id} type="button" aria-label={name} title={name} aria-pressed={item === group} data-shut={shut || undefined} onClick={() => openGroup(item)}>
+            return <button key={item.id} type="button" aria-label={name} title={name} aria-pressed={item === group} data-pointer-target={'kid:group:' + item.id} data-shut={shut || undefined} onClick={() => openGroup(item)}>
               {item.tones ? <span className="kw-tones">{item.tones.map(color => <i key={color} style={{ background: color }} />)}</span> : item.id === 'paint' ? <Glyph name="paint" size={32} /> : <Art art={icon} height={40} most={48} />}
               {shut && <span className="kw-chip-lock"><Glyph name="lock" size={19} width={2.8} /></span>}
             </button>
           })}
-          {!size.wide && pager && <button type="button" className="kw-more" aria-label={'Xem thêm đồ, trang ' + (shownPage + 1) + '/' + pages} onClick={() => turn(1)}><Glyph name="right" size={30} width={3} /></button>}
+          {!size.wide && pager && <button type="button" className="kw-more" data-pointer-target="kid:next" aria-label={'Xem thêm đồ, trang ' + (shownPage + 1) + '/' + pages} onClick={() => turn(1)}><Glyph name="right" size={30} width={3} /></button>}
         </div>
         {size.wide && <div className="kw-shop-head">{parts || <h3>{dayOne ? 'Vừa với con' : group.name}</h3>}
-          {pager && <div><button type="button" className="kw-square" aria-label="Trang trước" onClick={() => turn(-1)}><Glyph name="left" width={3} /></button>
-            {shownPage + 1}/{pages}<button type="button" className="kw-square" aria-label="Trang sau" onClick={() => turn(1)}><Glyph name="right" width={3} /></button></div>}</div>}
+          {pager && <div><button type="button" className="kw-square" data-pointer-target="kid:prev" aria-label="Trang trước" onClick={() => turn(-1)}><Glyph name="left" width={3} /></button>
+            {shownPage + 1}/{pages}<button type="button" className="kw-square" data-pointer-target="kid:next" aria-label="Trang sau" onClick={() => turn(1)}><Glyph name="right" width={3} /></button></div>}</div>}
         {!size.wide && parts}
         <div className="kw-cards">
           {list.slice(shownPage * perPage, (shownPage + 1) * perPage).map((item, index) => {
-            const free = item.care || item.act, own = free || owns(kid, item), on = inUse(kid, item, item.slot === 'acc' ? den : space), shut = item.space && !isOpen(kid, item.space) || Boolean(item.act) && !tamed, chosen = selId === item.id
-            const state = on ? item.space ? 'đã có' : 'đang dùng' : free ? 'miễn phí' : own ? 'đã có' : item.price + ' sao'
-            return <button key={item.id} type="button" className="kw-card" aria-pressed={chosen || on} data-chosen={chosen || undefined} data-shut={shut || undefined}
+            const withPet = Boolean(item.act), own = item.care || (withPet ? tamed : owns(kid, item)), on = inUse(kid, item, item.slot === 'acc' ? den : space), shut = item.space && !isOpen(kid, item.space) || Boolean(item.act) && !tamed, chosen = selId === item.id
+            const state = on ? item.space ? 'đã có' : 'đang dùng' : item.care ? 'miễn phí' : own ? 'đã có' : withPet ? 'chưa có, đi kèm bạn ' + findPet(den).vi : item.price + ' sao'
+            return <button key={item.id} type="button" className="kw-card" data-pointer-target={'kid:card:' + item.id} aria-pressed={chosen || on} data-chosen={chosen || undefined} data-shut={shut || undefined}
               aria-label={item.en + ', ' + item.vi + ', ' + state} style={item.slot === 'wall' ? { background: wallColors[item.value] ?? here.wall } : undefined}
               onClick={event => pick(item, event.detail === 0)}>
               <span className="kw-card-art"><Art art={artOf(item, kid, den)} height={size.art} /></span>
               <span className="kw-card-name" lang="en">{item.en}</span>
               <span className="kw-card-state">{on ? <span className="kw-on"><Glyph name="check" size={24} width={3.4} /></span>
-                : own ? <span className="kw-own">{free ? 'Miễn phí' : 'Đã có'}</span>
+                : own ? <span className="kw-own">{item.care ? 'Miễn phí' : 'Đã có'}</span>
+                  : withPet ? <span className="kw-with-pet"><Glyph name="lock" size={18} width={2.8} />Chưa có</span>
                   : <><StarIcon size={22} />{item.price}{item.price > stars && !shut && <Meter value={kid.wallet / item.price} className="kw-small" />}</>}</span>
               {hand === 'card' && index === 0 && <Moving calm={calm} anim="hand" className="kw-hand kw-card-hand"><HandIcon size={46} /></Moving>}
             </button>

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { inviteLink, nameChild, createFarmRoom, showAnswers, openTeacherMenu } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('two children share an avatar and play another lesson in the same room', async ({ browser, baseURL }) => {
   test.setTimeout(75_000)
@@ -17,7 +18,7 @@ test('two children share an avatar and play another lesson in the same room', as
     const roomApi = invite.replace('/join/', '/api/rooms/')
     const lessonName = 'Thời tiết · Luyện nói'
     const saved = await teacher.request.post(baseURL + '/api/lessons', {
-      headers: { Origin: baseURL },
+      headers: apiHeaders(baseURL),
       data: { name: lessonName, cards: [{ word: 'sunny', meaning: 'Có nắng', picture: { kind: 'EMOJI', value: '☀️' } }] },
     })
     expect(saved.ok()).toBeTruthy()
@@ -50,7 +51,7 @@ test('two children share an avatar and play another lesson in the same room', as
     })
     expect(await (await guest.request.get(roomApi)).json()).not.toHaveProperty('classroom')
     const changedByChild = await friend.request.post(roomApi + '/game', {
-      headers: { Origin: baseURL },
+      headers: apiHeaders(baseURL),
       data: { gameId: original.room.gameId, mode: 'FARM', choiceCount: 3, introduceWords: false, autoReview: false },
     })
     expect(changedByChild.status()).toBe(403)

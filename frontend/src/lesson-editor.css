@@ -20,6 +20,15 @@
 .workspace-shell .editor-toolbar .create-actions .button {
   min-block-size: 44px; padding-inline: 13px; gap: 7px; white-space: nowrap;
 }
+/* Unsaved work must be easy to spot, so saving is the strongest colour on the page until it is done. */
+.workspace-shell .editor-toolbar .create-actions .save-lesson {
+  min-block-size: 48px; padding-inline: 18px; border: 2px solid #8a3b00; background: #b34d00; color: #fff;
+  font-size: 1.125rem; font-weight: 900; box-shadow: 0 3px 0 #8a3b00;
+}
+.workspace-shell .editor-toolbar .create-actions .save-lesson:not(:disabled):hover { background: #9c4300; }
+.workspace-shell .editor-toolbar .create-actions .save-lesson[data-saved] {
+  border-color: var(--success); background: transparent; color: var(--success); box-shadow: none;
+}
 .lesson-name-field { min-inline-size: 0; }
 .vocabulary-form .lesson-name-field input {
   inline-size: 100%; min-block-size: 44px; padding: 6px 9px; border: 1px solid transparent; border-radius: 10px;
@@ -129,6 +138,17 @@ button.picture-thumbnail .choice-picture { font-size: 1.95rem; line-height: 1; }
   .card-row { grid-template-columns: 38px 56px minmax(0, 1fr) minmax(0, 1fr) 44px 44px; gap: 0 8px; }
   .card-row > .card-sentence-toggle { padding: 0; }
   .card-sentence-toggle > span { display: none; }
+}
+/* The toolbar scrolls away on small windows, so its buttons stay at the bottom of the screen. */
+@media (max-width: 620px), (max-height: 520px) {
+  .workspace-shell .vocabulary-form { padding-block-end: 84px; }
+  .workspace-shell .vocabulary-form .editor-toolbar .create-actions {
+    position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 5; display: flex; flex-wrap: nowrap; justify-content: stretch;
+    inline-size: auto; margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--line); background: var(--surface-raised); box-shadow: 0 -3px 12px color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .workspace-shell .vocabulary-form .editor-toolbar .create-actions .button { flex: 1 1 auto; inline-size: auto; min-block-size: 48px; margin: 0; padding-inline: 9px; font-size: 1rem; }
+  .workspace-shell .vocabulary-form .editor-toolbar .create-actions .save-lesson { font-size: 1.125rem; }
 }
 @media (max-width: 470px) {
   .vocabulary-form .editor-toolbar { grid-template-columns: minmax(0, 1fr); }

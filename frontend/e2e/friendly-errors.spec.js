@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const unlock = (page, baseURL) => page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })
+const unlock = (page, baseURL) => page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })
 
 test('a lesson catalog retries a safe read after an HTML 503', async ({ page, baseURL }) => {
   expect((await unlock(page, baseURL)).ok()).toBeTruthy()
@@ -44,7 +45,7 @@ test('lesson save preserves the draft after a revision conflict', async ({ page,
 })
 
 test('a lost reward response keeps the same request id and awards one star', async ({ page: teacher, browser, baseURL }) => {
-  const created = await teacher.request.post('/api/rooms', { headers: { Origin: baseURL }, data: { teacherName: 'Mai' } })
+  const created = await teacher.request.post('/api/rooms', { headers: apiHeaders(baseURL), data: { teacherName: 'Mai' } })
   expect(created.status()).toBe(201)
   const { room } = await created.json()
   const child = await browser.newPage()
@@ -216,12 +217,12 @@ test('PDF analysis reports progress and keeps the selected PDF when the gateway 
   const file = dialog.locator('input[type=file]')
   await file.setInputFiles({ name: 'analysis.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
   try {
-    await button(dialog, 'Tự động tìm hình ảnh').click()
+    await button(dialog, 'Tìm ảnh').click()
     await expect(dialog.getByRole('status')).toContainText('1/3 trang PDF')
   } finally {
     release()
   }
   await expect(dialog.getByRole('alert')).toContainText('PDF')
   await expect(file).toHaveJSProperty('value', 'C:\\fakepath\\analysis.pdf')
-  await expect(button(dialog, 'Tự động tìm hình ảnh')).toBeEnabled()
+  await expect(button(dialog, 'Tìm ảnh')).toBeEnabled()
 })

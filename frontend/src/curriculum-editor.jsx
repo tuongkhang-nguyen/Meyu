@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { LoadingState, PendingLabel } from './loading-state.jsx'
-import { assetUrl, choiceNames, codeOf, curriculumApi, fieldNames, groupNames, keys, labelOf, lessonRows, ordered, pdfCropFields, pdfSourceFields, pdfUploadLimit, rowsOf } from './curriculum-data.js'
+import { assetUrl, choiceNames, codeOf, curriculumApi, fieldNames, groupNames, keys, labelOf, lessonRows, ordered, pdfCropFields, pdfSourceFields, rowsOf } from './curriculum-data.js'
 import { actionErrorMessage, fetchJson, generationOf, isCurriculumBook, isRecoverableReadError, isUnconfirmedMutation } from './room.js'
 import { CardImage } from './card-image.jsx'
 import { ImageQualityHint, useImageQualityPreview } from './image-quality.jsx'
@@ -323,81 +323,61 @@ export function RowEditor({ book, unit, sheet, row, defaults, assets, imageLibra
   </CurriculumDialog>
 }
 
-export function CurriculumImport({ onImported, onClose, metadataBook, generation = generationOf(metadataBook) }) {
-  const [file, setFile] = useState(null)
-  const [sourcePdf, setSourcePdf] = useState(null)
+const changesBook = preview => preview.counts.Curriculum.added === 0
+  && Object.values(preview.counts).some(count => count.added || count.updated)
+
+// A new curriculum is saved as soon as its file is read. Changing an existing one waits for the teacher.
+export function CurriculumImport({ onImported, onClose, generation }) {
   const [preview, setPreview] = useState(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('')
   const [error, setError] = useState(null)
   const [unconfirmed, setUnconfirmed] = useState(false)
-  useNavigationGuard(Boolean(file || sourcePdf || preview || busy || unconfirmed))
+  useNavigationGuard(Boolean(preview || busy || unconfirmed))
 
-  async function submit(event) {
-    event.preventDefault()
-    if (!file || busy || unconfirmed) return
-    setBusy(true)
+  async function run(work) {
     setError(null)
-    try {
-      if (preview) {
-        const book = await fetchJson(curriculumApi + '/import/commit', { token: preview.token }, undefined, generationOf(preview), { expected: isCurriculumBook })
-        onImported(book, event.nativeEvent.submitter?.value === 'pdf')
-        onClose()
-      } else {
-        const form = new FormData()
-        form.set('workbook', file)
-        if (metadataBook && sourcePdf) {
-          if (sourcePdf.size > pdfUploadLimit || !crypto.subtle) {
-            throw new Error('Cần PDF tối đa 100 MB và mở website qua HTTPS hoặc localhost để kiểm tra phiên bản.')
-          }
-          const signature = new Uint8Array(await sourcePdf.slice(0, 5).arrayBuffer())
-          if (new TextDecoder().decode(signature) !== '%PDF-') throw new Error('Cô chọn đúng tệp PDF nguồn nhé.')
-          const digest = await crypto.subtle.digest('SHA-256', await sourcePdf.arrayBuffer())
-          form.set('fingerprint', Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''))
-        }
-        const endpoint = metadataBook
-          ? '/' + encodeURIComponent(metadataBook.info.fields.curriculum_code) + '/pdf-metadata/preview' : '/import/preview'
-        setPreview(await fetchJson(curriculumApi + endpoint, form, undefined, generation, {
-          readOnly: true, expected: data => typeof data?.token === 'string' && Array.isArray(data.changes)
-            && (metadataBook ? Array.isArray(data.skipped) : Boolean(data.counts) && Array.isArray(data.additions)),
-        }))
-      }
-    } catch (failure) {
+    try { await work() } catch (failure) {
       if (isUnconfirmedMutation(failure)) setUnconfirmed(true)
       setError(failure)
       if (['CURRICULUM_CHANGED', 'CURRICULUM_PREVIEW_REQUIRED', 'STORAGE_GENERATION_CONFLICT'].includes(failure.code)) setPreview(null)
-    } finally {
-      setBusy(false)
-    }
+    } finally { setBusy('') }
   }
 
-  return <CurriculumDialog title={metadataBook ? 'Cập nhật thông tin nguồn ảnh từ Excel' : 'Nhập giáo trình từ Excel'} onClose={() => { if (!busy) onClose() }}>
+  async function commit(read) {
+    setBusy('Đang lưu giáo trình…')
+    const book = await fetchJson(curriculumApi + '/import/commit', { token: read.token }, undefined, generationOf(read),
+      { timeout: 60_000, expected: isCurriculumBook })
+    onClose()
+    onImported(book)
+  }
+
+  function choose(event) {
+    const file = event.target.files[0]
+    // The same file can be chosen again after its errors are corrected.
+    event.target.value = ''
+    if (!file || busy || unconfirmed) return
+    setPreview(null)
+    void run(async () => {
+      setBusy('Đang đọc ' + file.name + '…')
+      const form = new FormData()
+      form.set('workbook', file)
+      const read = await fetchJson(curriculumApi + '/import/preview', form, undefined, generation, {
+        readOnly: true, expected: data => typeof data?.token === 'string' && Array.isArray(data.changes)
+          && Boolean(data.counts?.Curriculum) && Array.isArray(data.additions),
+      })
+      if (changesBook(read)) setPreview(read)
+      else await commit(read)
+    })
+  }
+
+  return <CurriculumDialog title="Nhập giáo trình từ Excel" onClose={() => { if (!busy) onClose() }}>
     <a className="button secondary" href={curriculumApi + '/template'} download>Tải tệp Excel mẫu</a>
-    <form className="curriculum-form" onSubmit={submit}>
-      <label>Tệp giáo trình (.xlsx)<input type="file" required disabled={busy || unconfirmed} accept=".xlsx" onChange={event => {
-        setFile(event.target.files[0]); setPreview(null); setError(null)
-      }} /></label>
-      {metadataBook && <label>PDF nguồn (không bắt buộc)
-        <input type="file" accept=".pdf,application/pdf" disabled={busy || unconfirmed} onChange={event => {
-          setSourcePdf(event.target.files[0]); setPreview(null); setError(null)
-        }} />
-        <small>Chọn PDF nguồn để cảnh báo khi dùng nhầm phiên bản.</small>
-      </label>}
-      {metadataBook && preview && <section className="curriculum-preview">
-        <h3>{new Set(preview.changes.map(change => change.code)).size} từ sẽ cập nhật thông tin ảnh</h3>
-        <ul aria-label="Các thay đổi khi nhập">{preview.changes.filter(change => !pdfCropFields.includes(change.column)).map(change => <li key={change.code + ':' + change.column}>
-          <strong>{change.code} · {fieldNames[change.column]}</strong>
-          <span>{change.column === 'pdf_source_sha256' ? 'Đã cập nhật thông tin nhận diện PDF' : (change.before || 'Trống') + ' → ' + (change.after || 'Trống')}</span>
-        </li>)}{[...new Set(preview.changes.filter(change => pdfCropFields.includes(change.column)).map(change => change.code))].map(code =>
-          <li key={code + ":crop"}><strong>{code}</strong><span>{preview.changes.some(change => change.code === code &&
-            pdfCropFields.includes(change.column) && change.before) ? "Thay vùng cắt đã lưu" : "Thêm vùng cắt từ Excel"}</span></li>)}
-        </ul>
-        {preview.skipped.length > 0 && <details open><summary>Bỏ qua {preview.skipped.length} dòng</summary><ul>
-          {preview.skipped.map((item, index) => <li key={index}>Dòng {item.row} · {item.message}</li>)}
-        </ul></details>}
-      </section>}
-      {!metadataBook && preview && <section className="curriculum-preview">
-        <h3>Xem trước · {preview.title}</h3>
-        <ul>{Object.entries(groupNames).map(([key, name]) => <li key={key}>
+    <div className="curriculum-form">
+      <label>Tệp giáo trình (.xlsx)<input type="file" disabled={Boolean(busy) || unconfirmed} accept=".xlsx" onChange={choose} /></label>
+      {!preview && <p>Chọn tệp là MeYu nhập ngay, rồi mời cô chọn PDF để tự lấy ảnh.</p>}
+      {preview && <section className="curriculum-preview">
+        <h3>{preview.title} đã có trong MeYu. Cô xem các thay đổi nhé</h3>
+        <ul>{Object.entries(groupNames).filter(([key]) => preview.counts[key]?.added || preview.counts[key]?.updated).map(([key, name]) => <li key={key}>
           {name} · Thêm {preview.counts[key].added}, cập nhật {preview.counts[key].updated}
         </li>)}</ul>
         {!!preview.additions.length && <details><summary>Xem các mục mới</summary>
@@ -413,18 +393,17 @@ export function CurriculumImport({ onImported, onClose, metadataBook, generation
                 : <span>{change.before || 'Trống'} → {change.after}</span>}
         </li>)}</ul>}
       </section>}
+      {busy && <p role="status">{busy}</p>}
       {error && (isRecoverableReadError(error) || unconfirmed
         ? <p className="ui-feedback" data-tone="warning" role="alert">{actionErrorMessage(error)}
             {unconfirmed && <> <a href={location.href} target="_blank" rel="noopener">Kiểm tra giáo trình trong tab khác</a></>}
           </p>
         : <ValidationDialog error={error} onDismiss={() => setError(null)} />)}
       <div className="create-actions">
-        <button type="button" className="button secondary" onClick={onClose} disabled={busy}>Hủy</button>
-        <button className="button primary" disabled={!file || busy || unconfirmed || metadataBook && preview && !preview.changes.length}>
-          {busy ? 'Đang xử lý…' : preview ? metadataBook ? 'Xác nhận cập nhật' : 'Xác nhận nhập' : 'Xem trước'}
-        </button>
-        {!metadataBook && preview && <button className="button secondary" value="pdf" disabled={busy || unconfirmed}>Xác nhận nhập và tìm ảnh PDF</button>}
+        <button type="button" className="button secondary" onClick={onClose} disabled={Boolean(busy)}>Hủy</button>
+        {preview && <button type="button" className="button primary" disabled={Boolean(busy) || unconfirmed}
+          onClick={() => run(() => commit(preview))}>Cập nhật giáo trình</button>}
       </div>
-    </form>
+    </div>
   </CurriculumDialog>
 }

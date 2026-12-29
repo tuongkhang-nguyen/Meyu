@@ -232,7 +232,7 @@
   ) {
   display: none;
 }
-.teaching-board :is(.letter-feedback, .relay-feedback):empty {
+.teaching-board .letter-feedback:empty {
   display: none;
 }
 .teaching-board .answer-card {
@@ -1044,4 +1044,27 @@
 @media (min-width: 1000px) and (min-height: 560px) and (max-height: 760px) {
   /* A three-line hint must not push the pupil's screen below the fold. */
   .room-frame[data-room-state^="ROUND_"] .teaching-classroom .classroom-character { --character-height: clamp(12rem, 49dvh, 24rem); }
+}
+
+/* While only the question is on the board, a long sentence may use the empty room below it. */
+.room-frame .teaching-board .round-question[data-expanded] .child-prompt[data-long='true'] strong { max-block-size: max(4em, 62cqh); }
+
+/* A phone held sideways: the hint moves beside the stars so whole picture cards stay on the board. */
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 480px) {
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) > .child-topbar { min-block-size: 0; padding-block: 0; }
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) > .child-topbar .brand-mark { inline-size: 40px; block-size: 40px; }
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) > .child-room-content:has(> .teaching-classroom) { padding-block: 4px 8px; }
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .teaching-classroom:has(> .classroom-sidekick):has(> .reward-hud) {
+    grid-template-areas: "hud sidekick" "board board";
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: .4rem .6rem;
+  }
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .teaching-classroom > .classroom-sidekick { grid-template-columns: minmax(0, 1fr); align-self: center; }
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .classroom-sidekick .classroom-character,
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .classroom-dialogue::after { display: none; }
+  .room-frame:is([data-room-state="INTRO"], [data-room-state^="ROUND_"]) .classroom-dialogue {
+    inline-size: 100%; min-block-size: 0; padding: .2rem .6rem; border-radius: 1rem; font-size: var(--text-sm);
+  }
+  .room-frame[data-room-state^="ROUND_"] .teaching-board { padding: .45rem .65rem; }
 }

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('a teacher hands off a seat in a full room while the first browser is connected', async ({ page: teacher, browser, playwright, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const old = await browser.newPage()
   const child = await browser.newPage({ viewport: { width: 360, height: 720 } })
   const seats = []

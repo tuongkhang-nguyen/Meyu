@@ -17,17 +17,6 @@ function ReportPupil({ player, name }) {
   </>
 }
 
-export function RelayReport({ players, names }) {
-  return <section className="panel class-report" aria-labelledby="relay-report-title">
-    <header><h2 id="relay-report-title"><Icon name="users" size={22} /> Tổng kết của lớp</h2></header>
-    <table><thead><tr><th scope="col">Tên bé</th></tr></thead>
-      <tbody>{players.map((player, index) => <tr key={player.id}><th scope="row">
-        <ReportPupil player={player} name={names[index]} />
-      </th></tr>)}</tbody>
-    </table>
-  </section>
-}
-
 export function ClassReport({ report, gameId, lessonName, solo = false }) {
   const [copyStatus, setCopyStatus] = useState('')
   const [manualCopy, setManualCopy] = useState(false)

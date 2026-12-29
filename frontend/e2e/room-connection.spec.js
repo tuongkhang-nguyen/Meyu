@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { nameChild, openTeacherMenu } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const checking = 'Đang kiểm tra kết nối…'
 const fallback = 'Phòng vẫn hoạt động · Đang cập nhật định kỳ'
@@ -24,7 +25,7 @@ async function classroom(browser, baseURL, intercept, play) {
   const child = await browser.newPage()
   try {
     const created = await teacher.request.post(baseURL + '/api/rooms', {
-      headers: { Origin: baseURL }, data: { teacherName: 'Mai' },
+      headers: apiHeaders(baseURL), data: { teacherName: 'Mai' },
     })
     expect(created.status()).toBe(201)
     const { room } = await created.json()
@@ -158,7 +159,7 @@ test('both rooms resume over REST when frames stop and return to the socket', as
     await pause.click()
     await expect(pause).toHaveAttribute('aria-pressed', 'true')
     await heartbeat
-    expect((await child.request.post(api + '/heartbeat', { headers: { Origin: baseURL }, data: {} })).status()).toBe(403)
+    expect((await child.request.post(api + '/heartbeat', { headers: apiHeaders(baseURL), data: {} })).status()).toBe(403)
     await pause.click()
     await button(child, 'Vịt').click()
     await expect(teacher.locator('.round-control-status strong')).toHaveText('Bé đã chọn')

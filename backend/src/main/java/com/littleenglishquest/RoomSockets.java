@@ -1,12 +1,16 @@
 package com.littleenglishquest;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
@@ -108,6 +112,23 @@ class RoomSockets extends TextWebSocketHandler {
                 x != null && x >= 0 && x <= 1 && y != null && y >= 0 && y <= 1);
         }
     }
+    /**
+     * Where a child is in their own space, so the teacher can follow along. Kept in memory while the space is open, never saved.
+     * t tab, s space, g group, b part, d pet, c chosen item, i first card, m cards per page, x/y position, u item in use, h item carried,
+     * l lights that are on, v saved revision, q the child just touched the screen, o the child went back to the waiting room.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Place(String t, String s, String g, String b, String d, String c, String i, Integer m, Double x, Double y,
+                 String u, String h, List<String> l, UUID v, Boolean q, Boolean o) {
+        boolean valid() {
+            return Stream.concat(Stream.of(t, s, g, b, d, c, i, u, h).filter(Objects::nonNull), l == null ? Stream.empty() : l.stream())
+                    .allMatch(id -> id != null && PLACE_ID.matcher(id).matches())
+                && (l == null || l.size() <= 12) && (m == null || m >= 1 && m <= 24) && inside(x) && inside(y);
+        }
+
+        private static boolean inside(Double value) { return value == null || value >= 0 && value <= 100; }
+    }
+    private static final Pattern PLACE_ID = Pattern.compile("[\\w:#.-]{0,40}");
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     private final RoomService rooms;
     private final JsonMapper json;
@@ -119,7 +140,7 @@ class RoomSockets extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
-        session.setTextMessageSizeLimit(256);
+        session.setTextMessageSizeLimit(512);
         String path = session.getUri().getPath();
         String code = path.substring(path.lastIndexOf('/') + 1).toUpperCase(Locale.ROOT);
         var connection = new Connection(code, (String) session.getAttributes().get("browserSession"),
@@ -144,6 +165,11 @@ class RoomSockets extends TextWebSocketHandler {
             return;
         }
         sendLatest(connection);
+        try {
+            for (var place : rooms.childPlaces(code, connection.browserSession())) sendPlace(connection, place);
+        } catch (RoomError ignored) {
+            // The room ended while the teacher was connecting.
+        }
     }
 
     @Override
@@ -168,6 +194,7 @@ class RoomSockets extends TextWebSocketHandler {
                 String payload = message.getPayload();
                 if (payload.startsWith("p ")) forwardPointer(connection, payload.substring(2));
                 else if (payload.startsWith("a ")) steer(connection, payload.substring(2));
+                else if (payload.startsWith("k ")) follow(connection, payload.substring(2));
             }
         }
     }
@@ -181,6 +208,28 @@ class RoomSockets extends TextWebSocketHandler {
             rooms.steerAdventure(connection.room(), connection.browserSession(), connection.socket().getId(), input.run(), input.leg(), input.lane());
         } catch (JacksonException | RoomError ignored) {
             // Malformed and stale inputs do not change authoritative gameplay.
+        }
+    }
+
+    private void follow(Connection child, String payload) {
+        try {
+            var place = json.readValue(payload, Place.class);
+            if (place == null || !place.valid()) return;
+            var update = rooms.childPlace(child.room(), child.browserSession(), place);
+            if (update == null) return;
+            for (var peer : connections.values()) {
+                if (peer.room().equals(child.room()) && peer.browserSession().equals(update.teacher())) sendPlace(peer, update.place());
+            }
+        } catch (JacksonException | RoomError ignored) {
+            // The teacher simply keeps the last known place.
+        }
+    }
+
+    private void sendPlace(Connection teacher, RoomService.ChildPlace place) {
+        try {
+            teacher.socket().sendMessage(new TextMessage("k " + json.writeValueAsString(place)));
+        } catch (IOException | RuntimeException failure) {
+            close(teacher, CloseStatus.SERVER_ERROR);
         }
     }
 

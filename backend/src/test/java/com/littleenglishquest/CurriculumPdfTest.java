@@ -594,6 +594,88 @@ class CurriculumPdfTest {
         }
     }
 
+    @Test
+    void savesALongBookInPartsAndComesBackForWordsThatDidNotFit() throws Exception {
+        int words = CurriculumPdf.MAX_CANDIDATES + 12;
+        var images = new LessonImages(root.toString());
+        try (var service = setup(images)) {
+            var store = store(images);
+            var book = store.get("demo");
+            var rows = new java.util.ArrayList<Curriculum.Row>();
+            for (int i = 0; i < words; i++) {
+                rows.add(row(Map.of("vocabulary_code", "w" + i, "word", "word" + i, "pdf_page", Integer.toString(1 + i / 20),
+                    "crop_x", Double.toString(.05 + .22 * (i % 4)), "crop_y", Double.toString(.05 + .18 * (i % 20 / 4)),
+                    "crop_width", "0.2", "crop_height", "0.15"), "one"));
+            }
+            var tables = new LinkedHashMap<>(book.tables());
+            tables.put("Vocabulary", List.copyOf(rows));
+            store.save(new Curriculum.Book(book.revision(), book.info(), tables));
+
+            var first = service.analyze("teacher", "demo", null, null, null, false, new ByteArrayInputStream(gridPdf(words)));
+            assertTrue(first.limited());
+            var found = first.matches().stream().filter(match -> !match.candidates().isEmpty()).toList();
+            assertEquals(CurriculumPdf.MAX_CANDIDATES, found.size());
+            assertTrue(first.backgrounds().stream().anyMatch(item -> item.status() == CurriculumPdfImports.BackgroundStatus.PENDING));
+            var kept = first.matches().stream().filter(match -> match.candidates().isEmpty()).toList();
+            assertTrue(kept.stream().allMatch(match -> match.status() == CurriculumPdf.Status.NOT_FOUND));
+
+            long revision = first.revision();
+            for (int start = 0; start < found.size(); start += 60) {
+                var part = found.subList(start, start + 60);
+                var refs = part.stream().map(match -> new CurriculumPdfImports.CandidateRef(match.term().code(), match.candidates().getFirst().id())).toList();
+                boolean more = start + 60 < found.size();
+                if (start == 60) {
+                    long stale = first.revision();
+                    assertEquals("CURRICULUM_CHANGED", assertThrows(RoomError.class, () -> service.commit("teacher", "demo", first.id(),
+                        new CurriculumPdfImports.Confirm(stale, false, List.of(new CurriculumPdfImports.Pick(refs.getFirst().vocabulary(), refs.getFirst().candidate())), false, true))).code);
+                    // A saved word cannot be saved again from the same review.
+                    long now = revision;
+                    assertEquals("PDF_CANDIDATE", assertThrows(RoomError.class, () -> service.commit("teacher", "demo", first.id(),
+                        new CurriculumPdfImports.Confirm(now, false, List.of(new CurriculumPdfImports.Pick("w0", found.getFirst().candidates().getFirst().id())), false, true))).code);
+                }
+                var prepared = new java.util.ArrayList<CurriculumPdfImports.Background>();
+                if (start == 120) prepared.addAll(service.backgrounds("teacher", "demo", first.id(),
+                    new CurriculumPdfImports.BackgroundRequest(refs.subList(0, 20), ObjectImage.PaperStrength.AUTO)));
+                assertTrue(prepared.stream().allMatch(item -> item.version() != null), prepared.toString());
+                var picks = refs.stream().map(ref -> new CurriculumPdfImports.Pick(ref.vocabulary(), ref.candidate(), prepared.stream()
+                    .filter(item -> item.ref().equals(ref)).findFirst().map(CurriculumPdfImports.Background::version).orElse(null))).toList();
+                var saved = service.commit("teacher", "demo", first.id(), new CurriculumPdfImports.Confirm(revision, false, picks, false, more));
+                assertEquals(60, saved.updated());
+                revision = saved.book().revision();
+            }
+            assertEquals("PDF_SESSION", assertThrows(RoomError.class, () -> service.cover("teacher", "demo", first.id())).code);
+
+            var second = service.reanalyze("teacher", "demo", first.id(), new CurriculumPdfImports.Scope(null, null, null, false));
+            assertFalse(second.limited());
+            assertEquals(kept.stream().map(match -> match.term().code()).toList(), second.matches().stream()
+                .filter(match -> !match.candidates().isEmpty()).map(match -> match.term().code()).toList());
+            var last = service.commit("teacher", "demo", second.id(), new CurriculumPdfImports.Confirm(second.revision(), false,
+                second.matches().stream().filter(match -> !match.candidates().isEmpty())
+                    .map(match -> new CurriculumPdfImports.Pick(match.term().code(), match.candidates().getFirst().id())).toList()));
+            assertTrue(last.book().rows("Vocabulary").stream().noneMatch(word -> word.get("image_key").isEmpty()));
+            assertEquals(words, last.book().rows("Vocabulary").size());
+        }
+    }
+
+    private static byte[] gridPdf(int words) throws Exception {
+        try (var document = new PDDocument(); var data = new ByteArrayOutputStream()) {
+            for (int start = 0; start < words; start += 20) {
+                var page = new PDPage(PDRectangle.LETTER);
+                document.addPage(page);
+                try (var content = new PDPageContentStream(document, page)) {
+                    for (int i = start; i < Math.min(words, start + 20); i++) {
+                        float x = (float) (612 * (.08 + .22 * (i % 4))), y = (float) (792 * (1 - .05 - .18 * (i % 20 / 4) - .13));
+                        content.setNonStrokingColor(new Color(40 + i % 200, (i * 37) % 200, (i * 91) % 200));
+                        content.addRect(x, y, 80, 80);
+                        content.fill();
+                    }
+                }
+            }
+            document.save(data);
+            return data.toByteArray();
+        }
+    }
+
     private CurriculumPdfImports setup(LessonImages images) {
         return setup(images, new DataMaintenance(root.toString()));
     }

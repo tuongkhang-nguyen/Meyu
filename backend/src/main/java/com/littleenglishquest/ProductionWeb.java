@@ -24,8 +24,8 @@ class ProductionWeb {
 
     ProductionWeb(ApplicationAvailability availability, DataMaintenance storageMaintenance, @Value("${quest.teacher-access-code}") String accessCode,
                   @Value("${QUEST_PUBLIC_ORIGIN:}") String publicOrigin, @Value("${QUEST_DEV_TUNNEL_ORIGIN:}") String tunnel,
-                  @Value("${quest.data-dir}") String dataDir) {
-        if (accessCode.isBlank()) throw new IllegalStateException("TEACHER_ACCESS_CODE is required in production");
+                  @Value("${quest.data-dir}") String dataDir, @Value("${quest.demo.active:false}") boolean demo) {
+        if (accessCode.isBlank() && !demo) throw new IllegalStateException("TEACHER_ACCESS_CODE is required in production");
         if (!OriginPolicy.isPublicHttpsOrigin(publicOrigin) || !tunnel.isBlank()) {
             throw new IllegalStateException("Set QUEST_PUBLIC_ORIGIN to the public HTTPS origin and unset QUEST_DEV_TUNNEL_ORIGIN");
         }

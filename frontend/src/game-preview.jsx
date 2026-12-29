@@ -1,8 +1,9 @@
+import { base } from './base.js'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { QuestMascot } from './mascot.jsx'
 import { Icon } from './art.jsx'
 import { gamesPath, studyPath } from './curriculum-data.js'
-import { ChoiceDemo, demoTotal, FindDemo, LettersDemo, MysteryDemo, RelayDemo, SentenceDemo, WheelDemo } from './game-preview-demos.jsx'
+import { ChoiceDemo, demoTotal, FindDemo, LettersDemo, MysteryDemo, SentenceDemo, WheelDemo } from './game-preview-demos.jsx'
 import { RewardStrip, RewardSummary } from './rewards.jsx'
 import { TeachingClassroom } from './teaching-classroom.jsx'
 import { rewardChange } from './reward-events.js'
@@ -21,7 +22,6 @@ const previews = {
   TRUE_FALSE: ['True or False', ChoiceDemo, ['Bé so sánh hình với từ và chọn Đúng hoặc Sai.', 'Cô công bố đáp án rồi chuyển câu.']],
   SENTENCE_FRAME: ['Complete the Sentence', SentenceDemo, ['Bé đọc nghĩa rồi điền từ hoặc xếp cả câu.', 'Cô công bố câu hoàn chỉnh rồi chuyển câu.']],
   SAY_IT: ['Say It', ChoiceDemo, ['Cô đọc từ mẫu và mời bé nói qua Meet.', 'Cô phản hồi rồi chuyển lượt.']],
-  RELAY: ['Picture Relay', RelayDemo, ['Bé tìm hình theo yêu cầu.', 'Bé trao lượt cho bạn để đặt hình.', 'Cô công bố kết quả rồi sang câu.']],
 }
 
 const tabs = [['child', 'Màn hình bé'], ['teacher', 'Màn hình cô'], ['how', 'Cách chơi']]
@@ -118,7 +118,7 @@ export function GamePreview({ mode }) {
   const rewards = previewTotals(policy, outcomes, manualStars)
   useEffect(() => {
     const controller = new AbortController()
-    void fetchJson('/api/reward-policy', undefined, controller.signal).then(setPolicy, () => {
+    void fetchJson(base + '/api/reward-policy', undefined, controller.signal).then(setPolicy, () => {
       if (!controller.signal.aborted) setPolicyError(true)
     })
     return () => controller.abort()

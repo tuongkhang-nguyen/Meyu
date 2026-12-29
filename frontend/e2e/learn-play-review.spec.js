@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, showAnswers, openTeacherMenu } from './room-entry.js'
+import { inviteLink, nameChild, showAnswers, openTeacherMenu, roomOptions } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 async function tapPicture(page, api, cue, correct = true) {
   const response = await page.request.get(api)
@@ -43,7 +44,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
 
     await teacher.goto(baseURL + '/lessons')
     await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
-    const origin = { Origin: baseURL }
+    const origin = apiHeaders(baseURL)
     const png = await teacher.evaluate(() => {
       const canvas = document.createElement('canvas')
       canvas.width = 16
@@ -72,6 +73,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
     const item = teacher.getByRole('listitem').filter({ has: teacher.getByRole('link', { name: 'Mở bài ' + lessonName }) })
     await item.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
     await item.getByRole('textbox', { name: 'Tên giáo viên' }).fill('Mai')
+    await roomOptions(item, { autoReveal: false })
     const intro = item.getByRole('checkbox', { name: 'Giới thiệu từ trước khi chơi' })
     await expect(intro).toBeChecked()
     await intro.uncheck()
@@ -187,7 +189,7 @@ test('a class learns three cards, reviews a difficult word and creates a review 
 
 test('the report highlights the three hardest words before the individual scores', async ({ page, playwright, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 720 })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const child = await playwright.request.newContext({ extraHTTPHeaders: headers })
   try {
     const created = await page.request.post('/api/rooms', { headers, data: {

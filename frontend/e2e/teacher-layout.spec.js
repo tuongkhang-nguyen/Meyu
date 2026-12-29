@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { openTeacherMenu } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('the full title fits at 280px and starting by keyboard focuses the next stage', async ({ page, playwright, baseURL }) => {
   await page.setViewportSize({ width: 280, height: 640 })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const seat = await playwright.request.newContext({ extraHTTPHeaders: headers })
   const title = 'Bài học tiếng Anh cho các bé hôm nay với những từ dài và cách trình bày bên cạnh Meet'
   try {
@@ -42,7 +43,7 @@ test('the full title fits at 280px and starting by keyboard focuses the next sta
 test('the teacher keeps the round action in view and sees unanswered pupils first', async ({ page, playwright, baseURL }, testInfo) => {
   const title = 'Vườn từ vựng tiếng Anh của lớp Mầm Non với những con vật quen thuộc và các bạn mới'
   const prompt = 'Look at the three pictures in front of you. Find the little yellow duck next to the blue pond. When you are ready, touch the picture of the duck so we can all say its name together and help it find its friends.'
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const roomApi = baseURL + '/api/rooms/'
   const seats = []
   try {

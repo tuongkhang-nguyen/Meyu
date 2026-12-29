@@ -35,7 +35,7 @@ export function DressingRoom({ kid, groups, active, onOpen, scale, children }) {
         {slots.flatMap(({ slot, width, spots }) => stored(kid, group, slot, spots.length).map((item, index) => <span key={item.id} className="kw-stored" data-stored={item.id}
           style={{ left: percent(spots[index][0], 800), top: percent(spots[index][1] - width * height[slot], 580), width: percent(width, 800) }}>
           <Sprite kind="hero" only={slot} look={{ topColor: kid.look.topColor, skin: kid.look.skin, ...alone, [slot]: item.value }} /></span>))}
-        {reachable(box) && <button type="button" className="kw-zone" aria-label={name + ', mở nhóm ' + group.name} aria-pressed={active === id} title={name}
+        {reachable(box) && <button type="button" className="kw-zone" data-pointer-target={'kid:zone:' + id} aria-label={name + ', mở nhóm ' + group.name} aria-pressed={active === id} title={name}
           style={{ left: percent(x, 800), top: percent(y, 580), width: percent(w, 800), height: percent(h, 580) }} onClick={() => onOpen(group)} />}
       </React.Fragment>
     })}

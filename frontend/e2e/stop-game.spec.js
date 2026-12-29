@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, openTeacherMenu } from './room-entry.js'
+import { endGame, nameChild } from './room-entry.js'
+import { generationPost } from './storage-generation.js'
 
-test('stopping an active game keeps the lobby and the same pupil session', async ({ page: teacher, browser, baseURL }) => {
+test('ending an active game shows the summary and returns the same pupil to the lobby', async ({ page: teacher, browser, baseURL }) => {
   const child = await browser.newPage()
-  const headers = { Origin: baseURL }
-  const post = (path, data) => teacher.request.post(path, { headers, data })
+  const post = generationPost(teacher.request, baseURL)
   const scenarios = ['ready', 'manual', 'timer', 'buzzed', 'revealed', 'letters']
   try {
     expect((await post('/api/teacher-session', {})).ok()).toBe(true)
@@ -28,11 +28,11 @@ test('stopping an active game keeps the lobby and the same pupil session', async
       await child.getByRole('button', { name: 'Chọn Thỏ' }).click()
       const begin = teacher.getByRole('button', { name: 'Bắt đầu', exact: true })
       await begin.click()
-      if (scenario === 'ready') await expect(child.getByText('Get ready!')).toBeVisible()
+      if (scenario === 'ready') await expect(child.locator('.mystery-feedback')).toHaveText('Get ready!')
       else if (scenario !== 'letters') await teacher.getByRole('button', { name: 'Bắt đầu câu hỏi', exact: true }).click()
       if (scenario === 'manual') await teacher.getByRole('button', { name: 'Mở ô 1', exact: true }).click()
       if (scenario === 'timer') {
-        await expect(child.getByText(/Đang cập nhật định kỳ/)).toBeVisible()
+        await expect(child.getByText('MeYu đang cập nhật phòng của con.')).toBeVisible()
         await expect(child.getByRole('timer')).toBeVisible()
       }
       if (scenario === 'buzzed') {
@@ -41,21 +41,21 @@ test('stopping an active game keeps the lobby and the same pupil session', async
       }
       if (scenario === 'revealed') {
         await teacher.getByRole('button', { name: 'Công bố đáp án' }).click()
-        await expect(child.getByText('Cùng xem đáp án nhé!')).toBeVisible()
+        await expect(child.locator('.mystery-feedback')).toHaveText('Cùng xem đáp án nhé!')
       }
       if (scenario === 'letters') await expect(child.getByRole('region', { name: 'Điền chữ còn thiếu' })).toBeVisible()
       const before = await snapshot()
       let newSockets = 0
       const countSockets = () => newSockets++
       child.on('websocket', countSockets)
-      await (await openTeacherMenu(teacher)).getByRole('button', { name: 'Dừng trò chơi' }).click()
-      const confirm = teacher.getByRole('dialog', { name: 'Dừng trò chơi?' })
       if (scenario === 'manual') {
-        await confirm.getByRole('button', { name: 'Chơi tiếp' }).click()
-        expect((await snapshot()).room.gameId).toBe(room.gameId)
-        await (await openTeacherMenu(teacher)).getByRole('button', { name: 'Dừng trò chơi' }).click()
+        await teacher.getByRole('button', { name: 'Kết thúc trò', exact: true }).click()
+        await teacher.getByRole('dialog', { name: 'Kết thúc trò chơi?' }).getByRole('button', { name: 'Tiếp tục chơi' }).click()
+        expect((await snapshot()).room).toMatchObject({ gameId: room.gameId, state: before.room.state })
       }
-      await confirm.getByRole('button', { name: 'Dừng và về phòng chờ' }).click()
+      await endGame(teacher)
+      await expect.poll(async () => (await snapshot()).room.state).toBe('FINISHED')
+      await teacher.getByRole('button', { name: 'Về phòng chờ', exact: true }).click()
       await expect(begin).toBeVisible()
       const childLobby = child.getByRole('heading', { name: 'Phòng học của cô Mai' })
       await expect(childLobby).toBeVisible()

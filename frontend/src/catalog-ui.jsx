@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from './art.jsx'
 import { CardImage } from './card-image.jsx'
@@ -39,7 +40,7 @@ export function LessonCover({ lessonId }) {
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return
       observer.disconnect()
-      fetchJson('/api/lessons/' + encodeURIComponent(lessonId), undefined, controller.signal)
+      fetchJson(base + '/api/lessons/' + encodeURIComponent(lessonId), undefined, controller.signal)
         .then(lesson => {
           if (!controller.signal.aborted) setPicture(lesson.draft.cards.find(card => card.picture)?.picture)
         }).catch(() => {})
@@ -48,6 +49,6 @@ export function LessonCover({ lessonId }) {
     return () => { controller.abort(); observer.disconnect() }
   }, [lessonId])
   return <CatalogCover><span ref={cover} className="catalog-lesson-art">
-    {picture ? <Picture picture={picture} imageRoot="/api/lessons/images/" /> : <Icon name="book" size={40} />}
+    {picture ? <Picture picture={picture} imageRoot={base + '/api/lessons/images/'} /> : <Icon name="book" size={40} />}
   </span></CatalogCover>
 }

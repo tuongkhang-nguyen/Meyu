@@ -1,11 +1,12 @@
+import { base } from './base.js'
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { BRAND_NAME } from './brand.js'
-import { lessonGameGroups, lessonRoomDefaults } from './lesson.js'
+import { lessonGameGroups, roomDefaults } from './lesson.js'
 import { useRouteUrl } from './navigation.js'
 import { fetchJson, roomRoute } from './room.js'
 import { teachingDefaults } from './website-preferences.js'
 
-const endpoint = '/api/website-settings'
+const endpoint = base + '/api/website-settings'
 export const websiteManageUrl = endpoint + '/manage'
 export const lessonGames = lessonGameGroups.flatMap(group => group.modes)
 export const teachingGames = [...lessonGames, 'FIND_OBJECTS']
@@ -28,7 +29,7 @@ export function WebsiteBrandingProvider({ children }) {
       clearTimeout(timer)
       try {
         const appearance = await fetchJson(endpoint, undefined, controller.signal)
-        if (!controller.signal.aborted) setBranding(appearance)
+        if (!controller.signal.aborted) setBranding({ ...appearance, logoUrl: appearance.logoUrl ? base + appearance.logoUrl : null })
       } catch {
         // The server may still be waking up or restoring a backup. Without a retry the default theme would stay.
         if (controller.signal.aborted) return
@@ -55,6 +56,6 @@ export function WebsiteBrandingProvider({ children }) {
 }
 
 export const useWebsiteBranding = () => useContext(Branding)
-export function roomOpeningOptions(cardCount) {
-  return { oneToOne: teachingDefaults().oneToOne, ...lessonRoomDefaults(cardCount) }
+export function roomOpeningOptions() {
+  return { oneToOne: teachingDefaults().oneToOne, ...roomDefaults }
 }

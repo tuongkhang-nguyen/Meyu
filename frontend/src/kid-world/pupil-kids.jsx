@@ -1,3 +1,4 @@
+import { base } from '../base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from '../art.jsx'
 import { LoadingState } from '../loading-state.jsx'
@@ -20,9 +21,9 @@ function TeacherGate({ children }) {
     const controller = new AbortController()
     async function open() {
       try {
-        let current = await fetchJson('/api/teacher-settings', undefined, controller.signal)
+        let current = await fetchJson(base + '/api/teacher-settings', undefined, controller.signal)
         if (!current.teacher && !current.child && !current.requiresAccessCode) {
-          await fetchJson('/api/teacher-session', {}, controller.signal)
+          await fetchJson(base + '/api/teacher-session', {}, controller.signal)
           current = { ...current, teacher: true }
         }
         if (!controller.signal.aborted) setSettings(current)
@@ -40,7 +41,7 @@ function TeacherGate({ children }) {
     setBusy(true)
     setError('')
     try {
-      await fetchJson('/api/teacher-session', { accessCode })
+      await fetchJson(base + '/api/teacher-session', { accessCode })
       setSettings(old => ({ ...old, teacher: true }))
     } catch (failure) { setError(actionErrorMessage(failure)) } finally { setBusy(false) }
   }

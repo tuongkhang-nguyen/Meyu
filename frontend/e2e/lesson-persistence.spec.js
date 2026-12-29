@@ -78,7 +78,7 @@ test('Weather and its uploaded PNG survive a Spring Boot restart', async ({ page
       name: 'Weather', note: 'Thời tiết',
       cards: [{ word: 'sunny', picture }, { word: 'rainy' }, { word: 'cloudy' }],
     }
-    const saved = await client.post('/api/lessons', { data: draft })
+    const saved = await generationPost(client, backend.url)('/api/lessons', draft)
     expect(saved.status()).toBe(201)
     const lesson = await saved.json()
     await client.dispose()
@@ -121,7 +121,7 @@ test('a curriculum and its shared image survive a Spring Boot restart', async ({
     expect(upload.status()).toBe(201)
     const asset = await upload.json()
     const row = (fields, lessons = []) => ({ fields, lessons })
-    const saved = await client.post('/api/curricula', { data: {
+    const saved = await generationPost(client, backend.url)('/api/curricula', {
       revision: 0,
       info: row({ curriculum_code: 'weather', title: 'Thời tiết', image_key: asset.key }),
       tables: {
@@ -129,7 +129,7 @@ test('a curriculum and its shared image survive a Spring Boot restart', async ({
         Lessons: [row({ lesson_code: 'words', unit_code: 'rain', title: 'Từ vựng', lesson_type: 'WORDS', sort_order: '1' })],
         Vocabulary: [row({ vocabulary_code: 'umbrella', word: 'umbrella', image_key: asset.key }, ['words'])],
       },
-    } })
+    })
     expect(saved.ok()).toBe(true)
     const book = await saved.json()
     const imagePath = '/api/lessons/images/' + asset.id

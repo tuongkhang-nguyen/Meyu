@@ -1,0 +1,20 @@
+.demo-bar { background: var(--brand-soft); color: var(--ink); border-bottom: 1px solid var(--line); padding: var(--space-2) max(var(--space-6), calc((100% - 1280px) / 2)); }
+.demo-bar-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); }
+.demo-bar-line p { flex: 1 1 18rem; }
+.demo-bar p { margin: 0; line-height: var(--leading-body); }
+.demo-bar-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.demo-bar-actions .button { min-height: var(--control-size-compact); }
+.demo-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-3) var(--space-8); margin: var(--space-2) 0 var(--space-3); padding-inline-start: 1.4rem; }
+.demo-steps[hidden] { display: none; }
+.demo-steps li::marker { font-weight: var(--weight-bold); color: var(--brand); }
+.demo-steps a { color: var(--brand); font-weight: var(--weight-bold); }
+.demo-steps span { display: block; font-size: var(--text-sm); color: var(--ink-muted); line-height: var(--leading-body); }
+.demo-bar dialog p { margin-block: var(--space-3); }
+.demo-room-guide { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-4); margin-block: 0 var(--space-2); padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--brand-soft); color: var(--ink); }
+.demo-room-guide p { margin: 0; min-width: 0; font-size: var(--text-sm); line-height: var(--leading-body); }
+.demo-room-guide .demo-note { color: var(--ink-muted); }
+.demo-room-guide .button { flex: none; min-height: var(--control-size-compact); }
+@media (max-width: 600px) { .demo-bar { padding-inline: 13px; } }
+@media (max-width: 760px) { .demo-room-guide { flex-wrap: wrap; } }
+/* Trang Cài đặt vừa khít chiều cao màn hình, nên thanh dùng thử cần một hàng riêng. */
+#root:has(> .demo-bar):has(> .settings-workspace > .website-settings) { grid-template-rows: auto auto minmax(0, 1fr); }

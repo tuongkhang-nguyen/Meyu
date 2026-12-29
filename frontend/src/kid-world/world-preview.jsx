@@ -1,3 +1,4 @@
+import { base } from '../base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from '../art.jsx'
 import { go, useRouteUrl } from '../navigation.js'
@@ -108,7 +109,7 @@ function DemoKids({ full, setFull }) {
   </>
 }
 
-const worldPath = '/lessons?view=world'
+const worldPath = base + '/lessons?view=world'
 
 export function WorldPreview({ header }) {
   const params = new URLSearchParams(useRouteUrl().split('?')[1])

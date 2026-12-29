@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 // Real room integration; uses isolated test storage from playwright.config.js.
 for (const [mode, selector] of [['LISTEN_PICTURE', '.option-grid img[data-learning-image]'],
   ['LUCKY_WHEEL', '.wheel-segment-picture img[data-learning-image]']]) {
   test(`${mode} preserves original image files and applies balanced rendering`, async ({ page: teacher, browser, baseURL }) => {
     const child = await browser.newPage({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, reducedMotion: 'reduce' })
-    const headers = { Origin: baseURL }
+    const headers = apiHeaders(baseURL)
     async function post(path, options) {
       const response = await teacher.request.post(path, { headers, ...options })
       expect(response.ok(), await response.text()).toBe(true)

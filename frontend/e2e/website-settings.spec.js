@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { BRAND_ICON, BRAND_NAME } from '../src/brand.js'
 import { nameChild } from './room-entry.js'
-import { generationPost } from './storage-generation.js'
+import { apiHeaders, generationPost } from './storage-generation.js'
 
 const manage = '/api/website-settings/manage'
 
 test('website settings preserve drafts and reset only the active group', async ({ page, request, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const send = generationPost(page.request, baseURL)
   const post = (path, data) => send(manage + path, data)
   const save = page.getByRole('button', { name: 'Lưu thay đổi', exact: true })
@@ -173,7 +173,7 @@ test('settings center fits desktop viewports and browser defaults are used by ne
   expect(lesson.ok()).toBe(true)
   await page.goto('/lessons?view=study&source=lessons&game=MEANING_WORD&configure=1&saved=' + (await lesson.json()).id)
   await expect(page.getByLabel('Tên giáo viên', { exact: true })).toHaveValue('Chloe')
-  await expect(page.getByRole('radio', { name: 'Một cô – một bé' })).toBeChecked()
+  await expect(page.locator('.room-format strong')).toHaveText('Lớp 1–1')
 })
 
 test('audio diagnostics run independently in two teacher browser sessions', async ({ browser, baseURL }) => {
@@ -192,7 +192,7 @@ test('audio diagnostics run independently in two teacher browser sessions', asyn
         Object.defineProperty(window, 'speechSynthesis', { value: engine })
         window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
       })
-      expect((await page.request.post(baseURL + '/api/teacher-session', { headers: { Origin: baseURL }, data: {} })).ok()).toBeTruthy()
+      expect((await page.request.post(baseURL + '/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })).ok()).toBeTruthy()
       await page.goto(baseURL + '/website-settings')
       await page.getByRole('tab', { name: 'Âm thanh', exact: true }).click()
       await page.getByRole('button', { name: 'Phát âm thử Hello' }).click()
@@ -239,7 +239,7 @@ test('a pupil gets the sound chosen for the room and cannot turn it off', async 
       await expect(teacher.locator('.wheel-face').first()).toBeVisible()
       await expect(teacher.locator('.wheel-sound')).toHaveCount(room.sound.effects ? 1 : 0)
     }
-    expect((await child.request.post(baseURL + manage + '/sound', { headers: { Origin: baseURL }, data: quiet })).status()).toBe(403)
+    expect((await child.request.post(baseURL + manage + '/sound', { headers: apiHeaders(baseURL), data: quiet })).status()).toBe(403)
   } finally {
     await post(manage + '/reset', { group: 'sound' })
     await child.close()

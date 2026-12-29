@@ -1,10 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lessonRoomDefaults, maxLessonCards, quickWords } from '../src/lesson.js'
+import { maxLessonCards, quickWords, roomDefaults, roomSeating } from '../src/lesson.js'
 
-test('library rooms suggest an introduction starting at three cards', () => {
-  assert.equal(lessonRoomDefaults(2).introduceWords, false)
-  assert.equal(lessonRoomDefaults(3).introduceWords, true)
+test('rooms introduce the words and reveal answers by themselves unless the teacher changes it', () => {
+  assert.deepEqual(roomDefaults, { introduceWords: true, autoReveal: true })
+})
+
+test('only a 1–1 room has a chosen child, and Word Race is always 1–1', () => {
+  assert.deepEqual(roomSeating('LISTEN_PICTURE', ['a', 'b'], true), { oneToOne: true, chosen: ['a'] })
+  assert.deepEqual(roomSeating('LISTEN_PICTURE', ['a'], false), { oneToOne: false, chosen: [] })
+  assert.deepEqual(roomSeating('WORD_RACE', ['a'], false), { oneToOne: true, chosen: ['a'] })
 })
 
 test('pasting vocabulary preserves phrases and reports repeated words', () => {

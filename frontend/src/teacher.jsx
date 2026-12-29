@@ -1,3 +1,5 @@
+import { base, isDemo } from './base.js'
+import { DemoRoomGuide } from './demo.jsx'
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Animal, Icon, Star, participantLabels, participantName } from './art.jsx'
 import { SpeakerButton } from './audio.jsx'
@@ -9,23 +11,24 @@ import { SentenceRound } from './sentence-round.jsx'
 import { FindRound } from './find-round.jsx'
 import { LuckyWheelRound, LuckyWheelSummary } from './lucky-wheel.jsx'
 import { MysteryRound } from './mystery-picture.jsx'
-import { ClassReport, RelayReport } from './report.jsx'
+import { ClassReport } from './report.jsx'
 import { RoomGameHistory, RoomGamePicker } from './room-games.jsx'
-import { RelayBoard, RelayTeacherControls, RelayTeacherRound } from './relay.jsx'
 import { connectionMessages, fetchJson, isPlayerName, isUnconfirmedMutation, maxDisplayName, teachingBoardView, completeSentence } from './room.js'
 import { ScreenStatus, useScreenPolling } from './student-screen.jsx'
 import { BrandMark, BrandName } from './brand.jsx'
 import { useWebsiteBranding } from './website.jsx'
 import { PupilPicker, worldPath } from './pupil-picker.jsx'
 import { ThemeMotifs } from './theme-motifs.jsx'
+import { LoadingState } from './loading-state.jsx'
 import { teacherQuickActions } from './teacher-quick-actions.js'
 import { TeacherActionMenu, TeacherGameplayLayout, TeacherPrimaryActions, TeacherRoundActions } from './teacher-controls.jsx'
 
 const AdventureGameplay = lazy(() => import('./word-race/adventure-gameplay.jsx').then(module => ({ default: module.AdventureGameplay })))
+const SpaceMonitor = lazy(() => import('./kid-world/space-monitor.jsx').then(module => ({ default: module.SpaceMonitor })))
 const AdventureControls = lazy(() => import('./word-race/adventure-gameplay.jsx').then(module => ({ default: module.AdventureControls })))
 
 function Invite({ code, primary = false, label = 'Sao chép link' }) {
-  const url = location.origin + '/join/' + code
+  const url = location.origin + base + '/join/' + code
   const [status, setStatus] = useState(null)
   const [copying, setCopying] = useState(false)
   const field = useRef(null)
@@ -123,15 +126,16 @@ function RoomSeats({ seats, block, choose }) {
     <h3 id="room-seats-title">Bé học hôm nay</h3>
     {seats ? <ul>{seats.map(seat => <li key={seat.id}><Animal animal={seat.avatar} />
       <span><strong>{seat.name}</strong><small>{seat.taken ? 'Đã vào phòng' : 'Đang chờ bé vào'}</small></span></li>)}</ul>
-      : <p>Cô chưa chọn bé. Bé sẽ tự nhập tên, và sao không được giữ lại sau buổi học.</p>}
+      : <p>Cô chưa chọn bé, nên sao chưa được giữ lại và bé chưa đổi đồ được. Cô bấm Chọn bé nhé.</p>}
     <div className="create-actions"><button type="button" className="button secondary" disabled={block} onClick={choose}>
       <Icon name="users" size={18} /> {seats ? 'Đổi bé' : 'Chọn bé'}</button></div>
   </section>
 }
 
 // Bé chỉ vào được không gian của mình khi cô mở. Bắt đầu trò mới thì không gian tự đóng.
-function SpaceSwitch({ room, seats, block, operation, action }) {
-  if (!seats) return null
+function SpaceSwitch({ room, seats, block, operation, action, choose }) {
+  if (!seats) return choose ? <button type="button" className="button secondary" disabled={block} onClick={choose}>
+    <Icon name="users" size={18} /> Chọn bé để đổi sao</button> : null
   const inside = seats.some(seat => seat.taken), pending = operation?.endpoint === 'space'
   return <button type="button" className={'button ' + (room.spaceOpen ? 'primary' : 'secondary')} disabled={block || !room.spaceOpen && !inside}
     title={inside ? undefined : 'Chờ bé vào phòng rồi cô mở nhé.'} onClick={() => action('space', { open: !room.spaceOpen })}>
@@ -219,7 +223,7 @@ function useRejoinCode(code) {
     request.current = controller
     setResult({ pending: true })
     try {
-      const ticket = await fetchJson('/api/rooms/' + code + '/players/' + playerId + '/rejoin-code', {}, controller.signal)
+      const ticket = await fetchJson(base + '/api/rooms/' + code + '/players/' + playerId + '/rejoin-code', {}, controller.signal)
       if (!controller.signal.aborted) setResult(ticket)
     } catch (error) {
       if (!controller.signal.aborted) setResult({ error: error.message })
@@ -445,14 +449,13 @@ function QuestionOptions({ view, imageRoot, revealed }) {
 }
 
 export function Teacher({ view, connected, connection, action, operation, actionError, expiryMinutes, liveMystery, liveReveal,
-  sendPointer, renderBoard, pointerEnabled, setPointerEnabled, rewardRequests }) {
-  const { room, round, players, intro, relay } = view
+  sendPointer, places, renderBoard, pointerEnabled, setPointerEnabled, rewardRequests }) {
+  const { room, round, players, intro } = view
   const closeDialog = useRef(null)
-  const stopDialog = useRef(null)
   const revealDialog = useRef(null)
   const finishEarlyDialog = useRef(null)
   const [choosingSeats, setChoosingSeats] = useState(false)
-  const { data: screenList } = useScreenPolling(connected && players.length ? '/api/rooms/' + room.code + '/screens' : null)
+  const { data: screenList } = useScreenPolling(connected && players.length ? base + '/api/rooms/' + room.code + '/screens' : null)
   const screens = new Map((screenList ?? []).map(screen => [screen.playerId, screen]))
   const names = participantLabels(players)
   const stageTitle = useRef(null)
@@ -473,21 +476,18 @@ export function Teacher({ view, connected, connection, action, operation, action
   const raceCue = useRaceCountdown(race && !adventure && round?.number === 1 ? room.timing : null)
   const total = room.totalRounds ?? 3
   const liveRound = Boolean(round && !finished)
-  const standardRound = Boolean(round && !relay && !mystery && !find && !wheel)
+  const standardRound = Boolean(round && !mystery && !find && !wheel)
   const lessonName = view.lessonName || (game ? 'Bài từ vựng' : 'Farm Animals')
-  const imageRoot = '/api/rooms/' + room.code + '/images/'
+  const imageRoot = base + '/api/rooms/' + room.code + '/images/'
   const remaining = Math.max(0, room.playerCount - room.submittedCount)
   const allSubmitted = room.playerCount > 0 && remaining === 0
   const block = Boolean(operation || !connected)
   const pendingCommand = operation?.body.command
-  const canStop = !lobby && !finished && !block
-  const canFinishEarly = Boolean((intro || liveRound) && !race && room.mode !== 'LUCKY_WHEEL' && !speaking && !relay)
+  const canFinishEarly = Boolean(intro || liveRound)
 
   useEffect(() => {
-    stopDialog.current?.close()
     finishEarlyDialog.current?.close()
   }, [room.gameId, lobby, finished])
-  const pendingReadingPrompt = operation?.endpoint === 'settings' ? operation.body.showReadingPrompt : undefined
   const count = standardRound ? `${room.submittedCount}/${room.playerCount} ${speaking ? 'bé đã báo nói xong' : spelling ? 'bé đã ghép xong' : 'bé đã chọn'}`
     : `${players.length}/${room.capacity ?? 6} bé`
   const attempt = round?.attemptId
@@ -537,7 +537,12 @@ export function Teacher({ view, connected, connection, action, operation, action
     else revealDialog.current.showModal()
   }
 
-  const pointerStep = pointerScope(view).s
+  // Trong không gian của bé, cô xem và chỉ cho từng bé một.
+  const [chosenKid, setChosenKid] = useState(null)
+  const inside = room.spaceOpen ? (view.seats ?? []).filter(seat => seat.taken) : []
+  const watching = (inside.find(seat => seat.id === chosenKid) ?? inside[0])?.id
+  const pointed = { ...view, watching }
+  const pointerStep = pointerScope(pointed).s
   const quick = teacherQuickActions(view, pointerStep, connection)
   const pauseButton = quick.canSpeak &&
     <button type="button" className="button secondary teacher-speaking-toggle" aria-label="Cô đang nói"
@@ -549,7 +554,8 @@ export function Teacher({ view, connected, connection, action, operation, action
     </span>
   </button>
   const finishEarlyButton = canFinishEarly && <button type="button" className="button quiet" disabled={block}
-    title="Bỏ qua các câu còn lại và xem tổng kết." onClick={() => finishEarlyDialog.current.showModal()}>Kết thúc sớm</button>
+    title="Bỏ qua các câu còn lại và xem tổng kết." onClick={() => finishEarlyDialog.current.showModal()}><Icon name="stop" size={18} />
+    {pendingCommand === 'FINISH_EARLY' ? 'Đang kết thúc…' : 'Kết thúc trò'}</button>
 
   const teachingStage = useRef(null)
   const localPointer = useRef(null)
@@ -559,15 +565,15 @@ export function Teacher({ view, connected, connection, action, operation, action
     localPointer.current?.(frame)
   }, [])
   const previewPlayer = players[0]
-  const specializedBoard = !intro && (find || relay)
+  const specializedBoard = !intro && find
   const { data: boardSnapshot } = useScreenPolling(connected && currentStep && previewPlayer && specializedBoard
-    ? '/api/rooms/' + room.code + '/players/' + previewPlayer.id + '/screen' : null, room.revision, 900, room.gameId)
+    ? base + '/api/rooms/' + room.code + '/players/' + previewPlayer.id + '/screen' : null, room.revision, 900, room.gameId)
   const snapshot = boardSnapshot?.view
   const boardView = specializedBoard
     ? snapshot && snapshot.room.revision >= room.revision && samePointerScope(pointerScope(snapshot), pointerScope(view)) ? snapshot : null
     : intro || liveRound && !race && !wheel && !mystery ? teachingBoardView(view) : null
   const board = boardView ? renderBoard(boardView) : null
-  useTeacherPointer(view, pointerOn, sendPointer, teachingStage, mirrorPointer)
+  useTeacherPointer(pointed, pointerOn, sendPointer, teachingStage, mirrorPointer)
   const pointerTool = quick.canPoint && <button type="button" className="button secondary teacher-pointer-toggle"
     aria-label="Con trỏ của cô" aria-pressed={pointerEnabled}
     disabled={!quick.pointerConnected && !pointerEnabled}
@@ -582,6 +588,8 @@ export function Teacher({ view, connected, connection, action, operation, action
   const sharedPrompt = room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM'
 
   const solo = room.capacity === 1
+  // Lớp nhiều bé không gắn với hồ sơ bé, nên không có phần chọn bé và Không gian của bé.
+  const seating = solo || Boolean(view.seats)
   const retryLabel = solo ? 'Cho bé thử lại' : 'Cho cả lớp thử lại'
   const retrySuggested = view.roundPassed === false
   const retryButton = <button type="button" className={'button ' + (retrySuggested ? 'secondary' : 'quiet')}
@@ -637,23 +645,21 @@ export function Teacher({ view, connected, connection, action, operation, action
   const replay = { MISSING_LETTERS: 'REPLAY_LETTERS', GUESS_PICTURE: 'MYSTERY_REPLAY',
     FIND_OBJECTS: 'FIND_REPLAY', LUCKY_WHEEL: 'WHEEL_REPLAY', WORD_RACE: 'RACE_REPLAY' }[room.mode] ?? 'REPLAY'
 
+  const lobbyActions = <TeacherRoundActions><div className="teacher-actions lobby-game-actions">
+    {players.length > 0 && <button type="button" className="button primary" disabled={block} onClick={start}>
+      {pendingCommand === 'START' ? 'Đang bắt đầu…' : 'Bắt đầu'} <Icon name="arrow" />
+    </button>}
+    <SpaceSwitch {...{ room, block, operation, action }} seats={view.seats} />
+    <RoomGamePicker room={room} lessonName={lessonName} action={action}
+      blocked={block} pending={operation?.endpoint === 'game'} />
+  </div></TeacherRoundActions>
+
   return <>
     {choosingSeats && <SeatsDialog seats={view.seats} capacity={room.capacity ?? 6} block={block} action={action} onClose={() => setChoosingSeats(false)} />}
-    <TeacherPointerOverlay view={view} connected={pointerOn} listener={localPointer} stage={teachingStage} immediate />
+    <TeacherPointerOverlay view={pointed} connected={pointerOn} listener={localPointer} stage={teachingStage} immediate />
     <TeacherHeader room={room} lessonName={lessonName} connected={connected} connection={connection} lobby={lobby}
       roomMenu={<TeacherMenu label="Phòng">
-        {!lobby && <button type="button" className="button quiet" disabled={block} onClick={() => setChoosingSeats(true)}>Chọn bé học</button>}
-        {!finished && (room.mode === 'LISTEN_PICTURE' || room.mode === 'FARM') && <label className="reading-setting">
-          <input type="checkbox" role="switch" checked={pendingReadingPrompt ?? room.showReadingPrompt ?? true} disabled={block}
-            onChange={event => action('settings', { showReadingPrompt: event.target.checked })} />
-          <span>Hiện câu đọc trên màn bé</span>
-        </label>}
-        {!lobby && !finished && <button type="button" className="button quiet" disabled={!canStop} onClick={event => {
-          const menu = event.currentTarget.closest('details')
-          menu.open = false
-          menu.querySelector('summary').focus()
-          stopDialog.current.showModal()
-        }}><Icon name="stop" size={18} /> Dừng trò chơi</button>}
+        {!lobby && seating && <button type="button" className="button quiet" disabled={block} onClick={() => setChoosingSeats(true)}>Chọn bé học</button>}
         <button type="button" className="button quiet danger-action" disabled={block} onClick={event => {
           const menu = event.currentTarget.closest('details')
           menu.open = false
@@ -663,32 +669,11 @@ export function Teacher({ view, connected, connection, action, operation, action
           <Icon name="close" size={18} /> {pendingCommand === 'CLOSE' ? 'Đang đóng phòng…' : 'Đóng phòng'}
         </button>
       </TeacherMenu>} />
-    {expiryMinutes != null && <div className="room-expiry teacher-expiry">
+    {expiryMinutes != null && !room.canExtend && <div className="room-expiry teacher-expiry">
       <p role="status"><Icon name="wait" /> {expiryMinutes > 0
-        ? 'Phòng còn khoảng ' + expiryMinutes + ' phút.' : 'Phòng sắp hết hạn.'}
-        {!room.canExtend && ' Phòng đã đạt thời gian tối đa.'}</p>
-      {room.canExtend && <button type="button" className="button secondary" disabled={block}
-        onClick={() => action('extend', { expiresAt: room.expiresAt })}>
-        {operation?.endpoint === 'extend' ? 'Đang gia hạn…' : 'Gia hạn'}
-      </button>}
+        ? 'Phòng còn khoảng ' + expiryMinutes + ' phút.' : 'Phòng sắp hết hạn.'} Phòng đã đạt thời gian tối đa.</p>
     </div>}
     {actionError && <p className="error action-error" role="alert">{actionError}</p>}
-    {room.spaceOpen && <p className="ui-feedback room-space-open" data-tone="success" role="status"><Icon name="heart" size={20} />
-      <span><strong>{solo ? 'Bé đang ở trong không gian của mình.' : 'Các bé đang ở trong không gian của mình.'}</strong> Khi cô đóng lại hoặc bắt đầu trò mới, bé về lớp và giữ nguyên đồ đã đổi.</span></p>}
-    <dialog ref={stopDialog} className="close-room-dialog" aria-labelledby="stop-game-title">
-      <form method="dialog">
-        <h2 id="stop-game-title">Dừng trò chơi?</h2>
-        <p>{solo ? 'Bé sẽ về phòng chờ, vẫn giữ chỗ và dùng cùng link mời.'
-          : 'Cả lớp sẽ về phòng chờ. Các bé vẫn giữ chỗ và dùng cùng link mời.'}</p>
-        <div className="create-actions">
-          <button className="button secondary" autoFocus>Chơi tiếp</button>
-          <button type="button" className="button primary" disabled={!canStop} onClick={() => {
-            stopDialog.current.close()
-            command('STOP')
-          }}>Dừng và về phòng chờ</button>
-        </div>
-      </form>
-    </dialog>
     <dialog ref={closeDialog} className="close-room-dialog" aria-labelledby="close-room-title" aria-describedby="close-room-description">
       <form method="dialog">
         <h2 id="close-room-title">Đóng phòng chơi?</h2>
@@ -721,7 +706,7 @@ export function Teacher({ view, connected, connection, action, operation, action
     <dialog ref={finishEarlyDialog} className="close-room-dialog" aria-labelledby="finish-early-title">
       <form method="dialog">
         <h2 id="finish-early-title">Kết thúc trò chơi?</h2>
-        <p>Các câu hỏi còn lại sẽ được bỏ qua. Kết quả đã hoàn thành vẫn được giữ nguyên.</p>
+        <p>Các câu còn lại sẽ được bỏ qua. {solo ? 'Bé giữ' : 'Các bé giữ'} số sao đã có và vẫn ở trong phòng.</p>
         <div className="create-actions">
           <button className="button secondary" autoFocus>Tiếp tục chơi</button>
           <button type="button" className="button primary" disabled={block || !canFinishEarly} onClick={() => {
@@ -731,9 +716,18 @@ export function Teacher({ view, connected, connection, action, operation, action
         </div>
       </form>
     </dialog>
-    <TeacherGameplayLayout {...{ roster, liveRound }} pointer={pointerTool} speaking={pauseButton} pronunciation={pronunciation || null} finishEarly={finishEarlyButton}
+    {isDemo && <DemoRoomGuide view={view} />}
+    <TeacherGameplayLayout {...{ roster, liveRound }} pointer={room.spaceOpen ? null : pointerTool} speaking={pauseButton} pronunciation={pronunciation || null} finishEarly={finishEarlyButton}
       stage={quick.stage} scope={quick.scope}>
-        {finished && !race ? <>
+        {room.spaceOpen ? <>
+          <section ref={teachingStage} className="panel space-watch" aria-labelledby="teacher-stage-title" data-live-pointer={pointerOn || undefined}>
+            <h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Không gian của bé</h2>
+            <Suspense fallback={<LoadingState variant="page">Đang mở màn hình của bé…</LoadingState>}>
+              <SpaceMonitor seats={view.seats ?? []} places={places} watched={watching} onWatch={setChosenKid} pointing={pointerOn} pointerTool={pointerTool} calm={Boolean(room.appearance?.reduceMotion)} />
+            </Suspense>
+          </section>
+          {lobby && lobbyActions}
+        </> : finished && !race ? <>
           <section className="panel teacher-finished">
             <span className="teacher-emblem"><Icon name="check" size={28} /></span>
             <div>
@@ -741,10 +735,8 @@ export function Teacher({ view, connected, connection, action, operation, action
               <p>{solo ? 'Bé' : 'Các bé'} vẫn ở trong phòng. Cô có thể chơi lại hoặc chọn trò tiếp theo.</p>
             </div>
           </section>
-          {relay && <RelayBoard relay={relay} imageRoot={imageRoot} />}
           {view.report?.wheel ? <LuckyWheelSummary summary={view.report.wheel} />
             : view.report && <ClassReport report={view.report} gameId={room.gameId} lessonName={lessonName} solo={solo} />}
-          {relay && players.length > 0 && <RelayReport players={players} names={names} />}
         </> : <div className="teacher-grid">
           <section ref={teachingStage} className="panel teacher-main" aria-labelledby="teacher-stage-title" data-live-pointer={pointerOn || undefined}
             data-centered-choice={liveRound && centeredChoiceModes.includes(room.mode) || undefined}>
@@ -757,24 +749,15 @@ export function Teacher({ view, connected, connection, action, operation, action
               <div className="teacher-lobby-guide">
                 <span className="teacher-emblem"><Icon name={players.length ? 'users' : 'link'} size={25} /></span>
                 <div>
-                  <h3>{players.length >= (room.mode === 'RELAY' ? 2 : 1) ? 'Sẵn sàng bắt đầu' : players.length ? 'Chờ thêm học sinh' : 'Gửi link qua Google Meet'}</h3>
+                  <h3>{players.length ? 'Sẵn sàng bắt đầu' : 'Gửi link qua Google Meet'}</h3>
                   <p>{players.length >= (room.capacity ?? 6) ? (solo ? 'Bé đã vào phòng.' : 'Phòng đã đủ bé.') + ' Cô bấm Bắt đầu khi sẵn sàng nhé!'
                     : players.length ? 'Cô vẫn có thể mời thêm bé qua Meet.'
                     : `Dán link vào phần trò chuyện của Meet. ${solo ? 'Bé' : 'Các bé'} ${view.seats ? 'bấm vào nhân vật của mình' : 'chọn nhân vật'} để vào phòng.`}</p>
                   <Invite code={room.code} primary={players.length === 0} label="Sao chép link mời" />
                 </div>
               </div>
-              <RoomSeats seats={view.seats} block={block} choose={() => setChoosingSeats(true)} />
-              {room.mode === 'RELAY' && players.length === 1 &&
-                <p role="status">Cần thêm một bé để bắt đầu tiếp sức.</p>}
-              <TeacherRoundActions><div className="teacher-actions lobby-game-actions">
-                {players.length >= (room.mode === 'RELAY' ? 2 : 1) && <button type="button" className="button primary" disabled={block} onClick={start}>
-                  {pendingCommand === 'START' ? 'Đang bắt đầu…' : 'Bắt đầu'} <Icon name="arrow" />
-                </button>}
-                <SpaceSwitch {...{ room, block, operation, action }} seats={view.seats} />
-                <RoomGamePicker room={room} lessonName={lessonName} action={action}
-                  blocked={block} pending={operation?.endpoint === 'game'} />
-              </div></TeacherRoundActions>
+              {seating && <RoomSeats seats={view.seats} block={block} choose={() => setChoosingSeats(true)} />}
+              {lobbyActions}
             </> : intro ? <>
               <div className="teacher-round-meta"><h2 id="teacher-stage-title" ref={stageTitle} tabIndex={-1}>Giới thiệu từ</h2></div>
               {board ?? <div data-pointer-board="board"><IntroCard card={intro} imageRoot={imageRoot} teacher solo={solo} /></div>}
@@ -800,8 +783,7 @@ export function Teacher({ view, connected, connection, action, operation, action
               : mystery ? <MysteryRound key={round.attemptId} round={round} total={total} imageRoot={imageRoot}
               motion={liveMystery} pointing={pointerEnabled} titleRef={stageTitle} connected={connected} blocked={block} command={command}
               pupils={players.map((player, index) => ({ id: player.id, name: names[index] }))} />
-              : relay ? <RelayTeacherRound view={view} imageRoot={imageRoot} stageTitle={stageTitle}
-              stage={<RoundStage />} board={board} /> : <>
+              : <>
               <TeacherGameHeader title={game?.title ?? 'Nông trại'} number={round.number} total={total}>
                 <RoundStage />
 
@@ -830,14 +812,12 @@ export function Teacher({ view, connected, connection, action, operation, action
             <button type="button" className="button primary" disabled={block || !players.length} onClick={() => command(replay)}>
               <Icon name="retry" /> Chơi lại
             </button>
-            <SpaceSwitch {...{ room, block, operation, action }} seats={view.seats} />
+            <SpaceSwitch {...{ room, block, operation, action }} seats={view.seats} choose={seating ? () => setChoosingSeats(true) : undefined} />
             <RoomGamePicker room={room} lessonName={lessonName} finished action={action} blocked={block} pending={operation?.endpoint === 'game'} />
           </div> : adventure && !lobby && !intro
             ? <Suspense>
               <AdventureControls view={view} command={command} reveal={advanceRound} blocked={block} />
             </Suspense>
-            : liveRound && relay
-            ? <RelayTeacherControls view={view} blocked={block} pendingCommand={pendingCommand} command={command} />
             : controls}
         </TeacherRoundActions>
         <RoomGameHistory games={view.pastGames} />

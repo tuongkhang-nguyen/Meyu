@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { pictureAction, cardAction, pickGame } from './editor.js'
-import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, retryRound } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const weather = [
   { word: 'sunny', meaning: 'Có nắng', picture: '☀️' },
@@ -65,7 +66,7 @@ function trackRoom(page) {
 test('a stale editor preserves its draft on save and room creation', async ({ page, baseURL }) => {
   await page.goto('/lessons')
   await expect(page.getByRole('button', { name: 'Bài học mới' })).toBeEnabled()
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const draft = { name: 'Revision test', note: '', cards: [
     { word: 'duck', picture: { kind: 'ANIMAL', value: 'a2' } },
     { word: 'cow', picture: { kind: 'ANIMAL', value: 'a3' } },
@@ -179,41 +180,16 @@ test('Weather drafts, preview and uploaded pictures carry through a real three-c
     ]
     for (const [path, data] of teacherActions) {
       const response = await child.request.post(new URL(path, baseURL).href, {
-        headers: { Origin: baseURL }, data,
+        headers: apiHeaders(baseURL), data,
       })
       expect(response.status(), path).toBe(403)
     }
     expect((await child.request.get(baseURL + replacement)).status()).toBe(403)
     await teacher.getByRole('button', { name: 'Bắt đầu' }).click()
     await expect(teacher.getByRole('heading', { name: weather[1].prompt })).toBeVisible()
-    await openTeacherMenu(teacher)
-    const promptSwitch = teacher.getByRole('switch', { name: 'Hiện câu đọc trên màn bé' })
     const childPrompt = child.locator('.child-prompt [lang="en"]')
-    await expect(promptSwitch).toBeChecked()
     await expect(childPrompt).toHaveText(weather[1].prompt)
-    let releaseSettings
-    const settingsHeld = new Promise(resolve => { releaseSettings = resolve })
-    await teacher.route('**/settings', async route => {
-      await settingsHeld
-      await route.continue()
-    }, { times: 1 })
-    try {
-      await promptSwitch.uncheck()
-      await expect(promptSwitch).not.toBeChecked()
-      await expect(promptSwitch).toBeDisabled()
-      await expect(childPrompt).toHaveText(weather[1].prompt)
-    } finally {
-      releaseSettings()
-    }
-    await expect(childPrompt).toHaveCount(0)
     await expect(child.getByRole('button', { name: 'Nghe câu đọc' })).toBeEnabled()
-    await teacher.route('**/settings', route => route.abort('failed'), { times: 1 })
-    await promptSwitch.click()
-    await expect(teacher.getByRole('alert')).toContainText('Chưa nhận được xác nhận')
-    await expect(promptSwitch).not.toBeChecked()
-    await expect(childPrompt).toHaveCount(0)
-    await promptSwitch.check()
-    await expect(childPrompt).toHaveText(weather[1].prompt)
     await expect(child.locator('.option-grid button.animal-button')).toHaveCount(2)
     const first = await (await child.request.get(roomApi)).json()
     for (const field of ['prompt', 'answer', 'answerWord', 'answerMeaning', 'answerPrompt', 'answerPicture',

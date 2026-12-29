@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 function demo(page) {
   const button = name => page.getByRole('button', { name, exact: true })
@@ -23,9 +24,9 @@ test('every catalog game has both interactive views without room or session requ
   const { open, child, teacher, button } = demo(page)
   await page.goto('/lessons?view=games')
   const links = page.locator('.workspace-game-grid a[href*="view=games"][href*="game="]')
-  await expect(links).toHaveCount(11)
+  await expect(links).toHaveCount(10)
   const modes = await links.evaluateAll(anchors => anchors.map(anchor => new URL(anchor.href).searchParams.get('game')))
-  expect(new Set(modes).size).toBe(11)
+  expect(new Set(modes).size).toBe(10)
   for (const mode of modes) {
     await open(mode)
     await child()
@@ -100,7 +101,7 @@ test('shared choice demos preserve answers between views and can finish and rest
   await expect(page.locator('.choice-feedback.right')).toBeVisible()
 })
 
-test('letters and relay reuse their live controls and feedback', async ({ page }) => {
+test('letters reuse their live controls and feedback', async ({ page }) => {
   const { open, child, teacher, button } = demo(page)
   await open('MISSING_LETTERS')
   await button('P').click()
@@ -110,19 +111,6 @@ test('letters and relay reuse their live controls and feedback', async ({ page }
   await expect(page.getByText('Great job!', { exact: true })).toBeVisible()
   await page.getByLabel('Độ khó').selectOption('HARD')
   await expect(page.locator('.letter-blank')).toHaveCount(3)
-
-  await open('RELAY')
-  await button('Hình 2').click()
-  await expect(page.getByText('Thử một hình khác nhé!')).toBeVisible()
-  await button('Hình 1').click()
-  await teacher()
-  await button('Trao lượt').click()
-  await child()
-  await button('Đặt cạnh apple').click()
-  await teacher()
-  await expect(page.getByText('Hai bé đã hoàn thành lượt.')).toBeVisible()
-  await button('Lượt tiếp theo').click()
-  await expect(page.getByText('Lượt 2/3', { exact: false })).toBeVisible()
 })
 
 test('mystery, find and wheel share the teacher and pupil stages', async ({ page }) => {
@@ -255,7 +243,7 @@ test('preview stops speech and its reveal timer when leaving the active view', a
 })
 
 test('catalog edit and delete actions keep the list open while the card opens the curriculum', async ({ page, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   expect((await page.request.post('/api/curricula', { headers, data: {
     revision: 0, info: { fields: { curriculum_code: 'edit-list', title: 'Giáo trình thử' } }, tables: {},

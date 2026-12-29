@@ -211,6 +211,8 @@ npm run dev
 
 Mở [http://127.0.0.1:5173](http://127.0.0.1:5173). Backend mặc định lắng nghe ở cổng `8080`. Có thể đặt `QUEST_DATA_DIR` trước khi chạy backend để chọn thư mục dữ liệu riêng. `QUEST_LOCAL_DEVELOPMENT=true` cho phép mở phiên giáo viên không cần mã khi backend chỉ lắng nghe trên loopback. Với môi trường triển khai, cấu hình `TEACHER_ACCESS_CODE` và `QUEST_PUBLIC_ORIGIN` theo [hướng dẫn Render](hosting/meyu-deployment.md).
 
+Đặt `QUEST_DEMO_ENABLED=true` để mở [bản dùng thử](docs/demo-site.md) tại `/demo`, có dữ liệu mẫu riêng và không cần mã giáo viên.
+
 | Kiểm tra | Lệnh |
 | --- | --- |
 | Backend, từ `backend/` | `./mvnw test` hoặc `.\mvnw.cmd test` trên Windows |

@@ -1,3 +1,4 @@
+import { base } from '../base.js'
 import { useEffect, useRef, useState } from 'react'
 import { createKid } from './kid-state.js'
 import { actionErrorMessage, fetchJson } from '../room.js'
@@ -13,7 +14,7 @@ const teacherSource = {
 
 // Trong phòng học, bé chỉ đọc và lưu được đồ của chính mình.
 export const roomSource = code => {
-  const own = '/api/rooms/' + code + '/my-space'
+  const own = base + '/api/rooms/' + code + '/my-space'
   return { list: async signal => [await fetchJson(own, undefined, signal, undefined, { expected: isPupil })], one: () => own, save: () => own }
 }
 

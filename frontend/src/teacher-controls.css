@@ -139,3 +139,44 @@
   .adaptive-teacher-workspace .teacher-control-panel > .teacher-control-actions:empty { display: none; }
   .adaptive-teacher-workspace .teacher-control-panel > .teacher-control-secondary { order: 3; padding: 0; border: 0; background: none; }
 }
+
+/* Short laptop screens: the whole classroom must fit without scrolling the page. */
+@media (min-width: 981px) and (max-height: 820px) {
+  .teacher-page:has(.adaptive-teacher-workspace) { padding-block: 8px; }
+  .adaptive-teacher-workspace .roster-heading { flex-wrap: nowrap; padding: 7px 12px; }
+  .adaptive-teacher-workspace .roster-heading h2 { min-inline-size: 0; font-size: var(--text-sm); }
+  .adaptive-teacher-workspace .roster-count { flex: none; white-space: nowrap; }
+  .adaptive-teacher-workspace .roster li { padding-block: 5px; }
+  .adaptive-teacher-workspace .roster:not([data-wheel]) li[data-letter-preview] > .roster-player { flex: 1 1 0; min-inline-size: 0; }
+  .adaptive-teacher-workspace .teacher-control-heading { flex-wrap: nowrap; padding-block-end: var(--space-1); }
+  /* The page header already names the game and the question number. */
+  .adaptive-teacher-workspace .teacher-synced-board .find-game-header { display: none; }
+  .adaptive-teacher-workspace .teacher-synced-board .teaching-board:has(.find-round) { padding-block: .4rem; }
+  .teacher-page .adaptive-teacher-workspace .teacher-synced-board :is(.find-question, .find-question button) { min-block-size: 44px; }
+  .teacher-page .adaptive-teacher-workspace .teacher-synced-board .find-feedback { min-block-size: 1.6em; }
+  .adaptive-teacher-workspace .teacher-control-panel .teacher-control-tools {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr)); gap: var(--space-1);
+  }
+  .adaptive-teacher-workspace .teacher-control-tools h3,
+  .adaptive-teacher-workspace .teacher-control-tools .teacher-quick-label small { display: none; }
+  .adaptive-teacher-workspace .teacher-control-panel .teacher-control-tools > .button,
+  .adaptive-teacher-workspace .teacher-control-panel .teacher-quick-audio > .button {
+    flex-direction: column; justify-content: center; gap: 3px; block-size: 100%; min-block-size: 3.75rem;
+    padding: 5px 3px; text-align: center; font-size: var(--text-xs); line-height: 1.2;
+  }
+  .adaptive-teacher-workspace .teacher-synced-board .teaching-board .picture-clue :is(.choice-image, .vocabulary-animal) {
+    inline-size: clamp(80px, 17dvh, 184px); block-size: clamp(80px, 17dvh, 184px);
+  }
+  .adaptive-teacher-workspace .teacher-synced-board .teaching-board .option-grid .animal-button[data-text-answer] { min-height: 0; min-block-size: 84px; }
+  .adaptive-teacher-workspace .teacher-synced-board .teaching-board .option-grid [data-text-answer] .choice-word { margin-block: .5rem; padding-inline: 1.6rem; }
+}
+
+/* The shared picture scene shrinks with the window so its objects stay beside the controls. */
+@media (min-width: 981px) {
+  .adaptive-teacher-workspace .teacher-synced-board .classroom-scene {
+    inline-size: min(100%, 58rem, max(19rem, calc((100dvh - 405px) * var(--classroom-ratio))));
+  }
+  .teacher-page.teacher-page .adaptive-teacher-workspace .teacher-synced-board .find-round .magic-objects {
+    block-size: min(calc(var(--playground-rows) * clamp(100px, 18cqw, 155px)), max(calc(var(--playground-rows) * 84px), calc(100dvh - 405px)));
+  }
+}

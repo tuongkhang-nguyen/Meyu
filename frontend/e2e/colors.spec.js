@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { pictureAction, backToLibrary } from './editor.js'
-import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound } from './room-entry.js'
+import { inviteLink, nameChild, nameTeacher, showAnswers, openTeacherMenu, retryRound, roomOptions, tryOut } from './room-entry.js'
 
 const right = 'Đúng rồi!'
 const wrong = 'Cố lên, mình thử tiếp nhé!'
@@ -69,6 +69,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await colors.getByRole('textbox', { name: 'Tên giáo viên' }).fill('Mai Phương')
     await expect(colors.getByRole('combobox', { name: 'Kiểu chơi' })).toHaveValue('LISTEN_PICTURE')
     await expect(colors.getByRole('combobox', { name: 'Phương án mỗi vòng' })).toHaveValue('2')
+    await tryOut(colors)
     await colors.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     await expect(teacher.getByRole('heading', { name: 'Soạn bài', exact: true })).toBeVisible()
     const validation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
@@ -318,7 +319,7 @@ test('Colors confirms choices without grading them until the teacher reveals', a
     await colors.getByRole('button', { name: 'Tạo phòng', exact: true }).click()
     await expect(colors.getByRole('textbox', { name: 'Tên giáo viên' })).toHaveValue('Mai Phương')
     await colors.getByRole('combobox', { name: 'Phương án mỗi vòng' }).selectOption('3')
-    await colors.getByRole('checkbox', { name: 'Giới thiệu từ trước khi chơi' }).uncheck()
+    await roomOptions(colors, { intro: false, autoReveal: false })
     await colors.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const nextInvite = await inviteLink(teacher)
     expect(nextInvite).not.toBe(invite)

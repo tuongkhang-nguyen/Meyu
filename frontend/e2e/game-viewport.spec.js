@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
 import { lessonGameGroups } from '../src/lesson.js'
+import { apiHeaders } from './storage-generation.js'
 
 const desktop = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080]]
 const compact = [[768, 900], [360, 740], [740, 360], [1024, 576]]
-const childStage = '.teaching-board > :is(.play-board, .find-round, .mystery-round, .wheel-workspace)'
+const childStage = '.teaching-board > :is(.play-board, .find-round, .mystery-round, .wheel-workspace, .sentence-round)'
 const layout = expect.configure({ soft: true, timeout: 2500 })
 
 test('live stages fit teacher and pupil viewports for every registered game', async ({ page: teacher, browser, baseURL }) => {
   test.setTimeout(300_000)
-  let child, friend
-  const headers = { Origin: baseURL }
+  let child
+  const headers = apiHeaders(baseURL)
   async function post(path, data) {
     const response = await teacher.request.post(path, { headers, data })
     expect(response.ok(), await response.text()).toBe(true)
@@ -69,16 +70,15 @@ test('live stages fit teacher and pupil viewports for every registered game', as
     const lesson = await post('/api/lessons', { name: 'School objects', cards })
     const ten = await post('/api/lessons', { name: 'Ten objects', cards: cards.slice(0, 10) })
     const variants = ['FARM', ...lessonGameGroups.flatMap(group => group.modes)].map(mode => ({ mode }))
-    const findVariants = [4, 6, 8, 10, 12].map(count => ({ mode: 'FIND_OBJECTS', count }))
+    const findVariants = [4, 6].map(count => ({ mode: 'FIND_OBJECTS', count }))
     const requestedMode = process.env.QUEST_VIEWPORT_MODE
-    const scenarios = [...variants, ...findVariants].filter(({ mode }) => !requestedMode || requestedMode === mode)
+    const scenarios = [...variants, ...findVariants].filter(({ mode }) => !requestedMode || requestedMode.split(',').includes(mode))
     expect(scenarios.length).toBeGreaterThan(0)
     for (const { mode, count } of scenarios) {
       const label = count ? mode + ' ' + count : mode
       await test.step(label, async () => {
-        await Promise.all([child?.close(), friend?.close()])
+        await child?.close()
         child = await browser.newPage()
-        friend = mode === 'RELAY' ? await browser.newPage() : null
         await Promise.all([teacher.setViewportSize({ width: 1280, height: 720 }), child.setViewportSize({ width: 1280, height: 720 })])
         const lessonId = count === 10 ? ten.id : lesson.id
         const created = mode === 'FARM' ? await post('/api/rooms', { mode, teacherName: 'Mai' })
@@ -93,11 +93,15 @@ test('live stages fit teacher and pupil viewports for every registered game', as
         const state = async () => (await (await teacher.request.get(api)).json())
         await teacher.goto('/teacher/' + code)
         await join(child, code, 'An', 'Thỏ')
-        if (mode === 'RELAY') await join(friend, code, 'Bảo', 'Gà con')
         await expect(teacher.getByRole('region', { name: 'Phòng chờ' })).toBeInViewport()
         await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
-        await expect(teacher.locator('.teacher-main .teacher-game-header')).toBeVisible()
-        await expect(child.locator(childStage)).toBeVisible()
+        // Word Race draws its own track, without the shared question header and board.
+        const race = mode.startsWith('WORD_RACE')
+        if (race) await expect.poll(async () => (await state()).room.state).not.toBe('LOBBY')
+        else {
+          await expect(teacher.locator('.teacher-main .teacher-game-header')).toBeVisible()
+          await expect(child.locator(childStage)).toBeVisible()
+        }
         if (count || mode === 'GUESS_PICTURE') {
           const start = teacher.getByRole('button', { name: 'Bắt đầu câu hỏi', exact: true })
           await layout(start, label + ' ready action').toBeInViewport()
@@ -117,8 +121,8 @@ test('live stages fit teacher and pupil viewports for every registered game', as
             await checkScene(teacher, label + ' teacher ' + width, false)
             await checkScene(child, label + ' pupil ' + width, true)
           }
-          if (fits) {
-            await layout(teacher.getByRole('region', { name: /Điều khiển (câu hiện tại|lượt tiếp sức|vòng quay)/ }), label + ' actions ' + width).toBeInViewport({ ratio: 1 })
+          if (fits && !race) {
+            await layout(teacher.getByRole('region', { name: /Điều khiển (câu hiện tại|vòng quay)/ }), label + ' actions ' + width).toBeInViewport({ ratio: 1 })
             await layout(child.locator(childStage), label + ' full pupil stage ' + width).toBeInViewport({ ratio: 1 })
           }
         }
@@ -133,6 +137,6 @@ test('live stages fit teacher and pupil viewports for every registered game', as
       })
     }
   } finally {
-    await Promise.all([child?.close(), friend?.close()])
+    await child?.close()
   }
 })

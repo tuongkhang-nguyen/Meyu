@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createFarmRoom, inviteLink, nameChild } from './room-entry.js'
 import { BRAND_FAVICON, BRAND_ICON, BRAND_NAME, BRAND_TOUCH_ICON } from '../src/brand.js'
+import { apiHeaders } from './storage-generation.js'
 
 const mascotAlt = 'Bạn đồng hành của ' + BRAND_NAME
 
@@ -135,7 +136,7 @@ test('game preview displays the guide only alongside the rules', async ({ page }
 })
 
 test('an unavailable expression falls back to default and two failed assets leave the greeting usable', async ({ page, request, baseURL }) => {
-  const room = await request.post('/api/rooms', { headers: { Origin: baseURL }, data: { teacherName: 'Mai' } })
+  const room = await request.post('/api/rooms', { headers: apiHeaders(baseURL), data: { teacherName: 'Mai' } })
   expect(room.ok()).toBe(true)
   const join = '/join/' + (await room.json()).room.code
   await page.route('**/mascots/waving.webp', route => route.fulfill({ status: 404 }))

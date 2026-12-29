@@ -31,11 +31,11 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         this(mode, questions, cards, introCards, legacy, null, introCards);
     }
     enum Mode {
-        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE, SAY_IT, SENTENCE_FRAME, RELAY, MISSING_LETTERS,
+        FARM, LISTEN_PICTURE, PICTURE_WORD, MEANING_WORD, TRUE_FALSE, SAY_IT, SENTENCE_FRAME, MISSING_LETTERS,
         GUESS_PICTURE, FIND_OBJECTS, LUCKY_WHEEL, WORD_RACE;
 
         boolean usesPictures() {
-            return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE || this == SAY_IT || this == RELAY
+            return this == LISTEN_PICTURE || this == PICTURE_WORD || this == TRUE_FALSE || this == SAY_IT
                 || this == GUESS_PICTURE || this == FIND_OBJECTS || this == WORD_RACE;
         }
 
@@ -43,7 +43,6 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
             return switch (this) {
                 case SAY_IT, MISSING_LETTERS, GUESS_PICTURE -> 1;
                 case TRUE_FALSE, FIND_OBJECTS, LUCKY_WHEEL, WORD_RACE -> 2;
-                case RELAY -> 4;
                 default -> choiceCount;
             };
         }
@@ -122,7 +121,7 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
             return FARM;
         }
         if (mode == Mode.MISSING_LETTERS || mode == Mode.GUESS_PICTURE || mode == Mode.FIND_OBJECTS || mode == Mode.LUCKY_WHEEL) throw new RoomError(BAD_REQUEST, "INVALID_GAME_SETTINGS");
-        int choiceCount = mode == Mode.RELAY ? 2 : 3;
+        int choiceCount = 3;
         int minimumCards = mode.minimumCards(choiceCount);
         if (minimumCards < 3 && (entries == null || entries.size() < minimumCards)) {
             throw new RoomError(BAD_REQUEST, "NOT_ENOUGH_CARDS");
@@ -164,13 +163,6 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         if (mode == Mode.SAY_IT || mode == Mode.GUESS_PICTURE || mode == Mode.FIND_OBJECTS || mode == Mode.LUCKY_WHEEL) {
             return new GameDeck(mode, cards.stream().map(card -> mode == Mode.SAY_IT ? sayItQuestion(card) : mysteryQuestion(card)).toList(),
                 List.copyOf(cards), List.copyOf(cards), legacy);
-        }
-        if (mode == Mode.RELAY) {
-            List<Lesson.Card> targets = List.copyOf(cards.subList(2, cards.size()));
-            var terms = termsFor(targets);
-            return new GameDeck(mode,
-                terms.stream().map(term -> question(mode, 2, terms, term, false)).toList(),
-                targets, List.copyOf(cards), legacy);
         }
         var terms = termsFor(cards);
         if (legacy) {
@@ -347,7 +339,7 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         var pictures = new HashMap<String, Lesson.Picture>();
         var listenWords = new HashMap<String, String>();
         for (Term option : options) {
-            if (mode == Mode.LISTEN_PICTURE || mode == Mode.RELAY) {
+            if (mode == Mode.LISTEN_PICTURE) {
                 pictures.put(option.id(), option.card().picture());
                 listenWords.put(option.id(), option.card().word());
                 if (legacy) {
@@ -370,9 +362,6 @@ record GameDeck(GameDeck.Mode mode, List<GameDeck.Question> questions, List<Less
         }
         String prompt = (mode == Mode.LISTEN_PICTURE || mode == Mode.SENTENCE_FRAME) && answerPrompt != null
             ? answerPrompt : card.word();
-        if (mode == Mode.RELAY) {
-            prompt = "Find “" + card.word() + "”.";
-        }
         Lesson.Picture cluePicture = mode == Mode.PICTURE_WORD || mode == Mode.WORD_RACE ? card.picture() : null;
         if (legacy && cluePicture != null) {
             clue = cluePicture.value();

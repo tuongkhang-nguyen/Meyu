@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 const id = 'ab123456-0000-4000-8000-000000000024'
 test('saved lesson deep link goes directly to room setup; advanced options remain available', async ({ page, baseURL }) => {
-  expect((await page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })).ok()).toBeTruthy()
+  expect((await page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })).ok()).toBeTruthy()
   await page.route('**/api/lessons/' + id, route => route.fulfill({ json: { id, revision: 1, draft: { name: 'Workflow demo', note: '', cards: [
     { word: 'cat', meaning: 'mèo', picture: { kind: 'EMOJI', value: '🐱' } },
     { word: 'dog', meaning: 'chó', picture: { kind: 'EMOJI', value: '🐶' } },

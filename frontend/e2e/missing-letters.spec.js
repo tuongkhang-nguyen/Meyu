@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { pickGame } from './editor.js'
-import { inviteLink, nameChild, openTeacherMenu, expectGameplayInViewport } from './room-entry.js'
+import { inviteLink, nameChild, openTeacherMenu, expectGameplayInViewport, roomOptions } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const pictures = [['apple', '🍎'], ['ice-cream', '🍦'], ['banana', '🍌']]
 
 async function makeLesson(page, origin, name) {
-  const headers = { Origin: origin }
+  const headers = apiHeaders(origin)
   expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   const response = await page.request.post('/api/lessons', { headers, data: {
     name, cards: pictures.map(([word, value]) => ({ word, picture: { kind: 'EMOJI', value } })),
@@ -31,7 +32,7 @@ test('touch edits are immediate and the teacher grades, explains and replays in 
     await item.getByRole('combobox', { name: 'Kiểu chơi', exact: true }).selectOption('MISSING_LETTERS')
     await item.getByLabel('Mức độ').selectOption('NORMAL')
     await item.getByLabel('Số câu hỏi').selectOption('2')
-    await item.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    await roomOptions(item, { intro: false, autoReveal: false })
     await item.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')

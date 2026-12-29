@@ -18,8 +18,10 @@ const backendJar = process.env.QUEST_TEST_BACKEND_JAR ||
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.js',
   workers: 1,
   timeout: 60_000,
+  expect: { timeout: Number(process.env.QUEST_TEST_EXPECT_TIMEOUT ?? 5_000) },
   webServer: [
     {
       command: process.platform === 'win32'
@@ -37,6 +39,7 @@ export default defineConfig({
         QUEST_DATA_DIR: fileURLToPath(lessonData),
         SESSION_COOKIE_SECURE: 'false',
         ROOM_LIFETIME: '2h',
+        QUEST_DEMO_ENABLED: 'true',
       },
       timeout: 45_000,
     },

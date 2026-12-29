@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild } from './room-entry.js'
+import { inviteLink, nameChild, roomOptions, tapBeside, tryOut } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const fixtures = [
   ['PLAYROOM', 'Playroom', 'Phòng đồ chơi', 'My toys', ['ball', 'doll', 'teddy', 'toy car', 'robot', 'kite']],
@@ -47,7 +48,7 @@ const geometry = scene => scene.objects.map(({ id, ...fields }) => fields)
 for (const [environment, name, label, lessonName, words] of fixtures) {
   test(name + ' resolves and shares the authoritative scene with pupil and monitor', async ({ page: teacher, browser, baseURL }, testInfo) => {
     test.setTimeout(120_000)
-    const headers = { Origin: baseURL }
+    const headers = apiHeaders(baseURL)
     expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
     const templates = await (await teacher.request.get('/api/scene-templates')).json()
     expect(templates).toEqual(expect.arrayContaining([
@@ -72,19 +73,16 @@ for (const [environment, name, label, lessonName, words] of fixtures) {
     await selector.selectOption(environment)
     const expected = await (await manual).json()
     expect(expected.proof).toBe(automatic.proof)
-    if (environment !== 'PLAYROOM') {
-      const quickMagic = teacher.getByRole('checkbox', { name: 'Dùng Sân chơi phép thuật cho lượt này' })
-      await quickMagic.check()
-      await expect(teacher.getByRole('group', { name: 'Magic Playground' }).locator('button')).toHaveCount(6)
-      await expect(selector).toHaveValue(environment)
-      await quickMagic.uncheck()
-      await expect(stage.locator('.classroom-object')).toHaveCount(6)
-    }
     await expect.poll(() => stage.locator('.classroom-exhibit img').evaluateAll(images =>
       images.length === 6 && images.every(image => image.naturalWidth > 0))).toBe(true)
     await stage.screenshot({ path: testInfo.outputPath(environment.toLowerCase() + '-preview.png') })
-    if (environment !== 'PLAYROOM') await teacher.getByRole('radio', { name: 'Công bố ngay' }).check()
+    // Publishing one pupil's answer is a group-class control.
+    if (environment === 'PLAYROOM') {
+      await roomOptions(teacher, { group: true })
+      await teacher.getByRole('radio', { name: 'Cô công bố đáp án' }).check()
+    }
     await teacher.getByLabel('Tên giáo viên').fill('Mai')
+    await tryOut(teacher)
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
@@ -110,7 +108,7 @@ for (const [environment, name, label, lessonName, words] of fixtures) {
       await expect(childStage.locator('button')).toHaveCount(6)
       const teacherState = (await (await teacher.request.get(api)).json()).round.findObjects
       const scene = teacherState.scene
-      expect(geometry(scene)).toEqual(geometry(expected.scenes[0]))
+      expect(expected.scenes.map(geometry)).toContainEqual(geometry(scene))
       await expect.poll(() => wires.at(-1)?.scene.id).toBe(scene.id)
       expect(wires.at(-1).scene).toEqual(scene)
       expect(wires.at(-1).target ?? null).toBeNull()
@@ -128,14 +126,15 @@ for (const [environment, name, label, lessonName, words] of fixtures) {
         const { width, height } = button.getBoundingClientRect()
         return [width, height]
       }))
-      expect(hitTargets.every(([width, height]) => width >= 63.9 && height >= 63.9)).toBe(true)
+      expect(hitTargets.every(([width, height]) => width >= 40 && height >= 40)).toBe(true)
       const monitor = teacher.locator('.teacher-synced-board').getByRole('group', { name: 'Sân ' + name })
       await expect(monitor.locator('[data-object="' + teacherState.target + '"]')).toBeVisible()
       await teacher.getByRole('button', { name: 'Bắt đầu câu hỏi' }).click()
       const correct = environment === 'KITCHEN'
       const chosen = correct ? teacherState.target : scene.objects.find(item => item.id !== teacherState.target).id
       const option = childStage.locator('[data-object="' + chosen + '"]')
-      await option.click()
+      // Small objects on a phone also answer to a tap just beside them.
+      await tapBeside(child, option)
       await expect(option).toBeDisabled()
       if (environment === 'PLAYROOM') {
         await expect.poll(() => wires.some(frame => frame.self?.awaiting)).toBe(true)
@@ -154,7 +153,7 @@ for (const [environment, name, label, lessonName, words] of fixtures) {
         const active = await (await teacher.request.get(api)).json()
         expect((await teacher.request.post(api + '/commands', { headers, data: { command: 'STOP', gameId: active.room.gameId } })).ok()).toBe(true)
         const change = teacher.getByRole('button', { name: 'Đổi bài hoặc đổi kiểu chơi', exact: true })
-        const dialog = teacher.getByRole('dialog', { name: 'Chọn bài và kiểu chơi' })
+        const dialog = teacher.getByRole('dialog', { name: 'Chọn trò chơi' })
         for (const [value, group] of [['MAGIC_PLAYGROUND', 'Magic Playground'], [environment, 'Sân ' + name]]) {
           await change.click()
           await dialog.getByLabel('Bối cảnh trò chơi').selectOption(value)

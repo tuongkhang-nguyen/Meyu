@@ -1,3 +1,4 @@
+import { base } from '../base.js'
 import React, { useEffect, useId, useState } from 'react'
 import { QuestMascot } from '../mascot.jsx'
 import { RewardMedal } from '../reward-art.jsx'
@@ -128,9 +129,9 @@ export function RaceGameplay({ view, connected, choose, pendingChoice, liveRevea
           <div><dt>Sao game</dt><dd>{rewards?.gameStars ?? 0}</dd></div>
           <div><dt>Combo cao nhất</dt><dd>×{rewards?.highestCombo ?? 0}</dd></div>
         </dl> : <RaceQuestion key={round.attemptId} {...{ type, round, selected, revealed, choose }}
-          imageRoot={`/api/rooms/${room.code}/images/`} answer={view.answer} revealedText={race.revealedText}
+          imageRoot={`${base}/api/rooms/${room.code}/images/`} answer={view.answer} revealedText={race.revealedText}
           teacherPrompt={teacher && type === 'LISTEN_PICTURE' ? view.prompt : undefined}
-          listeningUrl={choose && type === 'LISTEN_PICTURE' ? `/api/rooms/${room.code}/word-race/audio/${room.gameId}/${round.attemptId}` : undefined}
+          listeningUrl={choose && type === 'LISTEN_PICTURE' ? `${base}/api/rooms/${room.code}/word-race/audio/${room.gameId}/${round.attemptId}` : undefined}
           onListeningChange={setListening}
           blocked={!connected || Boolean(countdown && countdown !== 'go') || room.teacherSpeaking || Boolean(pendingChoice)} />}
       </section>

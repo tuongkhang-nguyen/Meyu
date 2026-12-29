@@ -2,7 +2,6 @@ import React from 'react'
 import { Animal, Farm, Garden, Icon, participantName, Stars } from './art.jsx'
 import { RewardSummary } from './rewards.jsx'
 import { Picture } from './play.jsx'
-import { RelayBoard } from './relay.jsx'
 import { LuckyWheelSummary } from './lucky-wheel.jsx'
 
 function MissedQuestions({ questions, room }) {
@@ -32,7 +31,7 @@ function MissedQuestions({ questions, room }) {
 }
 
 export function ChildResults({ view, animate, onLobby }) {
-  const { room, avatar, result, relay } = view
+  const { room, avatar, result } = view
   const garden = room.mode !== 'FARM'
   return <section className={'finished child-page' + (animate ? ' finish-live' : '')}>
     <div className="finish-hero">
@@ -48,9 +47,6 @@ export function ChildResults({ view, animate, onLobby }) {
         <h1>Cả lớp đã học xong!</h1>
         <RewardSummary rewards={view.rewards} detailsOnly
           completed={(view.rewards?.evaluated ?? 0) + (result?.wheel?.counts?.completed ?? 0)} />
-        {relay && <div className="relay-finished-board">
-          <RelayBoard relay={relay} imageRoot={'/api/rooms/' + room.code + '/images/'} />
-        </div>}
         <button type="button" className="button primary finish-return" onClick={onLobby}><Icon name="arrow" /> Về phòng chờ</button>
         <p className="finished-wait">Con ở lại phòng nhé, cô có thể mở trò tiếp theo.</p>
       </div>

@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, expectGameplayInViewport } from './room-entry.js'
+import { inviteLink, nameChild, expectGameplayInViewport, roomOptions, tryOut } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('mystery board hides answer metadata and keeps its authoritative clues across reloads', async ({ page: teacher, browser, baseURL }, testInfo) => {
   const child = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const row = (fields, lessons = []) => ({ fields, lessons })
   try {
     expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
@@ -51,20 +52,9 @@ test('mystery board hides answer metadata and keeps its authoritative clues acro
     await teacher.getByText('Nói đáp án', { exact: true }).click()
     await teacher.getByLabel('Lưới thông minh theo tỷ lệ ảnh').check()
     await expect(teacher.getByText('2 ảnh có nhiều khoảng trắng')).toBeVisible()
-    const format = teacher.getByRole('group', { name: 'Hình thức dạy' })
-    const solo = format.getByRole('radio', { name: 'Một cô – một bé' })
-    const group = format.getByRole('radio', { name: 'Lớp nhiều học sinh' })
-    await format.getByText('Một cô – một bé', { exact: true }).click()
-    await expect(solo).toBeChecked()
-    await solo.press('ArrowRight')
-    await expect(group).toBeChecked()
-    const cardPositions = () => format.locator('label').evaluateAll(cards =>
-      cards.map(card => Math.round(card.getBoundingClientRect().top)))
-    await expect.poll(async () => { const [first, second] = await cardPositions(); return second === first }).toBe(true)
+    await roomOptions(teacher, { group: true })
     await teacher.setViewportSize({ width: 360, height: 740 })
-    await expect.poll(async () => { const [first, second] = await cardPositions(); return second > first }).toBe(true)
-    await format.getByText('Một cô – một bé', { exact: true }).click()
-    await expect(solo).toBeChecked()
+    await roomOptions(teacher, { group: false })
     await teacher.setViewportSize({ width: 1280, height: 720 })
     await teacher.getByLabel('Tên giáo viên').fill('Mai')
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
@@ -183,7 +173,7 @@ test('mystery board hides answer metadata and keeps its authoritative clues acro
 })
 
 test('saved lessons skip missing pictures and cannot use placeholders to qualify', async ({ page, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   const draft = { name: 'Mystery Saved Lesson', cards: [{ word: 'apple' }, { word: 'banana' }] }
   const post = (url, data) => page.request.post(url, { headers, data })
@@ -203,6 +193,7 @@ test('saved lessons skip missing pictures and cannot use placeholders to qualify
   await expect(saved.getByRole('button', { name: '8 × 8', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(saved.getByLabel('Thời gian mở toàn bộ ảnh')).toHaveValue('30')
   await expect(saved.getByText('1 từ có ảnh để chơi. Bỏ qua 1 từ thiếu ảnh.')).toBeVisible()
+  await tryOut(saved)
   await saved.getByLabel('Tên giáo viên').fill('Mai')
   await expect(saved.getByRole('button', { name: 'Mở phòng', exact: true })).toBeDisabled()
   await saved.getByText('Nói đáp án', { exact: true }).click()
@@ -217,7 +208,7 @@ test('saved lessons skip missing pictures and cannot use placeholders to qualify
 test('auto mosaic pauses for one buzzer and restores the turn on reload', async ({ page: teacher, browser, baseURL }) => {
   const first = await browser.newPage({ viewport: { width: 360, height: 740 } })
   const second = await browser.newPage({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const post = (path, data) => teacher.request.post(path, { headers, data })
   try {
     expect((await post('/api/teacher-session', {})).ok()).toBe(true)
@@ -310,7 +301,7 @@ test('auto mosaic pauses for one buzzer and restores the turn on reload', async 
 
 test('typed choices and teacher hints appear only on the active turn', async ({ page: teacher, browser, baseURL }) => {
   const child = await browser.newPage({ viewport: { width: 360, height: 740 } })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const post = (path, data) => teacher.request.post(path, { headers, data })
   try {
     expect((await post('/api/teacher-session', {})).ok()).toBe(true)

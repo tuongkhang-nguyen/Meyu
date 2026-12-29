@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('the learning board changes on teacher commands and rewards stay by the mascot', async ({ page: teacher, browser, baseURL }) => {
   const pupil = await browser.newPage({ viewport: { width: 360, height: 760 } })
   try {
     const response = await teacher.request.post('/api/rooms', {
-      headers: { Origin: baseURL }, data: { teacherName: 'Mai', introduceWords: true },
+      headers: apiHeaders(baseURL), data: { teacherName: 'Mai', introduceWords: true },
     })
     expect(response.ok()).toBeTruthy()
     const { room } = await response.json()
     expect((await teacher.request.post('/api/rooms/' + room.code + '/settings', {
-      headers: { Origin: baseURL }, data: { showReadingPrompt: false },
+      headers: apiHeaders(baseURL), data: { showReadingPrompt: false },
     })).ok()).toBeTruthy()
     await teacher.goto('/teacher/' + room.code)
     await pupil.goto(baseURL + '/join/' + room.code)
@@ -99,7 +100,7 @@ test('preview stars launch by the mascot and reduced motion preserves the offici
 
 test('student gameplay fits the viewport and keeps the answer card and combo visible', async ({ page: teacher, browser, baseURL }, testInfo) => {
   const pupil = await browser.newPage({ viewport: { width: 390, height: 740 }, hasTouch: true })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const post = (path, data) => teacher.request.post(path, { headers, data })
   const cards = [['umbrella', 'Chiếc ô', '☂️'], ['apple', 'Quả táo', '🍎'], ['star', 'Ngôi sao', '⭐']]
     .map(([word, meaning, value]) => ({ word, meaning, readPrompt: 'Touch the ' + word + '.', picture: { kind: 'EMOJI', value } }))
@@ -164,7 +165,7 @@ test('student gameplay fits the viewport and keeps the answer card and combo vis
 
 test('shared results stay centered between the question and options across themes', async ({ page: teacher, browser, baseURL }) => {
   const pupil = await browser.newPage({ reducedMotion: 'reduce' })
-  const post = (url, data) => teacher.request.post(url, { headers: { Origin: baseURL }, data })
+  const post = (url, data) => teacher.request.post(url, { headers: apiHeaders(baseURL), data })
   const cards = [['apple', 'Táo', '🍎'], ['pear', 'Lê', '🍐'], ['star', 'Ngôi sao', '⭐']]
     .map(([word, meaning, value]) => ({ word, meaning, picture: { kind: 'EMOJI', value } }))
   try {

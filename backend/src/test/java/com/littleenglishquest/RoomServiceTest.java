@@ -993,7 +993,6 @@ class RoomServiceTest {
         rooms.join(code, "bao", "duck", "Bảo");
         var ready = (RoomView.Teacher) rooms.command(code, "teacher", START, null, null);
         var first = ready.round();
-        assertError("INVALID_STATE", () -> rooms.command(code, "teacher", FINISH_EARLY, null, null, null, null, gameId));
         assertThat(first.wheel().pupil()).isNull();
         assertError("WHEEL_PICK_PUPIL", () -> rooms.wheel(code, "teacher", gameId, first.roundId(), first.attemptId(), LuckyWheel.Action.SPIN, null, null, null));
         var assigned = (RoomView.Teacher) rooms.wheel(code, "teacher", gameId, first.roundId(), first.attemptId(), LuckyWheel.Action.ASSIGN,
@@ -1532,6 +1531,68 @@ class RoomServiceTest {
     }
 
     @Test
+    void roomExtendsItselfWhileSomeoneIsThereAndClosesWhenEmpty() {
+        var initial = ((RoomView.Teacher) rooms.create("teacher", FARM)).room();
+        var empty = ((RoomView.Teacher) rooms.create("teacher", FARM)).room();
+        String code = initial.code();
+        rooms.join(code, "child", "rabbit", "An");
+        rooms.socketPresence(code, "child", "socket", true);
+        clock.advance(Duration.ofMinutes(107));
+        rooms.tickRooms();
+        assertThat(((RoomView.Teacher) rooms.snapshot(code, "teacher")).room().expiresAt()).isEqualTo(initial.expiresAt());
+        clock.advance(Duration.ofMinutes(1));
+        rooms.tickRooms();
+        rooms.tickRooms();
+        var longer = ((RoomView.Teacher) rooms.snapshot(code, "teacher")).room();
+        assertThat(longer.expiresAt()).isEqualTo(initial.expiresAt().plus(Duration.ofHours(1)));
+        assertThat(longer.canExtend()).isTrue();
+        clock.advance(Duration.ofMinutes(13));
+        rooms.tickRooms();
+        assertThat(((RoomView.Ended) rooms.snapshot(empty.code(), "teacher")).reason()).isEqualTo("ROOM_EXPIRED");
+
+        // Polling counts as being there when the live connection is unavailable, up to the two-hour limit.
+        rooms.socketPresence(code, "child", "socket", false);
+        clock.advance(Duration.ofMinutes(47));
+        rooms.snapshot(code, "child");
+        rooms.tickRooms();
+        var longest = ((RoomView.Teacher) rooms.snapshot(code, "teacher")).room();
+        assertThat(longest.expiresAt()).isEqualTo(initial.expiresAt().plus(Duration.ofHours(2)));
+        assertThat(longest.canExtend()).isFalse();
+        rooms.socketPresence(code, "child", "socket", true);
+        clock.advance(Duration.ofHours(1).plusMinutes(12));
+        rooms.tickRooms();
+        assertThat(((RoomView.Ended) rooms.snapshot(code, "child")).reason()).isEqualTo("ROOM_EXPIRED");
+    }
+
+    @Test
+    void everyGameCanBeEndedEarlyIntoItsSummary() {
+        var cards = FARM.cards();
+        for (var mode : List.of(GameDeck.Mode.WORD_RACE, GameDeck.Mode.LUCKY_WHEEL, GameDeck.Mode.GUESS_PICTURE,
+                GameDeck.Mode.LISTEN_PICTURE, GameDeck.Mode.FARM)) {
+            for (boolean introduce : List.of(false, true)) {
+                var deck = mode == GameDeck.Mode.FARM ? FARM : GameDeck.build(mode, 2, cards, false);
+                if (mode == GameDeck.Mode.LUCKY_WHEEL) deck = deck.withWheelSettings(
+                    new LuckyWheel.Settings(LuckyWheel.Mode.WORD_CHALLENGE, LuckyWheel.Permission.BOTH, 4, true, false, null, ""));
+                var setup = new RoomService.GameSetup(deck, null, introduce, null, null, null, true);
+                var lobby = (RoomView.Teacher) rooms.create("teacher", setup, "Mai", false, false, WebsiteSettings.Look.defaults());
+                String code = lobby.room().code();
+                UUID game = lobby.room().gameId();
+                rooms.join(code, "child", "rabbit", "An");
+                if (mode != GameDeck.Mode.WORD_RACE) rooms.join(code, "second", "duck", "Bao");
+                rooms.command(code, "teacher", START, null, null);
+                clock.advance(Duration.ofSeconds(4));
+                var ended = (RoomView.Teacher) rooms.command(code, "teacher", FINISH_EARLY, null, null, null, null, game);
+                assertThat(ended.room().state()).as(mode + " " + introduce).isEqualTo(FINISHED);
+                assertThat(ended.room().gameId()).isEqualTo(game);
+                assertThat(((RoomView.Child) rooms.snapshot(code, "child")).room().state()).isEqualTo(FINISHED);
+                assertThat(ended.players()).allSatisfy(player -> assertThat(player.rewards().gameStars()).isZero());
+                assertThat(ended.report().completedRounds()).isZero();
+                rooms.command(code, "teacher", CLOSE, null, null, null, null, game);
+            }
+        }
+    }
+
+    @Test
     void screenPreviewIsPrivateAndTracksPlayerActivity() {
         var created = (RoomView.Teacher) rooms.create("teacher", FARM);
         String code = created.room().code();
@@ -1627,9 +1688,7 @@ class RoomServiceTest {
         var created = (RoomView.Teacher) rooms.create("teacher", FARM);
         String code = created.room().code();
         var retired = List.of(
-            GameDeck.build(GameDeck.Mode.SAY_IT, 0, FARM.cards(), false),
-            GameDeck.build(GameDeck.Mode.RELAY, 2, List.of(FARM.cards().get(0), FARM.cards().get(1), FARM.cards().get(2),
-                new Lesson.Card("horse", "Ngựa", new Lesson.Picture(Lesson.PictureKind.ANIMAL, "a7"), "")), false));
+            GameDeck.build(GameDeck.Mode.SAY_IT, 0, FARM.cards(), false));
         for (GameDeck deck : retired) {
             assertError("GAME_RETIRED", () -> rooms.create("teacher", deck));
             assertError("GAME_RETIRED", () -> rooms.changeGame(code, "teacher", created.room().gameId(),

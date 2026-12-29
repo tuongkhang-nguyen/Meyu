@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { pictureAction } from './editor.js'
-import { inviteLink, nameChild } from './room-entry.js'
+import { inviteLink, nameChild, roomOptions, tryOut } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const row = (fields, lessons = []) => ({ fields, lessons })
 const words = ['apple', 'banana', 'carrot', 'duck', 'eagle', 'flower', 'goat', 'hat', 'ice', 'jacket',
@@ -8,7 +9,7 @@ const words = ['apple', 'banana', 'carrot', 'duck', 'eagle', 'flower', 'goat', '
   'water', 'box', 'yellow', 'zebra', 'cloud', 'train', 'shell']
 
 async function studyData(page, baseURL, teaching = false, imageKey) {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const units = Array.from({ length: 16 }, (_, index) => row({
     unit_code: 'u' + (index + 1), unit_number: String(index + 1), title: index ? 'Chủ đề ' + (index + 1) : 'Khởi động',
     unit_type: index ? 'STANDARD' : 'STARTER', sort_order: String(index + 1), topic: index ? '' : 'Từ quen thuộc',
@@ -116,7 +117,7 @@ test('wide covers keep Unit menus clickable and teachers can save lessons withou
     brush.fillRect(0, 0, canvas.width, canvas.height)
     return canvas.toDataURL().split(',')[1]
   })
-  const upload = await page.request.post('/api/curricula/images', { headers: { Origin: baseURL }, multipart: {
+  const upload = await page.request.post('/api/curricula/images', { headers: apiHeaders(baseURL), multipart: {
     name: 'Ảnh bìa ngang', image: { name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(coverImage, 'base64') },
   } })
   expect(upload.ok()).toBe(true)
@@ -247,6 +248,7 @@ test('both teaching sources and an explicit game use the same room setup and ret
     await page.getByRole('button', { name: 'Chọn trò chơi', exact: true }).click()
     await page.getByRole('combobox', { name: 'Kiểu chơi' }).selectOption('MISSING_LETTERS')
     await page.getByLabel('Tên giáo viên').fill('Mai')
+    await tryOut(page)
     await page.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const invite = await inviteLink(page)
     const roomApi = invite.replace('/join/', '/api/rooms/')
@@ -266,7 +268,7 @@ test('both teaching sources and an explicit game use the same room setup and ret
     await page.getByRole('link', { name: /^Bài của Mai/ }).click()
     await expect(page.getByRole('combobox', { name: 'Kiểu chơi' })).toHaveValue('MISSING_LETTERS')
     await page.locator('.study-advanced-options > summary').click()
-    await page.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    await roomOptions(page, { intro: false, autoReveal: false })
     await page.getByRole('button', { name: /^Dùng phòng hiện tại/ }).click()
     await expect.poll(async () => (await (await page.request.get(roomApi)).json()).room.gameId).not.toBe(previous.room.gameId)
     const next = await (await page.request.get(roomApi)).json()

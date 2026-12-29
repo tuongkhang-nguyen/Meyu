@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('pupil controls have large touch targets, keyboard focus and recoverable offline guidance', async ({ page: teacher, browser, baseURL }) => {
   const child = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true })
   try {
-    const response = await teacher.request.post('/api/rooms', { headers: { Origin: baseURL }, data: { teacherName: 'Mai' } })
+    const response = await teacher.request.post('/api/rooms', { headers: apiHeaders(baseURL), data: { teacherName: 'Mai' } })
     expect(response.ok()).toBeTruthy()
     const { room } = await response.json()
     await teacher.goto('/teacher/' + room.code)

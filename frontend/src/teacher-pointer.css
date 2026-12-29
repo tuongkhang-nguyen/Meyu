@@ -12,3 +12,8 @@
 .teacher-pointer-pulse { position: absolute; inset: -11px auto auto -11px; width: 22px; height: 22px; border: 2px solid #e87712; border-radius: 50%; opacity: 0; }
 .teacher-pointer-toggle[aria-pressed="true"] { outline: 2px solid var(--brand); outline-offset: -2px; }
 [data-live-pointer] :is([data-pointer-board], [data-pointer-target]) { cursor: crosshair; }
+/* Món cô vừa chỉ trong không gian của bé. */
+[data-pointed] { outline: 5px solid #ef7d12 !important; outline-offset: 3px !important; z-index: 320 !important; animation: pointed .65s ease-in-out 4 alternate; }
+@keyframes pointed { to { outline-color: #ffd34d; box-shadow: 0 0 0 9px #ffd34d99; } }
+[data-reduce-motion] [data-pointed] { animation: none; }
+@media (prefers-reduced-motion: reduce) { [data-pointed] { animation: none; } }

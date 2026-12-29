@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const navigation = page => page.getByRole('navigation', { name: 'Điều hướng giáo viên' })
@@ -68,7 +69,7 @@ test('workspace navigation and a readable home link remain available while offli
 })
 
 test('declining local navigation while offline preserves the active lesson draft', async ({ page, context, baseURL }) => {
-  const session = await page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })
+  const session = await page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })
   expect(session.ok()).toBeTruthy()
   const id = 'ab123456-0000-4000-8000-000000000013'
   await page.route('**/api/lessons/' + id, route => route.fulfill({
@@ -118,7 +119,7 @@ for (const [url, api, pageTitle] of [
   ['/website-settings', '/api/website-settings/manage', 'Cài đặt website'],
 ]) {
   test(pageTitle + ' retries a failed read without reloading the page', async ({ page, baseURL }) => {
-    const session = await page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })
+    const session = await page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })
     expect(session.ok()).toBeTruthy()
     let reads = 0
     let documents = 0

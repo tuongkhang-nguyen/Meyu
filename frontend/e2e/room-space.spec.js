@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 // Trong phòng học thật: cô mở không gian thì bé mới vào đổi sao được, cô đóng thì đồ và sao vẫn còn nguyên.
 const look = { skin: '#f8d3b4', hair: 'bob', hairColor: '#3a2a2a', eyes: 'round', top: 'tee', topColor: '#5b8ed6',
   bottom: 'shorts', shoes: 'sneaker', hat: 'none', glasses: 'none', back: 'none', hand: 'none' }
 
 async function api(page, baseURL, path, data) {
-  const response = await page.request.post('/api/' + path, { headers: { Origin: baseURL }, data })
+  const response = await page.request.post('/api/' + path, { headers: apiHeaders(baseURL), data })
   expect(response.ok(), path + ' ' + response.status()).toBe(true)
   return response.json()
 }
@@ -94,7 +95,7 @@ test('each child shops on their own screen only while the teacher keeps the spac
   expect((await (await first.request.get('/api/rooms/' + code + '/my-space')).json()).code).toBe('SPACE_CLOSED')
 
   // Hết trò: bé thấy ví của mình, cô mở lại được từ màn tổng kết.
-  await teacher.getByRole('button', { name: 'Kết thúc sớm' }).click()
+  await teacher.getByRole('button', { name: 'Kết thúc trò' }).click()
   await teacher.getByRole('button', { name: 'Kết thúc và xem tổng kết' }).click()
   await expect(first.locator('.student-completion-totals')).toContainText('Ví của con')
   await open(teacher).click()
@@ -136,8 +137,92 @@ test('a shaky connection and a teacher shopping at the same time lose neither st
 
   // Sao không tự sinh ra: máy chủ từ chối món chưa trả đủ sao.
   const now = await read(teacher, an.id)
-  const cheat = await child.request.post('/api/rooms/' + code + '/my-space', { headers: { Origin: baseURL },
+  const cheat = await child.request.post('/api/rooms/' + code + '/my-space', { headers: apiHeaders(baseURL),
     data: { revision: now.revision, state: { ...now.state, owned: [...now.state.owned, 'lamp'] } } })
   expect((await cheat.json()).code).toBe('PUPIL_PRICE')
+  await child.close()
+})
+
+const watch = page => page.locator('.space-watch')
+const target = (page, name) => page.locator('[data-pointer-target="kid:' + name + '"]')
+const cards = page => page.locator('.kw-card').evaluateAll(list => list.map(card => card.dataset.pointerTarget))
+
+test('the teacher sees where each child is and points at things the child then taps', async ({ page: teacher, browser, baseURL }) => {
+  const errors = []
+  await teacher.setViewportSize({ width: 1280, height: 720 })
+  const an = await pupil(teacher, baseURL, 'An', 45), bo = await pupil(teacher, baseURL, 'Bo', 25)
+  const code = await classroom(teacher, baseURL, [an, bo])
+  const first = await enter(browser, baseURL, code, 'An', { width: 640, height: 720 })
+  const second = await enter(browser, baseURL, code, 'Bo', { width: 390, height: 844 })
+  for (const page of [teacher, first, second]) page.on('pageerror', error => errors.push(error.message))
+  await teacher.goto('/teacher/' + code)
+  await open(teacher).click()
+  for (const page of [first, second]) await expect(world(page)).toBeVisible({ timeout: 15000 })
+  await expect(watch(teacher).locator('.kw')).toBeVisible({ timeout: 15000 })
+  const kid = name => teacher.locator('.space-kid').filter({ has: teacher.getByText(name, { exact: true }) })
+  await expect(kid('An')).toContainText('đang ở phòng ngủ')
+  expect(await cards(teacher)).toEqual(await cards(first))
+
+  // Bé chọn món, đổi sao: cô thấy theo.
+  await target(first, 'card:teddy').click()
+  await expect(kid('An')).toContainText('đang xem teddy bear')
+  await expect(target(teacher, 'do:star')).toHaveAccessibleName('Đổi 20')
+  // Cô bấm lên màn hình của bé thì không có gì được đổi hộ.
+  await target(teacher, 'do:star').click({ force: true, timeout: 2000 }).catch(() => {})
+  await expect(first.locator('.kw-wallet')).toHaveText('45')
+  await target(first, 'do:star').click()
+  await expect(watch(teacher).locator('.kw-wallet')).toHaveText('25')
+  await expect(watch(teacher).locator('[data-actor="teddy"]')).toBeVisible()
+
+  // Bé sang tab khác, cô thấy đúng các món bé đang thấy.
+  await target(first, 'tab:hero').click()
+  await expect(kid('An')).toContainText('đang chọn trang phục')
+  await target(first, 'group:hat').click()
+  await expect.poll(() => cards(teacher)).toEqual(await cards(first))
+  await target(first, 'next').click()
+  await expect.poll(() => cards(teacher)).toEqual(await cards(first))
+
+  // Con trỏ của cô: món sáng lên trên máy của đúng bé cô đang xem, và không tự bấm hộ.
+  await teacher.getByRole('button', { name: 'Con trỏ của cô' }).click()
+  await target(teacher, 'tab:garden').click()
+  await expect(target(first, 'tab:garden')).toHaveAttribute('data-pointed', '')
+  await expect(first.locator('.live-teacher-pointer')).toBeVisible()
+  await expect(first.locator('.live-teacher-pointer')).toHaveAttribute('data-target', 'kid:tab:garden')
+  await expect(second.locator('.live-teacher-pointer')).toBeHidden()
+  await expect(target(first, 'tab:hero')).toHaveAttribute('aria-pressed', 'true')
+
+  await kid('Bo').click()
+  await expect(watch(teacher).locator('.kw-wallet')).toHaveText('25')
+  await target(teacher, 'card:rug').click()
+  await expect(target(second, 'card:rug')).toHaveAttribute('data-pointed', '')
+  await expect(target(first, 'card:rug')).toHaveCount(0)
+  await expect(second.locator('.kw-card[data-chosen]')).toHaveCount(0)
+
+  // Cô tải lại trang vẫn thấy ngay chỗ các bé đang đứng.
+  await teacher.reload()
+  await expect(kid('An')).toContainText('đang chọn trang phục')
+  await second.getByRole('button', { name: 'Con xong rồi, về phòng chờ' }).click()
+  await expect(kid('Bo')).toContainText('đang ở phòng chờ')
+
+  await close(teacher).click()
+  await expect(watch(teacher)).toHaveCount(0)
+  const saved = [await read(teacher, an.id), await read(teacher, bo.id)]
+  expect(saved.map(child => [child.earned, child.state.spent, child.state.owned])).toEqual([[45, 20, ['teddy']], [25, 0, []]])
+  expect(errors).toEqual([])
+  await first.close(); await second.close()
+})
+
+test('a child who stops touching the screen is brought to the teacher\'s attention', async ({ page: teacher, browser, baseURL }) => {
+  test.setTimeout(90000)
+  const an = await pupil(teacher, baseURL, 'An', 25)
+  const code = await classroom(teacher, baseURL, [an])
+  const child = await enter(browser, baseURL, code, 'An', { width: 640, height: 720 })
+  await teacher.goto('/teacher/' + code)
+  await open(teacher).click()
+  await expect(teacher.locator('.room-space-open')).toContainText('An đang ở phòng ngủ', { timeout: 15000 })
+  await expect(teacher.locator('.room-space-open')).toContainText('An có thể cần giúp', { timeout: 26000 })
+  // Mạng rớt rồi có lại không bị tính là bé vừa chạm. Bé chạm thật thì lời nhắc tắt.
+  await child.locator('.kw-guide').click()
+  await expect(teacher.locator('.room-space-open')).toContainText('An đang ở phòng ngủ')
   await child.close()
 })

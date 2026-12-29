@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
-import { generationPost } from './storage-generation.js'
+import { apiHeaders, generationPost } from './storage-generation.js'
 
 const manage = '/api/website-settings/manage'
 const appearance = manage + '/appearance'
@@ -9,7 +9,7 @@ test('the teacher previews and applies a season while open rooms keep their orig
   const child = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
   let sockets = 0
   child.on('websocket', socket => { if (socket.url().includes('/ws/rooms/')) sockets++ })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const post = generationPost(teacher.request, baseURL)
   try {
     await teacher.setViewportSize({ width: 800, height: 850 })

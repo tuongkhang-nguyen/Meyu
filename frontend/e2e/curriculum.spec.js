@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { inviteLink, nameChild } from './room-entry.js'
+import { inviteLink, nameChild, roomOptions } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 async function saveRow(page, button, fields) {
   await page.getByRole('button', { name: button, exact: true }).click()
@@ -25,7 +26,7 @@ test('teacher manages curriculum content and switches games with the pupil still
   teacher.setDefaultTimeout(12_000)
   const child = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
   const catalogue = await teacher.context().newPage()
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   let libraryRequests = 0
   await teacher.route(url => url.pathname === '/api/curricula/images' && !url.search, route => {
     libraryRequests++
@@ -47,11 +48,9 @@ test('teacher manages curriculum content and switches games with the pupil still
     await importDialog.getByLabel('Tệp giáo trình (.xlsx)').setInputFiles({
       name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(await download.path()),
     })
-    await importDialog.getByRole('button', { name: 'Xem trước' }).click()
     const importValidation = teacher.getByRole('alertdialog', { name: 'Cô kiểm tra lại' })
     await expect(importValidation).toContainText('Curriculum · dòng 2 · curriculum_code')
     await importValidation.getByRole('button', { name: 'Đã hiểu' }).click()
-    await expect(importDialog.getByLabel('Tệp giáo trình (.xlsx)')).toHaveValue(/giao-trinh-mau\.xlsx$/)
     await importDialog.getByRole('button', { name: 'Hủy' }).click()
 
     await saveRow(teacher, 'Tạo giáo trình', { Tên: 'Tiếng Anh & thời tiết', 'Cấp độ': 'Starter' })
@@ -167,8 +166,7 @@ test('teacher manages curriculum content and switches games with the pupil still
     await teacher.getByRole('combobox', { name: 'Kiểu chơi', exact: true }).selectOption('MISSING_LETTERS')
     await expect(teacher.getByRole('combobox', { name: 'Kiểu chơi', exact: true })).toHaveValue('MISSING_LETTERS')
     await teacher.getByLabel('Tên giáo viên').fill('Mai')
-    await teacher.getByRole('radio', { name: 'Một cô – một bé' }).check()
-    await teacher.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    await roomOptions(teacher, { group: false, intro: false, autoReveal: false })
     await expect(teacher.getByLabel('Tự chèn vòng ôn')).toHaveCount(0)
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const invite = await inviteLink(teacher)
@@ -214,7 +212,7 @@ test('teacher manages curriculum content and switches games with the pupil still
     await picker.getByText('Chọn riêng nội dung', { exact: true }).click()
     await picker.getByRole('button', { name: 'Ngữ âm', exact: true }).click()
     await picker.getByLabel('sun', { exact: true }).check()
-    await picker.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    await roomOptions(picker, { intro: false, autoReveal: false })
     await picker.getByRole('button', { name: 'Áp dụng thay đổi' }).click()
     await expect(picker).toBeHidden()
     const next = await (await teacher.request.get(roomApi)).json()
@@ -231,7 +229,7 @@ test('teacher manages curriculum content and switches games with the pupil still
 })
 
 test('default images are visible in the library and opt-in for picture gameplay', async ({ page: teacher, browser, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const child = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
   try {
     await teacher.goto('/lessons?view=curricula')
@@ -276,7 +274,7 @@ test('default images are visible in the library and opt-in for picture gameplay'
     await teacher.getByRole('combobox', { name: 'Kiểu chơi', exact: true }).selectOption('LISTEN_PICTURE')
     await teacher.getByLabel('Tên giáo viên').fill('Mai')
     await teacher.getByRole('combobox', { name: 'Phương án mỗi vòng', exact: true }).selectOption('3')
-    await teacher.getByLabel('Giới thiệu từ trước khi chơi').uncheck()
+    await roomOptions(teacher, { intro: false, autoReveal: false })
     const allow = teacher.getByRole('checkbox', { name: 'Cho phép sử dụng ảnh mặc định' })
     await expect(allow).not.toBeChecked()
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
@@ -286,7 +284,7 @@ test('default images are visible in the library and opt-in for picture gameplay'
     await validation.getByRole('button', { name: 'Đã hiểu' }).click()
     await expect(teacher.getByLabel('Tên giáo viên')).toHaveValue('Mai')
     await allow.check()
-    await teacher.getByLabel('Giới thiệu từ trước khi chơi').check()
+    await roomOptions(teacher, { intro: true })
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     await expect(teacher.getByText('Đang sử dụng ảnh kiểm thử')).toBeVisible()
     const invite = await inviteLink(teacher)
@@ -319,7 +317,7 @@ test('default images are visible in the library and opt-in for picture gameplay'
 })
 
 test('Unit covers follow Unit fields and fall back when a manual image is removed or unavailable', async ({ page, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   await page.goto('/')
   const png = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])

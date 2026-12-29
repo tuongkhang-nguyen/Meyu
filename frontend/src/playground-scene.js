@@ -78,3 +78,18 @@ export function buildScene(items, requestedCount = defaultObjectCount, seed = 0)
   if (!hasValidPlacement(placement.objects)) throw new Error('Invalid Magic Playground placement')
   return { version: 1, environment: 'magic-playground', seed: normalizedSeed, requestedCount, ...placement }
 }
+
+const comfortableTouch = 64
+
+/** On a phone the scene is scaled down, so a tap just outside a small object still belongs to the nearest one. */
+export function nearestObject(x, y, boxes) {
+  let best = null
+  for (const { id, left, right, top, bottom } of boxes) {
+    const across = Math.max(left - x, 0, x - right)
+    const down = Math.max(top - y, 0, y - bottom)
+    if (across > Math.max(0, (comfortableTouch - (right - left)) / 2) || down > Math.max(0, (comfortableTouch - (bottom - top)) / 2)) continue
+    const distance = Math.hypot(across, down)
+    if (!best || distance < best.distance) best = { id, distance }
+  }
+  return best?.id ?? null
+}

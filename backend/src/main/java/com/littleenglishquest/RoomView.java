@@ -88,12 +88,6 @@ interface RoomView {
             this(correctCount, missedQuestions, findSummary, null);
         }
     }
-    enum RelayStage { WAITING, FIND, READY, PLACE, PLACED }
-    record RelayPerson(String name, String avatar) {}
-    record RelayTile(String word, Lesson.Picture picture) {}
-    record RelaySlot(String id, RelayTile anchor, List<RelayTile> placed) {}
-    record Relay(RelayStage stage, RelayPerson finder, RelayPerson receiver, boolean canAct,
-                 RelayTile carried, List<RelaySlot> slots) {}
 
     /** With seats, the teacher already chose the children and a guest only picks their own one. */
     record Guest(RoomInfo room, List<String> avatars, boolean full, String reason, List<Seat> seats) implements RoomView {
@@ -102,7 +96,7 @@ interface RoomView {
 
     record Teacher(RoomInfo room, Round round, String prompt, String answer,
                    List<Player> players, String lessonName, Intro intro, Boolean roundPassed,
-                   Report report, List<FinishedGame> pastGames, Relay relay, UUID invitedSpeakerId,
+                   Report report, List<FinishedGame> pastGames, UUID invitedSpeakerId,
                    AdventureLearning.Summary learningSummary, RevealedCard revealedCard, List<Seat> seats) implements RoomView {
         public String getRole() { return "teacher"; }
     }
@@ -110,7 +104,7 @@ interface RoomView {
     record Child(RoomInfo room, Round round, String avatar, String name, String selection, String spokenPrompt,
                  String answer, String answerMeaning, String answerPrompt, Lesson.Picture answerPicture,
                  String answerWord, Boolean correct, List<String> avatars, Intro intro,
-                 List<AvatarStatus> readiness, Boolean spokenReady, ChildResult result, Relay relay,
+                 List<AvatarStatus> readiness, Boolean spokenReady, ChildResult result,
                  Classroom classroom, SpeakingTurn speakingTurn,
                  RoomRewards.View rewards, AdventureLearning.Victory victorySummary, Savings savings) implements RoomView {
         public String getRole() { return "child"; }

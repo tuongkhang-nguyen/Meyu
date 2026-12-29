@@ -67,7 +67,7 @@
   outline-offset: 2px;
 }
 [data-student-accessibility] .child-room-content :is(.animal-button, .letter-cell, .wr-answers button, .sentence-tile,
-  .sentence-slot, .magic-object, .classroom-object, .relay-target):focus-visible {
+  .sentence-slot, .magic-object, .classroom-object):focus-visible {
   outline: 3px solid var(--info);
   outline-offset: -4px;
   box-shadow: inset 0 0 0 6px var(--surface-raised);
@@ -113,11 +113,11 @@
 /* Room preference plus system preference. Do not disable gameplay timers, visibility
    phases, scene geometry or animations that own an onAnimationEnd cleanup. */
 [data-student-accessibility][data-reduce-motion] :is(.letter-fly, .letter-board [data-grade], .letter-mascot,
-  .sentence-slot[data-filled], .student-completion-main, .relay-carry, .wr-race-panel-content) { animation: none !important; }
+  .sentence-slot[data-filled], .student-completion-main, .wr-race-panel-content) { animation: none !important; }
 [data-student-accessibility][data-reduce-motion] .letter-board[data-reveal-motion] [data-grade]::after,
 [data-student-accessibility][data-reduce-motion] :is(.letter-sparks, .student-completion-confetti, .reward-particles) { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  [data-student-accessibility] :is(.sentence-slot[data-filled], .relay-carry, .wr-race-panel-content) { animation: none !important; }
+  [data-student-accessibility] :is(.sentence-slot[data-filled], .wr-race-panel-content) { animation: none !important; }
   [data-student-accessibility] :is(.letter-sparks, .student-completion-confetti, .reward-particles) { display: none; }
 }
 

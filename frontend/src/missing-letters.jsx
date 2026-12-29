@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { memo, useRef, useState } from 'react'
 import { Animal, Icon, Star, Stars } from './art.jsx'
 import { SpeakerButton } from './audio.jsx'
@@ -89,7 +90,7 @@ const LetterTiles = memo(function LetterTiles({ options, hints, blocked }) {
 export function MissingLettersBoard({ view, connected = true, pending, choose, readOnly, liveTiming, liveReveal }) {
   const { room, round, avatar } = view
   const { letters } = round
-  const imageRoot = room.code ? '/api/rooms/' + room.code + '/images/' : '/api/lessons/images/'
+  const imageRoot = room.code ? base + '/api/rooms/' + room.code + '/images/' : base + '/api/lessons/images/'
   const [selected, setSelected] = useState(null)
   const [move, setMove] = useState(null)
   const sending = useRef(false)

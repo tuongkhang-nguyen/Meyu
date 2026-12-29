@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { pickGame } from './editor.js'
 import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('the lesson editor validates one blank and the room fills it on reveal', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
   await expect(teacher.getByRole('button', { name: 'Bài học mới' })).toBeVisible()
   const saved = await teacher.request.post(baseURL + '/api/lessons', {
-    headers: { Origin: baseURL }, data: { name: 'Complete the sentence', cards: [
+    headers: apiHeaders(baseURL), data: { name: 'Complete the sentence', cards: [
       { word: 'red apple', readPrompt: 'I see a ___ and a ___.' },
       { word: 'banana', readPrompt: 'The ___ is yellow.' },
     ] },

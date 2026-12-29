@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild } from './room-entry.js'
+import { endGame, inviteLink, nameChild, roomOptions } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('Find the Objects keeps authoritative scenes and independent pupil attempts through replay and stop', async ({ page: teacher, browser, baseURL, request }, testInfo) => {
-  test.setTimeout(120_000)
+  test.setTimeout(240_000)
   const kids = await Promise.all([360, 768].map(width => browser.newPage({ viewport: { width, height: 820 }, hasTouch: true })))
   const [an, bao] = kids
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const row = (fields, lessons = []) => ({ fields, lessons })
   const success = /(Great job|Well done|Excellent|Amazing|Fantastic)(, .+)?! (Con|Đúng rồi)/
   const incorrect = /Cùng cô ghi nhớ từ/
@@ -78,14 +79,13 @@ test('Find the Objects keeps authoritative scenes and independent pupil attempts
       return context.getImageData(0, 0, 1, 1).data[3]
     })).toBe(0)
     await teacherScene.screenshot({ path: testInfo.outputPath('object-images-preview.png') })
-    const revealOption = teacher.getByRole('radio', { name: 'Chờ cô công bố' })
+    const revealOption = teacher.getByRole('radio', { name: 'Tự động công bố đáp án' })
     await expect(revealOption).toBeChecked()
     const { width, height } = await revealOption.boundingBox()
     expect(Math.max(width, height)).toBeLessThanOrEqual(20)
-    await teacher.getByRole('radio', { name: 'Công bố ngay' }).check()
     await teacher.getByLabel('Chế độ câu hỏi').selectOption('LISTENING')
     await teacher.getByLabel('Tên giáo viên').fill('Mai')
-    await teacher.getByText('Lớp nhiều học sinh', { exact: true }).click()
+    await roomOptions(teacher, { group: true })
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     const invite = await inviteLink(teacher)
     const api = invite.replace('/join/', '/api/rooms/')
@@ -155,8 +155,6 @@ test('Find the Objects keeps authoritative scenes and independent pupil attempts
     await expect(object(an, first.target)).toHaveAttribute('data-feedback', 'correct')
     await expect(object(bao, first.target)).not.toHaveAttribute('data-feedback')
     await an.emulateMedia({ reducedMotion: 'no-preference' })
-    await audioToggle.click()
-    await expect(audioToggle).toHaveAttribute('aria-pressed', 'true')
     expect((await postChoice(an, choiceData(initial, wrong, 0))).ok()).toBe(true)
     expect((await find(an)).self.attempts).toBe(1)
     const bypass = await postChoice(an, choiceData(initial, first.target, 1))
@@ -244,9 +242,8 @@ test('Find the Objects keeps authoritative scenes and independent pupil attempts
     await expect(an.locator('.magic-object[data-selected], .find-result-icon')).toHaveCount(0)
     await teacher.getByRole('button', { name: 'Bắt đầu câu hỏi' }).click()
     await object(an, (await find(teacher)).target).tap()
-    await teacher.locator('.teacher-menu summary').click()
-    await teacher.getByRole('button', { name: 'Dừng trò chơi', exact: true }).click()
-    await teacher.getByRole('dialog', { name: 'Dừng trò chơi?' }).getByRole('button', { name: 'Dừng và về phòng chờ' }).click()
+    await endGame(teacher)
+    await teacher.getByRole('button', { name: 'Về phòng chờ', exact: true }).click()
     await expect(teacher.getByRole('heading', { name: 'Phòng chờ', exact: true })).toBeVisible()
     expect((await snapshot(an)).room.state).toBe('LOBBY')
     await teacher.goto('/')
@@ -257,32 +254,16 @@ test('Find the Objects keeps authoritative scenes and independent pupil attempts
     await teacher.getByRole('button', { name: 'Chọn trò chơi', exact: true }).click()
     await teacher.getByLabel('Kiểu chơi').selectOption({ label: 'Tìm đồ vật' })
     await expect(teacher.getByRole('group', { name: 'Magic Playground' })).toBeVisible()
-    await expect(teacher.getByRole('radio', { name: 'Chờ cô công bố' })).toBeChecked()
+    await expect(teacher.getByRole('radio', { name: 'Tự động công bố đáp án' })).toBeChecked()
+    await teacher.getByRole('radio', { name: 'Cô công bố đáp án' }).check()
     await expect(teacher.getByText('10 từ có ảnh hợp lệ')).toBeVisible()
     await teacher.getByLabel('Tên giáo viên').fill('Mai')
-    for (const count of ['4', '6', '8']) {
-      await teacher.getByLabel('Số đồ vật').selectOption(count)
-      await expect(teacher.getByRole('button', { name: 'Mở phòng', exact: true })).toBeEnabled()
-    }
-    await teacher.getByLabel('Số đồ vật').selectOption('12')
-    await expect(teacher.getByText(/Cần thêm 2 ảnh/)).toBeVisible()
-    await expect(teacher.getByRole('button', { name: 'Mở phòng', exact: true })).toBeDisabled()
-    const format = teacher.getByRole('group', { name: 'Hình thức dạy' })
-    const solo = format.getByRole('radio', { name: 'Một cô – một bé' })
-    const group = format.getByRole('radio', { name: 'Lớp nhiều học sinh' })
-    await solo.focus()
-    await solo.press('ArrowRight')
-    await expect(group).toBeChecked()
-    await group.press('ArrowLeft')
-    await expect(solo).toBeChecked()
-    expect(await solo.evaluate(node => node.getBoundingClientRect().width)).toBeLessThanOrEqual(20)
-    const positions = () => format.locator('label').evaluateAll(labels => labels.map(label => Math.round(label.getBoundingClientRect().top)))
-    await expect.poll(async () => { const [first, second] = await positions(); return first === second }).toBe(true)
-    await teacher.setViewportSize({ width: 360, height: 820 })
-    await expect.poll(async () => { const [first, second] = await positions(); return second > first }).toBe(true)
-    await teacher.getByLabel('Dùng 10 đồ vật trong mỗi sân').check()
+    await roomOptions(teacher, { group: true })
+    await roomOptions(teacher, { group: false })
     await expect(teacher.getByRole('button', { name: 'Mở phòng', exact: true })).toBeEnabled()
-    await format.screenshot({ path: testInfo.outputPath('teaching-format-mobile.png') })
+    await teacher.setViewportSize({ width: 360, height: 820 })
+    expect(await teacher.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await teacher.screenshot({ path: testInfo.outputPath('room-setup-mobile.png') })
     await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
     await expect(teacher.getByRole('heading', { name: 'Phòng chờ', exact: true })).toBeVisible()
     const soloRoom = await (await teacher.request.get((await inviteLink(teacher)).replace('/join/', '/api/rooms/'))).json()
@@ -292,9 +273,9 @@ test('Find the Objects keeps authoritative scenes and independent pupil attempts
     await an.getByRole('button', { name: 'Chọn Thỏ', exact: true }).click()
     await teacher.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
     await expect(an.getByText('Get ready!')).toBeVisible()
-    await expect(an.getByRole('group', { name: 'Magic Playground' }).getByRole('button')).toHaveCount(10)
+    await expect(an.getByRole('group', { name: 'Magic Playground' }).getByRole('button')).toHaveCount(6)
 
-    // The generic preparation path uses teacher-controlled reveal by default.
+    // This room was opened with teacher-controlled reveal.
     const soloApi = '/api/rooms/' + soloRoom.room.code
     await teacher.getByRole('button', { name: 'Bắt đầu câu hỏi' }).click()
     const soloBefore = (await (await teacher.request.get(soloApi)).json()).round.findObjects

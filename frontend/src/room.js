@@ -1,6 +1,8 @@
+import { withoutBase } from './base.js'
 import { maxLessonCards } from './lesson.js'
 
 const messages = {
+  DEMO_FULL: 'Bản dùng thử đã đủ dung lượng ảnh. Bạn bấm Làm mới dữ liệu ở trang chủ rồi thử lại nhé.',
   BACKUP_BUSY: 'Meyu đang xử lý hoặc có thay đổi dữ liệu. Cô thử lại sau nhé.',
   BACKUP_INVALID: 'Tệp sao lưu không hợp lệ hoặc có dữ liệu, hình ảnh bị thiếu.',
   BACKUP_VERSION: 'Phiên bản tệp sao lưu này chưa tương thích với Meyu.',
@@ -39,9 +41,10 @@ const messages = {
   PDF_PASSWORD: 'PDF đang được bảo vệ. Cô chọn bản PDF có thể mở mà không cần mật khẩu.',
   PDF_PAGES: 'Tệp PDF cần có từ 1 đến 300 trang.',
   PDF_RANGE: 'Cô kiểm tra số trang PDF. Phạm vi thủ công có tối đa 100 trang.',
-  PDF_SCOPE: 'Phạm vi này cần có từ vựng. Nếu có hơn 800 từ, cô chọn một chủ đề.',
-  PDF_LIMIT: 'Đã đạt giới hạn xử lý. Cô thử chọn ít trang hơn hoặc chia thành nhiều lượt.',
-  PDF_TIMEOUT: 'Đã hết thời gian xử lý PDF. Cô thử chọn một chủ đề hoặc thu hẹp phạm vi trang.',
+  PDF_SCOPE: 'MeYu chưa tìm được các từ này trong giáo trình. Cô tải lại trang rồi thử lại nhé.',
+  PDF_LIMIT: 'Đã đạt giới hạn xử lý. Cô lưu các ảnh đang có rồi làm tiếp nhé.',
+  PDF_TIMEOUT: 'PDF này mất nhiều thời gian quá. Cô thử tìm trong ít trang hơn nhé.',
+  PDF_SAVE_LOST: 'Mạng bị ngắt nên ảnh chưa được lưu. Cô bấm Lưu lại nhé.',
   PDF_RESOURCE: 'Máy chủ gặp lỗi khi xử lý PDF. Cô thử lại sau ít phút.',
   PDF_BUSY: 'Máy chủ đang xử lý PDF. Cô chờ một chút rồi thử lại nhé.',
   PDF_SESSION: 'Bản xem trước đã hết hạn hoặc không còn mở. Cô phân tích PDF lại nhé.',
@@ -68,7 +71,7 @@ const messages = {
   SPACE_CLOSED: 'Cô đã đóng không gian của con. Mình học tiếp nhé!',
   SPACE_NO_PUPIL: 'Chưa có bé nào được chọn vào phòng, nên chưa mở được không gian.',
   PUPIL_LIMIT: 'Đã đạt giới hạn 500 bé.',
-  PUPILS_TOO_MANY: 'Phòng này không đủ chỗ cho số bé cô chọn.',
+  PUPILS_TOO_MANY: 'Phòng này không đủ chỗ cho số bé cô chọn. Cô mở phòng mới nhé.',
   PUPIL_IN_ROOM: 'Bé đã vào phòng nên chưa thể bỏ chọn. Cô mời bé ra trước nhé.',
   PUPIL_TAKEN: 'Bạn này đã vào lớp trên một máy khác. Con nhờ cô giúp nhé!',
   PUPIL_NOT_IN_ROOM: 'Con bấm vào nhân vật của mình để vào lớp nhé!',
@@ -98,10 +101,6 @@ const messages = {
   TEACHER_ACCESS_UNCONFIGURED: 'Quyền giáo viên chưa được cấu hình. Cô liên hệ người quản lý nhé.',
   TEACHER_ACCESS_LIMIT: 'Cô chờ một phút rồi nhập lại mã giáo viên nhé.',
   NO_PLAYERS: 'Cô mời ít nhất một bé vào phòng rồi bấm Bắt đầu nhé.',
-  RELAY_NEEDS_PLAYERS: 'Cần ít nhất hai bé để bắt đầu tiếp sức.',
-  RELAY_NEEDS_CARDS: 'Cần ít nhất bốn thẻ có hình để chơi tiếp sức.',
-  RELAY_WAIT_TURN: 'Chờ đến lượt con nhé!',
-  RELAY_TRY_AGAIN: 'Thử một hình khác nhé!',
   INVALID_DISPLAY_NAME: 'Tên hiển thị cần có từ 1 đến 32 ký tự trên một dòng.',
   PLAYER_NAME_REQUIRED: 'Con điền tên trước nhé!',
   LIBRARY_TEACHER_ONLY: 'Cô mở thư viện bằng trình duyệt của mình rồi vào phiên giáo viên nhé.',
@@ -350,7 +349,7 @@ export function attemptKey(round) {
 }
 
 export function roomRoute(path) {
-  const match = /^\/(join|teacher)\/([A-HJ-NP-Z2-9]{8})\/?$/i.exec(path)
+  const match = /^\/(join|teacher)\/([A-HJ-NP-Z2-9]{8})\/?$/i.exec(withoutBase(path))
   return match ? { page: match[1].toLowerCase(), code: match[2].toUpperCase() } : null
 }
 

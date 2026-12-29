@@ -11,7 +11,7 @@ export function TeacherRoundActions({ children }) {
   return target === undefined ? children : target && createPortal(children, target)
 }
 
-export function TeacherActionMenu({ label, buttonId, buttonClass, popupClass, align = 'end', triggerContent, children }) {
+export function TeacherActionMenu({ label, buttonId, buttonClass, popupClass, align = 'end', triggerContent, onOpen, children }) {
   const menuId = useId()
   const scope = useContext(ActionScope)
   const [open, setOpen] = useState(false)
@@ -59,7 +59,10 @@ export function TeacherActionMenu({ label, buttonId, buttonClass, popupClass, al
       onToggle={event => {
         const visible = event.currentTarget.matches(':popover-open')
         setOpen(visible)
-        if (visible) alignPopup()
+        if (visible) {
+          alignPopup()
+          onOpen?.()
+        }
       }} onClickCapture={event => {
         if (event.target.closest('a[href], button:not(:disabled)') && popup.current.matches(':popover-open')) popup.current.hidePopover()
       }}>{children}</div>

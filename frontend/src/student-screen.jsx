@@ -1,3 +1,4 @@
+import { base } from './base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { fetchJson } from './room.js'
 
@@ -17,7 +18,7 @@ export function useScreenSignal({ code, gameId, enabled }) {
       if (controller.signal.aborted) return
       if (pending) { queued = true; return }
       pending = true
-      fetchJson('/api/rooms/' + code + '/screen', {
+      fetchJson(base + '/api/rooms/' + code + '/screen', {
         gameId, visible: document.visibilityState === 'visible',
       }, controller.signal).catch(() => {
         // The next update or reconnection refreshes the screen status.

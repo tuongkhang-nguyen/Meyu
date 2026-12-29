@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { backToLibrary } from './editor.js'
+import { apiHeaders } from './storage-generation.js'
 
 const id = 'ab123456-0000-4000-8000-000000000017'
 const lessons = Array.from({ length: 30 }, (_, index) => ({ id: index === 29 ? id : `ab123456-0000-4000-8001-${String(index).padStart(12, '0')}`, name: `Navigation ${index + 1}`, cardCount: 3 }))
 const nav = page => page.getByRole('navigation', { name: 'Điều hướng giáo viên' })
 
 async function fixture(page, baseURL) {
-  expect((await page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })).ok()).toBeTruthy()
+  expect((await page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })).ok()).toBeTruthy()
   await page.route('**/api/lessons', route => route.fulfill({ json: lessons }))
   await page.route('**/api/lessons/' + id, route => route.fulfill({ json: { id, revision: 1, draft: { name: 'Navigation 30', note: '', cards: [] } } }))
 }

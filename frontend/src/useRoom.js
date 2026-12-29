@@ -1,6 +1,8 @@
+import { base } from './base.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pointerScope, samePointerScope } from './teacher-pointer.jsx'
 import { rewardChange } from './reward-events.js'
+import { createPlaces } from './kid-world/place-store.js'
 import { acceptSnapshot, fetchJson, isRoomSnapshot, isUnconfirmedMutation, RequestError } from './room.js'
 
 const heartbeatInterval = 7000
@@ -26,6 +28,10 @@ export function useRoom(code) {
   const pointerTransport = useRef(null)
   const adventureTransport = useRef(null)
   const steerAdventure = useCallback((run, leg, lane) => adventureTransport.current?.(run, leg, lane), [])
+  // Trong không gian của bé: máy bé báo vị trí, máy cô giữ vị trí mới nhất của từng bé.
+  const [places] = useState(createPlaces)
+  const placeTransport = useRef(null)
+  const sendPlace = useCallback(place => placeTransport.current?.(place) ?? false, [])
   const sendPointer = useCallback(frame => pointerTransport.current?.(frame) ?? false, [])
   const accept = useCallback((incoming, live = false) => {
     const previous = latest.current
@@ -102,6 +108,7 @@ export function useRoom(code) {
           }
         })
       } else setLiveDesk(null)
+      if (!next.room.spaceOpen) places.clear()
       latest.current = next
       setView(next)
       if (next.role === 'ended') stopTransport.current?.()
@@ -117,7 +124,7 @@ export function useRoom(code) {
     let probing = false
     let delay = 450
     let status = 'connecting'
-    const endpoint = '/api/rooms/' + code
+    const endpoint = base + '/api/rooms/' + code
 
     function transition(next) {
       status = next
@@ -132,6 +139,7 @@ export function useRoom(code) {
 
     function disconnect() {
       pointerTransport.current = null
+      placeTransport.current = null
       adventureTransport.current = null
       pointerListener.current?.(null)
       clearInterval(heartbeat)
@@ -232,7 +240,7 @@ export function useRoom(code) {
       clearTimeout(retry)
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       try {
-        socket = new WebSocket(protocol + '//' + location.host + '/ws/rooms/' + code)
+        socket = new WebSocket(protocol + '//' + location.host + base + '/ws/rooms/' + code)
       } catch {
         schedule()
         return
@@ -248,7 +256,16 @@ export function useRoom(code) {
         socket.send('p ' + JSON.stringify(frame))
         return true
       }
+      placeTransport.current = place => {
+        if (status !== 'connected' || socket?.readyState !== WebSocket.OPEN) return false
+        socket.send('k ' + JSON.stringify(place))
+        return true
+      }
       socket.onmessage = (event) => {
+        if (event.data.startsWith('k ')) {
+          if (latest.current?.role === 'teacher' && latest.current.room.spaceOpen) places.set(JSON.parse(event.data.slice(2)))
+          return
+        }
         if (event.data.startsWith('a ')) {
           if (!receivedSnapshot) return
           const { gameId, revision, telemetry } = JSON.parse(event.data.slice(2))
@@ -390,7 +407,7 @@ export function useRoom(code) {
   async function send(action, body, signal) {
     if (!ready.current?.()) throw new RequestError('ROOM_SYNCING')
     try {
-      const snapshot = await fetchJson('/api/rooms/' + code + '/' + action, body, signal, undefined, {
+      const snapshot = await fetchJson(base + '/api/rooms/' + code + '/' + action, body, signal, undefined, {
         expected: value => isRoomSnapshot(value) && value.room.code === code,
       })
       return accept(snapshot, action === 'choices' || action === 'commands' && snapshot.room.mode === 'WORD_RACE'
@@ -406,5 +423,5 @@ export function useRoom(code) {
   }
 
   return { view, error, connection, checkedAt, connected: connection === 'connected' || connection === 'fallback', liveReveal, liveFinish, liveDesk,
-    liveMystery, liveReward, send, sendPointer, pointerListener, steerAdventure }
+    liveMystery, liveReward, send, sendPointer, sendPlace, places, pointerListener, steerAdventure }
 }

@@ -1,3 +1,4 @@
+import { base } from '../base.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { SpeakerButton, useGameAudio } from '../audio.jsx'
 import { loadLocalEffect, playLocalEffect, playTone } from '../audio-effects.js'
@@ -88,10 +89,10 @@ function StationQuestion({ view, choose, blocked, pendingChoice, onListeningChan
   }
 
   return <RaceQuestion {...{ type, round, revealed, onListeningChange }} choose={choose ? select : undefined}
-    imageRoot={`/api/rooms/${room.code}/images/`} selected={selected}
+    imageRoot={`${base}/api/rooms/${room.code}/images/`} selected={selected}
     answer={view.answer} revealedText={room.race.revealedText}
     teacherPrompt={teacher && type === 'LISTEN_PICTURE' ? view.prompt : undefined}
-    listeningUrl={choose && type === 'LISTEN_PICTURE' ? `/api/rooms/${room.code}/word-race/audio/${room.gameId}/${round.attemptId}` : undefined}
+    listeningUrl={choose && type === 'LISTEN_PICTURE' ? `${base}/api/rooms/${room.code}/word-race/audio/${room.gameId}/${round.attemptId}` : undefined}
     blocked={blocked} chosenMark={false} />
 }
 
@@ -181,7 +182,6 @@ export function AdventureControls({ view, command, reveal, blocked }) {
         disabled={blocked || paused || waiting || room.race.adventure.telemetry.roadEvent?.crossing?.stationPending}
         onClick={() => command('RACE_STATION', { roundId: String(completedStations) })}>Ghé trạm ngay</button>}
     </>}
-    <button className="button quiet" type="button" disabled={blocked} onClick={() => command('RACE_FINISH')}>Kết thúc cuộc đua</button>
   </div>
 }
 

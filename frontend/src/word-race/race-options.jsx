@@ -1,3 +1,4 @@
+import { base } from '../base.js'
 import React from 'react'
 import { useSentenceModes } from '../sentence-round.jsx'
 
@@ -13,7 +14,7 @@ export const mixedRace = { mode: 'MIXED' }
 const vocabularyTypes = ['PICTURE_WORD', 'LISTEN_PICTURE', 'MEANING_WORD']
 
 export function useRaceOptions(enabled, scope) {
-  return useSentenceModes(enabled && scope && '/api/lessons/word-race/options', scope)
+  return useSentenceModes(enabled && scope && base + '/api/lessons/word-race/options', scope)
 }
 
 export function raceCount(settings = mixedRace, availability) {

@@ -197,17 +197,31 @@ final class DataBackupService {
             requireHealthy();
             if (!archive.inventory(maintenance.root, check).isEmpty()) throw recoveryError();
             requireSpace(maintenance.work, bytes);
-            Path dir = Files.createTempDirectory(maintenance.work, "preview-deployment-");
-            try {
-                Path file = dir.resolve("archive.zip");
-                remote.download(file, timeout);
-                check.run();
-                var manifest = archive.extract(file, Files.createDirectory(dir.resolve("data")), check);
-                Files.delete(file);
-                replace(ticket("deployment", dir, "archive.zip", manifest), check);
-            } finally { cleanup(dir); }
+            install(remote, check);
             return null;
         }));
+    }
+
+    /** Replaces everything with the demo's sample data. Classrooms may stay open, because their games are in memory. */
+    void restoreSample(InputStream sample) {
+        privileged(check -> exclusive(() -> {
+            requireHealthy();
+            if (imports.hasPendingImport()) throw new RoomError(CONFLICT, "BACKUP_ACTIVE_WORK");
+            install((file, limit) -> Files.copy(sample, file), check);
+            return null;
+        }));
+    }
+
+    private void install(RemoteArchive source, Runnable check) throws IOException {
+        Path dir = Files.createTempDirectory(maintenance.work, "preview-install-");
+        try {
+            Path file = dir.resolve("archive.zip");
+            source.download(file, timeout);
+            check.run();
+            var manifest = archive.extract(file, Files.createDirectory(dir.resolve("data")), check);
+            Files.delete(file);
+            replace(ticket("install", dir, "archive.zip", manifest), check);
+        } finally { cleanup(dir); }
     }
 
     Status status() {

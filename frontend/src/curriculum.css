@@ -370,14 +370,16 @@
 .pdf-review-scroll { overflow: auto; min-width: 0; padding-inline: .15rem; }
 .pdf-import-book { margin: .25rem 0 .65rem; color: var(--ink-muted); }
 .pdf-import-form { width: min(100%, 40rem); }
-.pdf-import-tools, .pdf-import-summary, .pdf-import-footer, .pdf-import-thumbs, .pdf-import-row-actions {
+.pdf-import-tools, .pdf-import-footer, .pdf-import-thumbs, .pdf-import-row-actions {
   display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem;
 }
 .pdf-import-tools { margin-block: .45rem; }
 .pdf-import-tools label { min-width: 0; }
-.pdf-import-summary span, .pdf-import-summary strong {
-  background: var(--brand-soft); border-radius: .6rem; padding: .25rem .5rem; color: var(--brand-strong);
-}
+.pdf-review-guide { margin: .1rem 0 .55rem; font-size: 1.125rem; }
+.pdf-review-groups { display: flex; flex-wrap: wrap; gap: .35rem; }
+.pdf-review-groups .button { min-height: 48px; }
+.pdf-import-pages { min-width: 0; margin: 0; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .7rem; }
+.pdf-import-pages input { width: 8rem; }
 .pdf-import-review { display: grid; gap: .75rem; min-width: 0; }
 @media (min-width: 830px) {
   .pdf-import-review[data-detail='true'] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
@@ -402,12 +404,8 @@
 .pdf-import-list [data-review="rejected"] { border-color: var(--danger); }
 .pdf-import-list [data-review="rejected"] .pdf-review-state { background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised)); color: var(--danger); }
 .pdf-import-row-actions { margin-top: auto; padding-top: .25rem; }
-.pdf-import-row-actions .button { min-height: 44px; }
-.pdf-import-row-actions .button[aria-pressed="true"] { border-color: currentColor; }
+.pdf-import-row-actions .button { min-height: 48px; }
 .pdf-import-thumbs:empty { display: none; }
-.curriculum-dialog .pdf-import-check, .curriculum-form label.pdf-import-check { display: flex; align-items: start; gap: .5rem; min-height: 36px; }
-.pdf-import-check input { flex: none; width: 1.1rem; height: 1.1rem; margin: .17rem 0 0; }
-.pdf-import-check small { display: block; color: var(--ink-muted); }
 .pdf-import-thumbs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; }
 .pdf-import-thumbs figure { margin: 0; color: var(--ink-muted); font-size: var(--text-xs); text-align: center; }
 .pdf-import-thumbs img, .pdf-import-large { display: block; width: 100%; height: 7rem; object-fit: contain; background: var(--line); border-radius: .45rem; }
@@ -421,8 +419,6 @@
   border-radius: .45rem;
   background: repeating-conic-gradient(#d5dad8 0% 25%, #f4f6f5 0% 50%) 0 0 / 16px 16px;
 }
-.pdf-image-matte[data-matte="light"] { background: #ffedc5; }
-.pdf-image-matte[data-matte="dark"] { background: #253649; }
 .pdf-page-jump { display: flex; flex-wrap: wrap; align-items: end; gap: .35rem; }
 .pdf-page-jump input { width: 5ch; min-width: 3.5rem; }
 .pdf-import-detail { border: 1px solid var(--line); border-radius: .7rem; padding: .5rem; min-width: 0; }
@@ -450,14 +446,11 @@
   padding-block: .5rem .15rem; margin-top: .45rem; border-top: 1px solid var(--line);
 }
 
-.pdf-confirm-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .55rem; margin-block: .8rem; }
-.pdf-confirm-summary div { padding: .4rem .65rem; border: 1px solid var(--line); border-radius: .5rem; }
-.pdf-confirm-summary dd { margin: .2rem 0 0; font-weight: 750; }
-
 /* UX2.3: the curriculum can be used in narrow and short windows. */
 .curriculum-library, .curriculum-toolbar, .curriculum-form, .curriculum-dialog,
 .pdf-import-review, .pdf-import-detail, .pdf-import-footer, .study-picker { min-inline-size: 0; }
 .curriculum-dialog :is(.curriculum-editor-heading, .pdf-import-tools, .pdf-import-footer) > * { min-inline-size: 0; max-inline-size: 100%; }
+.curriculum-dialog .curriculum-editor-heading > .icon-only { flex: none; min-inline-size: 48px; }
 .curriculum-dialog :is(input[type='file'], select, textarea) { max-inline-size: 100%; }
 .curriculum-row-meaning, .curriculum-row-content, .study-materials strong { overflow-wrap: anywhere; }
 .curriculum-dialog .pdf-import-footer .button { white-space: normal; overflow-wrap: anywhere; }

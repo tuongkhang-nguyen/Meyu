@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -32,20 +33,22 @@ class TeacherSessions {
     private enum Role { TEACHER, CHILD }
     private record Attempts(Instant expiresAt, int failures) {}
     private final byte[] accessCode;
-    private final boolean localDevelopment;
+    private final boolean withoutCode;
     private final Clock clock;
     private final byte[] networkSalt = new byte[32];
     private final LinkedHashMap<String, Attempts> networks = new LinkedHashMap<>();
     private final LinkedHashMap<String, Attempts> roomEntries = new LinkedHashMap<>();
     private Instant sweepAt = Instant.MIN;
 
+    @Autowired
     TeacherSessions(@Value("${quest.teacher-access-code}") String accessCode,
                     @Value("${quest.local-development}") boolean localDevelopment,
                     @Value("${server.address}") String bindAddress,
                     @Value("${server.forward-headers-strategy}") String forwardHeaders,
+                    @Value("${quest.demo.active:false}") boolean demo,
                     Clock clock) {
         this.accessCode = accessCode.isBlank() ? new byte[0] : accessCode.getBytes(StandardCharsets.UTF_8);
-        this.localDevelopment = localDevelopment && "none".equalsIgnoreCase(forwardHeaders)
+        this.withoutCode = demo || localDevelopment && "none".equalsIgnoreCase(forwardHeaders)
             && switch (bindAddress.toLowerCase(Locale.ROOT)) {
                 case "127.0.0.1", "::1", "[::1]" -> true;
                 default -> false;
@@ -54,12 +57,16 @@ class TeacherSessions {
         new SecureRandom().nextBytes(networkSalt);
     }
 
+    TeacherSessions(String accessCode, boolean localDevelopment, String bindAddress, String forwardHeaders, Clock clock) {
+        this(accessCode, localDevelopment, bindAddress, forwardHeaders, false, clock);
+    }
+
     boolean needsCode() {
-        return accessCode.length != 0 || !localDevelopment;
+        return accessCode.length != 0 || !withoutCode;
     }
 
     boolean canUnlock() {
-        return accessCode.length != 0 || localDevelopment;
+        return accessCode.length != 0 || withoutCode;
     }
 
     boolean isTeacher(HttpServletRequest request) {

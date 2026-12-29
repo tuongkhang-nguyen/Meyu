@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { inviteLink, nameChild, openTeacherMenu, expectGameplayInViewport } from './room-entry.js'
+import { inviteLink, nameChild, openTeacherMenu, expectGameplayInViewport, roomOptions, endGame } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const wheelTitle = 'Vòng quay may mắn'
 const spinLabel = 'Quay vòng quay'
 
 test('the class shares public wheel feedback and says goodbye when the teacher closes the room', async ({ page: teacher, browser, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   const meaning = 'Nội dung minh họa dài để các bé dễ hiểu nghĩa của từ vựng trong buổi học.'
   const saved = await teacher.request.post('/api/lessons', { headers, data: { name: 'Wheel challenge', cards: [
@@ -101,7 +102,7 @@ async function expectWheelPreparation(scope, { mobile = false, hasName = true } 
 
 test('picture wheel shares a single result, hides answers and survives reload, reconnect and replay', async ({ page: teacher, browser, baseURL }, testInfo) => {
   test.setTimeout(120_000)
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   await teacher.goto('/lessons?view=games')
   await teacher.getByRole('link', { name: /^Vòng quay may mắn/ }).click()
@@ -125,7 +126,7 @@ test('picture wheel shares a single result, hides answers and survives reload, r
   await teacher.setViewportSize({ width: 1280, height: 720 })
   await teacher.getByLabel('Câu hỏi gợi ý').fill('Can you name it?')
   await teacher.getByLabel('Tên giáo viên').fill('Mai')
-  await teacher.getByRole('radio', { name: 'Lớp nhiều học sinh' }).check()
+  await roomOptions(teacher, { group: true })
   await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
   const invite = await inviteLink(teacher)
   const api = invite.replace('/join/', '/api/rooms/')
@@ -289,8 +290,8 @@ test('picture wheel shares a single result, hides answers and survives reload, r
     expect(replay.round.wheel.spin ?? null).toBeNull()
     expect(replay.round.wheel.pupil ?? null).toBeNull()
     expect(replay.round.wheel.progress.practicedWords).toBe(0)
-    await (await openTeacherMenu(teacher)).getByRole('button', { name: 'Dừng trò chơi' }).click()
-    await teacher.getByRole('dialog', { name: 'Dừng trò chơi?' }).getByRole('button', { name: 'Dừng và về phòng chờ' }).click()
+    await endGame(teacher)
+    await teacher.getByRole('button', { name: 'Về phòng chờ' }).click()
     await expect(teacher.getByRole('button', { name: 'Bắt đầu', exact: true })).toBeVisible()
     const stopped = await get(teacher)
     expect(stopped.room.state).toBe('LOBBY')
@@ -302,7 +303,7 @@ test('picture wheel shares a single result, hides answers and survives reload, r
 
 test('the wheel keeps long labels and extreme image ratios inside sectors from two to twelve slots', async ({ page, baseURL }, testInfo) => {
   test.setTimeout(90_000)
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   await page.goto('/')
   const pictures = []
@@ -361,7 +362,7 @@ test('the wheel keeps long labels and extreme image ratios inside sectors from t
 
 test('wheel can switch from word challenge to flashcard review in the same room', async ({ page: teacher, browser, baseURL }, testInfo) => {
   test.setTimeout(120_000)
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await teacher.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   const row = (fields, lessons = []) => ({ fields, lessons })
   const words = ['rabbit', 'cow', 'duck', 'pig']
@@ -403,7 +404,7 @@ test('wheel can switch from word challenge to flashcard review in the same room'
   await teacher.getByLabel('Số lượt chơi').fill('1')
   await expect(teacher.getByText('Dự kiến luyện 1/4 từ.', { exact: false })).toBeVisible()
   await teacher.getByLabel('Tên giáo viên').fill('Mai')
-  await teacher.getByRole('radio', { name: 'Một cô – một bé' }).check()
+  await roomOptions(teacher, { group: false })
   await teacher.getByRole('button', { name: 'Mở phòng', exact: true }).click()
   const invite = await inviteLink(teacher)
   const api = invite.replace('/join/', '/api/rooms/')
@@ -499,7 +500,7 @@ test('wheel can switch from word challenge to flashcard review in the same room'
 })
 
 test('the library and lesson editor share the full-width wheel preparation', async ({ page, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   const response = await page.request.post('/api/lessons', { headers, data: {
     name: 'Wheel layout lesson', cards: ['pen', 'folder', 'book', 'bag'].map(word => ({ word })),

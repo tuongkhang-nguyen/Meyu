@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 const viewports = [[280, 640], [320, 568], [390, 844], [740, 360], [768, 1024], [1024, 576], [1280, 720], [1920, 1080]]
 async function fit(page, width, height) {
@@ -6,7 +7,7 @@ async function fit(page, width, height) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 }
 async function unlock(page, baseURL) {
-  expect((await page.request.post('/api/teacher-session', { headers: { Origin: baseURL }, data: {} })).ok()).toBeTruthy()
+  expect((await page.request.post('/api/teacher-session', { headers: apiHeaders(baseURL), data: {} })).ok()).toBeTruthy()
 }
 
 test('home navigation and lesson catalog reflow without hiding links', async ({ page, baseURL }) => {

@@ -1,3 +1,5 @@
+import { base, isDemo, withoutBase } from './base.js'
+import { DemoBar, DemoGate } from './demo.jsx'
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LoadingState, PendingLabel } from './loading-state.jsx'
 import { createRoot } from 'react-dom/client'
@@ -15,7 +17,6 @@ import { LuckyWheelRound } from './lucky-wheel.jsx'
 import { QuestMascot } from './mascot.jsx'
 import { MysteryRound } from './mystery-picture.jsx'
 import { IntroCard, RoundGame, UpcomingGame, vocabularyModes } from './play.jsx'
-import { RelayChild } from './relay.jsx'
 import { cancelSpeech } from './speech.js'
 import { actionErrorMessage, connectionMessages, fetchJson, isCancelledRequest, isPlayerName, isUnconfirmedMutation,
   maxDisplayName, messageFor, roomRoute } from './room.js'
@@ -64,7 +65,7 @@ function Header({ avatar, name, child = false, showName = true, theme, workspace
   const brand = <BrandIdentity name={branding.name} logoUrl={branding.logoUrl} />
   return <header className={'topbar' + (child ? ' child-topbar' : '') + (workspace ? ' workspace-header' : '')}>
     <ThemeMotifs theme={theme} placement="header" />
-    {child ? <span className="brand">{brand}</span> : <a className="brand" href="/" aria-current={active === 'home' ? 'page' : undefined}>{brand}</a>}
+    {child ? <span className="brand">{brand}</span> : <a className="brand" href={base + '/'} aria-current={active === 'home' ? 'page' : undefined}>{brand}</a>}
     {avatar && <div className="avatar-tag">
       <Animal animal={avatar} />{showName && <span>{participantName({ name, avatar })}</span>}
     </div>}
@@ -317,7 +318,7 @@ function classmateIds(view) {
   return members.filter(member => member.id !== selfId).map(member => member.id).sort().join(' ')
 }
 
-function Child({ view, action, connected, pending, pendingChoice, liveReveal, liveFinish, liveDesk, liveMystery, liveReward, previewPanel, steerAdventure, compact = false }) {
+function Child({ view, action, connected, pending, pendingChoice, liveReveal, liveFinish, liveDesk, liveMystery, liveReward, previewPanel, steerAdventure, sendPlace, compact = false }) {
   const { room, round } = view
   const reducedMotion = useReducedMotion(room.appearance?.reduceMotion)
   const { rewardMotion } = useSoundSettings()
@@ -359,7 +360,7 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
     if (room.state === 'FINISHED') setFinishedPage({ gameId: room.gameId, waiting: true })
   }, [spaceOpen, room.gameId, room.state])
   if (spaceOpen && !leftSpace) return <Suspense fallback={<LoadingState variant="page" student>MeYu đang mở phòng của con…</LoadingState>}>
-    <RoomSpace code={room.code} wallet={view.savings.wallet} calm={reducedMotion} onLeave={leaveSpace} />
+    <RoomSpace code={room.code} wallet={view.savings.wallet} calm={reducedMotion} onLeave={leaveSpace} sendPlace={sendPlace} connected={connected} />
   </Suspense>
   const enterSpace = spaceOpen ? () => setLeftSpace(false) : undefined
 
@@ -391,7 +392,7 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
       setPanel={value => setEditPanel(value ? { gameId: room.gameId, value } : null)} />
   } else if (room.state === 'INTRO') {
     stage = <section className="child-page play-board classroom-intro">
-      <IntroCard card={view.intro} imageRoot={'/api/rooms/' + room.code + '/images/'} meetFallback={!preview}
+      <IntroCard card={view.intro} imageRoot={base + '/api/rooms/' + room.code + '/images/'} meetFallback={!preview}
         teacherSpeaking={room.teacherSpeaking} desk={room.playerCount === 1} avatar={view.avatar}
         readOnly={preview} prefer3d={room.prefer3d !== false} liveDesk={liveDesk} />
     </section>
@@ -402,19 +403,19 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
         gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, choice,
       })} />
       : round.wheel ? <LuckyWheelRound key={round.attemptId} view={view} connected={connected} blocked={!connected || pending}
-      onPhaseChange={setWheelMotion} readOnly={preview} imageRoot={'/api/rooms/' + room.code + '/images/'} action={preview ? undefined : action} />
+      onPhaseChange={setWheelMotion} readOnly={preview} imageRoot={base + '/api/rooms/' + room.code + '/images/'} action={preview ? undefined : action} />
       : round.findObjects ? <FindRound view={view} connected={connected} pending={pending} readOnly={preview}
-      imageRoot={'/api/rooms/' + room.code + '/images/'}
+      imageRoot={base + '/api/rooms/' + room.code + '/images/'}
       choose={preview ? undefined : (choice, step) => action('choices', {
         gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, choice, step,
       })}
       reportImage={preview ? undefined : imageId => {
-        void fetchJson('/api/rooms/' + room.code + '/find-image', {
+        void fetchJson(base + '/api/rooms/' + room.code + '/find-image', {
           gameId: room.gameId, roundId: round.roundId, attemptId: round.attemptId, imageId,
         }).catch(() => {})
       }} />
       : round.mystery ? <MysteryRound key={round.attemptId} round={round} total={room.totalRounds} connected={connected}
-      imageRoot={'/api/rooms/' + room.code + '/images/'} motion={liveMystery} blocked={pending || room.teacherSpeaking} readOnly={preview}
+      imageRoot={base + '/api/rooms/' + room.code + '/images/'} motion={liveMystery} blocked={pending || room.teacherSpeaking} readOnly={preview}
       teacherSpeaking={room.teacherSpeaking}
       buzz={preview ? undefined : mysteryVersion => action('buzz', { gameId: room.gameId, roundId: round.roundId,
         attemptId: round.attemptId, mysteryVersion })}
@@ -422,8 +423,6 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
         roundId: round.roundId, attemptId: round.attemptId, option, mysteryVersion })} />
       : round.letters ? <MissingLettersBoard key={round.attemptId} view={view} connected={connected} pending={pending}
       choose={choose} readOnly={preview} liveTiming={compact} liveReveal={liveReveal} />
-      : view.relay
-      ? <RelayChild view={view} readOnly={preview} choose={choose} connected={connected} pendingChoice={pendingChoice} liveReveal={liveReveal} />
       : <RoundGame classroom view={view} connected={connected} pendingChoice={room.teacherSpeaking ? null : pendingChoice} liveReveal={liveReveal} choose={choose}
         readOnly={preview} liveTiming={compact} pendingSpoken={pending} liveDesk={liveDesk}
         onSpoken={preview ? undefined : () => action('spoken', { roundId: round.roundId, attemptId: round.attemptId })} />
@@ -437,10 +436,10 @@ function Child({ view, action, connected, pending, pendingChoice, liveReveal, li
     ? find.prompt ?? find.speech : null
   const completedRound = round?.wheel ? round.wheel.phase === 'REVIEWED'
     : round?.findObjects ? round.findObjects.phase === 'RESOLVED'
-    : view.relay ? view.relay.stage === 'PLACED' : room.state === 'ROUND_REVEALED'
+    : room.state === 'ROUND_REVEALED'
   const progress = view.intro ? { label: 'Thẻ', number: view.intro.number, total: view.intro.total, completed: view.intro.number }
     : round && room.state.startsWith('ROUND_') ? {
-      label: round.wheel || view.relay ? 'Lượt' : 'Câu',
+      label: round.wheel ? 'Lượt' : 'Câu',
       number: round.number, total: room.totalRounds, completed: round.number - (completedRound ? 0 : 1),
     } : null
   const orderProgress = sentenceProgress?.attempt === attempt ? sentenceProgress?.progress : view.selection ? "submitted" : null
@@ -491,7 +490,7 @@ function Notice({ code, teacher, detail, children }) {
       : <QuestMascot expression="goodbye" size="large" align="center" speechBubble={false} alt="" />}
     <h1 lang={teacher ? undefined : 'en'}>{teacher ? 'Buổi học đã kết thúc' : 'See you next time!'}</h1>
     <p>{teacher ? 'Phòng học đã được đóng thành công.' : 'Hẹn gặp lại con trong buổi học tiếp theo nhé!'}</p>
-    {teacher ? <a className="button secondary" href="/"><Icon name="home" /> Về trang chủ</a> : null}
+    {teacher ? <a className="button secondary" href={base + '/'}><Icon name="home" /> Về trang chủ</a> : null}
 
   </section>
   return <section className="notice child-page">
@@ -499,7 +498,7 @@ function Notice({ code, teacher, detail, children }) {
     <h1>{teacher === false && missing ? 'MeYu không tìm thấy phòng của con. Con nhờ cô kiểm tra lại nhé!' : messageFor(code)}</h1>
     {detail && <p>{messageFor(detail)}</p>}
     {children}
-    {missing && <a className="button secondary" href="/"><Icon name="home" /> Về trang chủ</a>}
+    {missing && <a className="button secondary" href={base + '/'}><Icon name="home" /> Về trang chủ</a>}
   </section>
 }
 
@@ -530,7 +529,7 @@ function useExpiryWarning(expiresAt) {
 
 function Room({ route }) {
   const branding = useWebsiteBranding()
-  const { view, error, connection, checkedAt, connected, liveReveal, liveFinish, liveDesk, liveMystery, liveReward, send, sendPointer, pointerListener, steerAdventure } = useRoom(route.code)
+  const { view, error, connection, checkedAt, connected, liveReveal, liveFinish, liveDesk, liveMystery, liveReward, send, sendPointer, sendPlace, places, pointerListener, steerAdventure } = useRoom(route.code)
   const rewardRequests = useRef(new Map())
   const childStage = useRef(null)
   const activeAction = useRef(null)
@@ -575,8 +574,8 @@ function Room({ route }) {
 
   async function action(endpoint, body) {
     const active = activeAction.current
-    const stopping = teacherPage && endpoint === 'commands' && body.command === 'STOP'
-    const supersede = stopping && active && !['STOP', 'CLOSE'].includes(active.body.command)
+    const stopping = teacherPage && endpoint === 'commands' && ['STOP', 'FINISH_EARLY'].includes(body.command)
+    const supersede = stopping && active && !['STOP', 'FINISH_EARLY', 'CLOSE'].includes(active.body.command)
     if (!navigator.onLine || !actionsReady || (!supersede && active && (teacherPage || active.roundKey === roundKey))) return
     if (supersede) active.controller.abort()
     const controller = new AbortController()
@@ -596,7 +595,7 @@ function Room({ route }) {
           message: teacherPage ? actionErrorMessage(failure) : 'MeYu đang kiểm tra lại với cô giáo. Mình chờ một chút nhé!',
           step: body?.step })
         setOperation(recovering || isCancelledRequest(failure) || endpoint === 'game'
-          || ['RELAY_TRY_AGAIN', 'ROOM_SYNCING', 'TEACHER_SPEAKING'].includes(failure.code)
+          || ['ROOM_SYNCING', 'TEACHER_SPEAKING'].includes(failure.code)
           ? null : { roundKey, endpoint, body, error: teacherPage ? actionErrorMessage(failure)
             : failure.kind === 'domain' ? failure.message : 'Con nhờ cô kiểm tra giúp nhé!' })
       }
@@ -633,7 +632,7 @@ function Room({ route }) {
       <ErrorBoundary><Suspense fallback={<LoadingState variant="page">Đang tải phòng học…</LoadingState>}>
         <Teacher view={view} connected={connected && !awaitingCheck} connection={awaitingCheck ? 'checking' : connection} action={action} expiryMinutes={expiryMinutes}
           operation={operation?.pending ? operation : null} actionError={actionError} liveMystery={liveMystery} liveReveal={liveReveal}
-          sendPointer={sendPointer} renderBoard={renderTeacherBoard} rewardRequests={rewardRequests}
+          sendPointer={sendPointer} places={places} renderBoard={renderTeacherBoard} rewardRequests={rewardRequests}
           pointerEnabled={pointerEnabled} setPointerEnabled={setPointerEnabled} />
       </Suspense></ErrorBoundary>
     </main></RoomSoundProvider>
@@ -652,14 +651,14 @@ function Room({ route }) {
           <p className="connection ui-feedback" data-tone={connection === 'fallback' ? 'info' : 'warning'}
             data-connection={connection} role="status"><Icon name="wait" /> {teacherPage ? connectionMessages[connection]
               : connection === 'fallback' ? 'MeYu đang cập nhật phòng của con.' : 'MeYu đang kết nối lại với cô giáo.'}</p>}
-        {view?.role === 'child' && expiryMinutes != null &&
+        {view?.role === 'child' && expiryMinutes != null && view.room.canExtend === false &&
           <p role="status" className="room-expiry"><Icon name="wait" /> Phòng sắp đóng. Con cứ chơi cùng cô nhé!</p>}
         {actionError && <p className="error action-error" role="alert">{actionError}</p>}
         {!view && connection === 'connecting' && <LoadingState variant="page" student={!teacherPage}>{teacherPage ? 'Đang mở phòng…' : 'MeYu đang chuẩn bị phòng học cho con.'}</LoadingState>}
         <ErrorBoundary child={!teacherPage}>
           {view?.role === 'guest' && <Guest view={view} connected={connected && !awaitingCheck} action={action} pending={currentAction?.pending} />}
           {view?.role === 'child' && <Child view={view} connected={connected && !awaitingCheck} action={action} pending={currentAction?.pending} liveReveal={liveReveal}
-            steerAdventure={connection === 'connected' ? steerAdventure : undefined}
+            steerAdventure={connection === 'connected' ? steerAdventure : undefined} sendPlace={sendPlace}
             liveFinish={liveFinish} liveDesk={liveDesk} liveMystery={liveMystery} liveReward={liveReward}
             pendingChoice={connected && currentAction?.pending ? currentAction.body.choice : null} />}
         </ErrorBoundary>
@@ -670,7 +669,7 @@ function Room({ route }) {
 
 function App() {
   const url = useRouteUrl()
-  const pathname = url.split('?')[0]
+  const pathname = withoutBase(url.split('?')[0])
   const branding = useWebsiteBranding()
   const route = roomRoute(pathname)
   const params = new URLSearchParams(url.split('?')[1])
@@ -703,6 +702,11 @@ function App() {
   return <><Header /><main className="shell"><Notice code="ROOM_NOT_FOUND" /></main></>
 }
 
+function DemoApp() {
+  const pathname = withoutBase(useRouteUrl().split('?')[0])
+  return <DemoGate>{!roomRoute(pathname) && <DemoBar home={pathname === '/'} />}<App /></DemoGate>
+}
+
 createRoot(document.getElementById('root')).render(
-  <ErrorBoundary root><WebsiteBrandingProvider><AudioProvider><App /></AudioProvider></WebsiteBrandingProvider></ErrorBoundary>,
+  <ErrorBoundary root><WebsiteBrandingProvider><AudioProvider>{isDemo ? <DemoApp /> : <App />}</AudioProvider></WebsiteBrandingProvider></ErrorBoundary>,
 )

@@ -20,7 +20,6 @@ Cumulative `Little English Quest(10).zip` + UX2.12 + IMG1.1. Keep IMG1.1 backend
 |---|---|
 | Intro cards, normal question/clue, answer pictures, SAY_IT, answer review | Picture / CardImage; existing strict or balanced |
 | Missing letters | Picture; balanced with previous 90% width maximum |
-| Relay | Picture; balanced; existing fixed-height slots |
 | Wheel | Picture; balanced, segment cap preserved |
 | Word Race classic/adventure learning questions | RaceQuestion → Picture; balanced |
 | Guess picture | Picture; geometry (crop unchanged) |
@@ -37,7 +36,7 @@ Cumulative `Little English Quest(10).zip` + UX2.12 + IMG1.1. Keep IMG1.1 backend
 ## Manual acceptance
 
 1. Use the same Unit with old low-resolution images and a newly imported IMG1.1 image. Compare on a desktop and phone. Confirm high-resolution source looks sharper, no stretching or missing edges; low-resolution images do not excessively enlarge in ordinary slots.
-2. Test intro, PICTURE_WORD, MEANING_WORD reveal, LISTEN_PICTURE, TRUE_FALSE, SAY_IT, MISSING_LETTERS, RELAY, wheel segments and selected image, and both Word Race modes. Test portrait and landscape images, image errors, answer feedback, and changing rounds.
+2. Test intro, PICTURE_WORD, MEANING_WORD reveal, LISTEN_PICTURE, TRUE_FALSE, SAY_IT, MISSING_LETTERS, wheel segments and selected image, and both Word Race modes. Test portrait and landscape images, image errors, answer feedback, and changing rounds.
 3. Open a trimmed mystery image and reveal all tiles. Verify the original crop, alignment and coverage. Verify object positions, anchors, selection and missing-asset behavior in indoor and outdoor scenes.
 4. Ensure touch target sizes and text alignment remain stable, no horizontal scrolling, no unexpected changes to gameplay and teacher pointer. The full suite must still be run locally before acceptance.
 

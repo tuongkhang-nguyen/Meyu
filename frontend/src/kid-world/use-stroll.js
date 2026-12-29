@@ -23,7 +23,7 @@ export function useStroll({ start, floor, calm, onArrive }) {
     setWalk({ ...to, time, goal, going: true, using: '', right: to.x > spot.x })
   }
   const standUp = () => setWalk(old => old && { ...old, using: '', time: 0 })
-  return { spot, using: walk?.using ?? '', going: Boolean(walk?.going), walkTo, standUp, stay: (x, y) => setWalk(old => old && { ...old, x, y, time: 0 }), reset: () => setWalk(null) }
+  return { spot, using: walk?.using ?? '', goal: (walk?.going ? walk.goal : walk?.using) ?? '', going: Boolean(walk?.going), walkTo, standUp, stay: (x, y) => setWalk(old => old && { ...old, x, y, time: 0 }), reset: () => setWalk(null) }
 }
 
 // Bạn thú đi theo bé: đuổi bóng rồi mang về, hoặc nằm ngủ tới khi bé gọi.

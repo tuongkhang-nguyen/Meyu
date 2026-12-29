@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { nameChild } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const listening = page => page.getByText('Cô đang nói, các con nghe cô nhé', { exact: true })
 
 async function classroom(teacher, child, baseURL, introduceWords = false) {
   const created = await teacher.request.post(baseURL + '/api/rooms', {
-    headers: { Origin: baseURL }, data: { teacherName: 'Mai', introduceWords },
+    headers: apiHeaders(baseURL), data: { teacherName: 'Mai', introduceWords },
   })
   expect(created.ok()).toBeTruthy()
   const { room } = await created.json()

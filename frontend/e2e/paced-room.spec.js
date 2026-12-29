@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { inviteLink, nameChild, createFarmRoom, openTeacherMenu } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('choices enter together and a slower pupil can choose until the teacher reveals', async ({ browser, baseURL }, testInfo) => {
   test.setTimeout(100_000)
@@ -38,7 +39,7 @@ test('choices enter together and a slower pupil can choose until the teacher rev
     const otherTiming = (await (await friend.request.get(api)).json()).room.timing
     expect(otherTiming.choicesOpenAt).toBe(first.room.timing.choicesOpenAt)
     const early = await child.request.post(api + '/choices', {
-      headers: { Origin: baseURL },
+      headers: apiHeaders(baseURL),
       data: { roundId: first.round.roundId, attemptId: first.round.attemptId, choice: 'duck' },
     })
     expect(early.status()).toBe(409)

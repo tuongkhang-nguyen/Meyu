@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 test('Magic Playground previews curriculum and saved images without opening a room', async ({ browser, baseURL }, testInfo) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, reducedMotion: 'reduce' })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const row = (fields, lessons = []) => ({ fields, lessons })
   const names = ['apple', 'whale', 'umbrella', 'green', 'rabbit', 'book', 'running', 'cloud', 'shoe', 'kite', 'fish', 'train']
   const writes = []
@@ -84,12 +85,14 @@ test('Magic Playground previews curriculum and saved images without opening a ro
     expect(fetchedImages.size).toBeLessThanOrEqual(6)
     await expect(page.getByRole('button', { name: 'Mở phòng' })).toBeDisabled()
 
-    for (const count of [4, 8, 12]) {
-      await page.getByLabel('Số đồ vật').selectOption(String(count))
-      await expect(objects).toHaveCount(count)
+    // Every eligible word appears in one of the scenes, whatever the shape of its picture.
+    const ratios = []
+    for (const index of ['1', '0']) {
+      await page.getByLabel('Cảnh xem trước').selectOption(index)
+      await expect(objects).toHaveCount(6)
+      await expect.poll(() => scene.locator('img').evaluateAll(images => images.every(image => image.naturalWidth > 0))).toBe(true)
+      ratios.push(...await scene.locator('img').evaluateAll(images => images.map(image => image.naturalWidth / image.naturalHeight)))
     }
-    await expect.poll(() => scene.locator('img').evaluateAll(images => images.every(image => image.naturalWidth > 0))).toBe(true)
-    const ratios = await scene.locator('img').evaluateAll(images => images.map(image => image.naturalWidth / image.naturalHeight))
     expect(ratios.some(ratio => ratio < 1)).toBe(true)
     expect(ratios.some(ratio => Math.abs(ratio - 1) < .08)).toBe(true)
     expect(ratios.some(ratio => ratio > 1)).toBe(true)
@@ -119,8 +122,6 @@ test('Magic Playground previews curriculum and saved images without opening a ro
     await page.keyboard.press('Space')
     await expect(objects.nth(2)).toHaveAttribute('aria-pressed', 'true')
     await page.locator('.playground-preview').screenshot({ path: testInfo.outputPath('playground-mobile.png') })
-    await page.getByRole('button', { name: 'Tạo lại bố cục' }).click()
-    expect(await placement()).not.toEqual(original)
     await expect(classification).toContainText('11/14 từ đã phân loại')
     expect(classifications).toEqual(['/api/curricula/classification'])
 
@@ -128,7 +129,6 @@ test('Magic Playground previews curriculum and saved images without opening a ro
     await expect(page.getByText('3 từ có ảnh hợp lệ', { exact: true })).toBeVisible()
     await expect(classification).toContainText('2/5 từ đã phân loại')
     await expect(objects).toHaveCount(3)
-    await expect(page.getByText(/Cần thêm 3 ảnh/)).toBeVisible()
 
     await page.route('**/api/lessons/images/' + images[0].id, route => route.abort('failed'))
     const prepared = await (await page.request.post('/api/lessons/images/objects', {
@@ -142,9 +142,10 @@ test('Magic Playground previews curriculum and saved images without opening a ro
     await expect(page.getByText('3 từ có ảnh hợp lệ', { exact: true })).toBeVisible()
     await expect(classification).toContainText('2/3 từ đã phân loại')
     await expect(objects).toHaveCount(3)
-    await expect(page.getByText('Có ảnh chưa hiển thị được.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Có ảnh chưa hiển thị được.', { exact: false })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible()
     await page.goto('/lessons')
-    await page.getByLabel('Thao tác bài My Playground cards').click()
+    await page.getByRole('button', { name: 'Thao tác bài My Playground cards' }).click()
     await page.getByRole('link', { name: 'Chơi Tìm đồ vật', exact: true }).click()
     await expect(classification).toContainText('2/3 từ đã phân loại')
     expect(writes).toEqual([])

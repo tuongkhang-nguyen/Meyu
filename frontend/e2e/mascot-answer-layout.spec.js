@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mascotArtworkFor, mascotExpressions } from '../src/mascot.js'
+import { apiHeaders } from './storage-generation.js'
 
 const cards = [
   { word: 'metal', meaning: 'kim loại', picture: { kind: 'EMOJI', value: '⭐' } },
@@ -78,7 +79,7 @@ for (const mode of ['PICTURE_WORD', 'MEANING_WORD']) {
   for (const [choiceCount, theme, width] of [[2, 'DEFAULT', 1366], [3, 'CHRISTMAS', 360]]) {
     test(`${mode} centers live answers and preserves transparent reactions at ${width}px in ${theme}`, async ({ page: teacher, browser, baseURL }, testInfo) => {
       const child = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'reduce' })
-      const headers = { Origin: baseURL }
+      const headers = apiHeaders(baseURL)
       async function post(page, path, data) {
         const response = await page.request.post(baseURL + path, { headers, data })
         expect(response.ok(), await response.text()).toBe(true)

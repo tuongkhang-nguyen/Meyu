@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { pickGame, backToLibrary } from './editor.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('the editor explains missing content and the library remembers the display mode', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 720 })
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const session = await page.request.post(baseURL + '/api/teacher-session', { headers, data: {} })
   expect(session.ok()).toBeTruthy()
   const name = 'Bài nháp kiểm tra điều kiện'
@@ -18,10 +19,6 @@ test('the editor explains missing content and the library remembers the display 
   expect(saved.ok()).toBeTruthy()
   const lesson = await saved.json()
   await page.goto(baseURL + '/lessons/' + lesson.id)
-  const relay = page.locator('.game-choice').filter({ has: page.getByRole('radio', { name: 'Tìm hình tiếp sức' }) })
-  await expect(relay).toHaveAttribute('data-ready', 'false')
-  await expect(relay).toContainText('Thiếu 2 thẻ')
-  await expect(relay).toContainText('Cần ít nhất hai bé để bắt đầu tiếp sức.')
   const checklist = page.locator('.editor-checklist')
   await checklist.locator('summary').click()
   await checklist.getByRole('button', { name: 'Thiếu nghĩa · 1 thẻ' }).click()
@@ -43,7 +40,7 @@ test('the editor explains missing content and the library remembers the display 
 })
 
 test('the library delete option can be tapped outside its lesson card', async ({ page, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   await page.setViewportSize({ width: 360, height: 720 })
   expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
   const otherName = 'Bài bên cạnh'
@@ -84,4 +81,57 @@ test('the library delete option can be tapped outside its lesson card', async ({
   await remove.click()
   await expect(item).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Mở bài ' + otherName, exact: true })).toBeVisible()
+})
+
+test('the whole lesson card opens the lesson while its buttons keep their own actions', async ({ page, baseURL }) => {
+  const headers = apiHeaders(baseURL)
+  expect((await page.request.post('/api/teacher-session', { headers, data: {} })).ok()).toBe(true)
+  const name = 'Bài bấm cả thẻ'
+  const saved = await page.request.post('/api/lessons', { headers, data: { name, cards: [
+    { word: 'red', picture: { kind: 'EMOJI', value: '🟥' } }, { word: 'blue', picture: { kind: 'EMOJI', value: '🟦' } },
+  ] } })
+  const lessonPath = '/lessons/' + (await saved.json()).id
+  const card = page.locator('.catalog-managed-lesson').filter({ hasText: name })
+  const path = () => new URL(page.url()).pathname
+  const cornerOf = async locator => { const box = await locator.boundingBox(); return [box.x + 5, box.y + box.height / 2] }
+
+  for (const width of [1366, 360]) {
+    await page.setViewportSize({ width, height: 768 })
+    for (const target of ['.catalog-cover', '.lesson-mode-label', '.lesson-list-copy p']) {
+      await page.goto('/lessons')
+      await card.scrollIntoViewIfNeeded()
+      await page.mouse.click(...await cornerOf(card.locator(target)))
+      await expect.poll(path, target + ' at ' + width).toBe(lessonPath)
+    }
+  }
+
+  // Bấm lệch quanh nút Tạo phòng không được mở bài.
+  for (const width of [1366, 360]) {
+    await page.setViewportSize({ width, height: 768 })
+    await page.goto('/lessons')
+    await card.scrollIntoViewIfNeeded()
+    const launch = await card.getByRole('button', { name: 'Tạo phòng' }).boundingBox()
+    const middle = launch.y + launch.height / 2
+    for (const point of [[launch.x - 5, middle], [launch.x + launch.width + 4, middle], [launch.x + 30, launch.y - 4], [launch.x + 30, launch.y + launch.height + 5]]) {
+      await page.mouse.click(...point)
+      await page.waitForTimeout(150)
+      expect(path(), 'near the button at ' + width + ': ' + point).toBe('/lessons')
+      await expect(card).not.toHaveAttribute('data-expanded')
+    }
+    await page.mouse.click(launch.x + 3, middle)
+    await expect(card).toHaveAttribute('data-expanded', 'true')
+    expect(path()).toBe('/lessons')
+  }
+
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/lessons')
+  await card.getByRole('button', { name: 'Thao tác bài ' + name }).click()
+  await expect(card.getByRole('button', { name: 'Nhân bản' })).toBeVisible()
+  await page.mouse.click(...await cornerOf(card.locator('.catalog-cover')))
+  await expect(card.getByRole('button', { name: 'Nhân bản' })).toBeHidden()
+  await card.getByRole('button', { name: 'Tạo phòng' }).click()
+  await expect(card).toHaveAttribute('data-expanded', 'true')
+  await page.mouse.click(...await cornerOf(card.locator('.catalog-cover')))
+  await page.waitForTimeout(300)
+  expect(path()).toBe('/lessons')
 })

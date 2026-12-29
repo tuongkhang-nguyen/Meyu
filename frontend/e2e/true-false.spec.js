@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { pickGame } from './editor.js'
 import { inviteLink, nameChild, nameTeacher, showAnswers } from './room-entry.js'
+import { apiHeaders } from './storage-generation.js'
 
 test('a two-card lesson plays both matching and mismatched pictures', async ({ page: teacher, browser, baseURL }) => {
   await teacher.goto(baseURL + '/lessons')
@@ -10,7 +11,7 @@ test('a two-card lesson plays both matching and mismatched pictures', async ({ p
     { word: 'banana', picture: { kind: 'EMOJI', value: '🍌' } },
   ]
   const response = await teacher.request.post(baseURL + '/api/lessons', {
-    headers: { Origin: baseURL }, data: { name: 'Fruit Match', cards },
+    headers: apiHeaders(baseURL), data: { name: 'Fruit Match', cards },
   })
   expect(response.status()).toBe(201)
   await teacher.goto(baseURL + '/lessons/' + (await response.json()).id + '?choices=3')

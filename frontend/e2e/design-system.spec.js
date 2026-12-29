@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { apiHeaders } from './storage-generation.js'
 
 test('shared teacher controls keep keyboard focus, disabled actions and compact menus', async ({ page, baseURL }) => {
   const errors = []
@@ -54,7 +55,7 @@ test('the Word Race preview keeps its student controls and advances after a corr
 })
 
 test('Adventure steering keeps its student touch size in a live room', async ({ page: teacher, browser, baseURL }) => {
-  const headers = { Origin: baseURL }
+  const headers = apiHeaders(baseURL)
   const child = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const errors = []
   child.on('pageerror', error => errors.push(error.message))

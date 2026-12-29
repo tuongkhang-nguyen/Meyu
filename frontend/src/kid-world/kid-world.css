@@ -172,6 +172,7 @@ span.kw-actor { pointer-events: none; }
 .kw-card-state { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 26px; color: var(--kw-gold-ink); }
 .kw-on { padding: 1px 12px; border-radius: 13px; background: var(--brand); color: var(--white); }
 .kw-own { color: var(--brand); font-weight: 800; white-space: nowrap; }
+.kw-with-pet { display: inline-flex; align-items: center; gap: 4px; color: var(--kw-lock-ink); font-weight: 800; white-space: nowrap; }
 .kw-card-hand { right: 0; top: calc(var(--kw-art) - 26px); }
 
 /* Trang xem thử ở khu giáo viên */
