@@ -4,17 +4,6 @@
 .workspace-shell.settings-workspace { max-width: none; padding-block: .5rem .7rem; display: grid; gap: .45rem; }
 .settings-workspace > .page-heading { margin: 0; }
 .settings-workspace > .page-heading h1 { margin: 0; font-size: clamp(1.35rem, 2.5vw, 1.85rem); }
-.settings-workspace > .library-unlock {
-  justify-self: center;
-  justify-items: stretch;
-  inline-size: min(100%, 28rem);
-  gap: .85rem;
-  margin-block-start: .75rem;
-  padding: clamp(1rem, 4vw, 1.5rem);
-}
-.settings-workspace .library-unlock .access-code { inline-size: 100%; gap: .75rem; }
-.settings-workspace .library-unlock :is(input, .button) { min-block-size: 46px; }
-.settings-workspace .library-unlock .error { margin: 0; overflow-wrap: anywhere; }
 .website-fields { display: grid; gap: .65rem; }
 .website-settings {
   display: grid; grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);

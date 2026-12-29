@@ -34,7 +34,7 @@ test('a teacher hands off a seat in a full room while the first browser is conne
     await expect(teacher.getByRole('button', { name: 'Tùy chọn của An' })).toBeFocused()
 
     await child.goto(invite)
-    await expect(child.getByRole('heading', { name: 'Phòng đã đủ 6 bé. Hãy báo cô nhé!' })).toBeVisible()
+    await expect(child.getByRole('heading', { name: 'Phòng đã đủ 6 bé' })).toBeVisible()
     await child.getByText('Con có mã vào lại', { exact: true }).click()
     await child.getByRole('textbox', { name: 'Mã vào lại' }).fill(ticket.toLowerCase())
     await child.getByRole('button', { name: 'Vào lại chỗ của con', exact: true }).click()

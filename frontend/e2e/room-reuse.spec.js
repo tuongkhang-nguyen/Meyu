@@ -125,7 +125,7 @@ test('two children share an avatar and play another lesson in the same room', as
     const waiting = await (await friend.request.get(roomApi)).json()
     expect(waiting.room).toMatchObject({ gameId: original.room.gameId, state: 'FINISHED' })
     await guest.goto(invite)
-    await expect(guest.getByText('Chờ cô mở trò tiếp theo nhé!')).toBeVisible()
+    await expect(guest.getByRole('heading', { name: 'Con chờ cô một chút nhé!' })).toBeVisible()
 
     await teacher.getByRole('button', { name: 'Về phòng chờ', exact: true }).click()
     await teacher.getByRole('button', { name: 'Đổi bài hoặc đổi kiểu chơi', exact: true }).click()

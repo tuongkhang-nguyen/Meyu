@@ -15,6 +15,7 @@ import { MissingLettersBoard } from './missing-letters.jsx'
 import { FindRound } from './find-round.jsx'
 import { LuckyWheelRound } from './lucky-wheel.jsx'
 import { QuestMascot } from './mascot.jsx'
+import { RoomNotice } from './room-notice.jsx'
 import { MysteryRound } from './mystery-picture.jsx'
 import { IntroCard, RoundGame, UpcomingGame, vocabularyModes } from './play.jsx'
 import { cancelSpeech } from './speech.js'
@@ -28,7 +29,7 @@ import { TeacherLibrary } from './vocabulary.jsx'
 import { useRouteUrl } from './navigation.js'
 import { studyPath } from './curriculum-data.js'
 import { workspaceLinks, workspaceRoute } from './navigation-routes.js'
-import { BrandIdentity, BrandMark } from './brand.jsx'
+import { BrandIdentity } from './brand.jsx'
 import { useWebsiteBranding, WebsiteBrandingProvider } from './website.jsx'
 import { themeArt } from './themes.js'
 import { ThemeMotifs, ThemeWaitingRoom } from './theme-motifs.jsx'
@@ -167,11 +168,10 @@ function RejoinForm({ action, connected, pending }) {
 function Guest({ view, action, connected, pending }) {
   const [name, setName] = useState('')
   const rejoin = <RejoinForm action={action} connected={connected} pending={pending} />
-  if (view.reason === 'ROOM_FINISHED') return <Notice code="ROOM_FINISHED">
-    <p>Chờ cô mở trò tiếp theo nhé!</p>
-    {rejoin}
-  </Notice>
-  if (view.full) return <Notice code={view.room.capacity === 1 ? 'ROOM_FULL_ONE_TO_ONE' : 'ROOM_FULL'} detail={view.reason}>{rejoin}</Notice>
+  if (view.reason === 'ROOM_FINISHED') return <RoomNotice code="ROOM_FINISHED">{rejoin}</RoomNotice>
+  if (view.full) return view.room.capacity === 1 ? <RoomNotice code="ROOM_FULL_ONE_TO_ONE">{rejoin}</RoomNotice>
+    : <RoomNotice code="ROOM_FULL" title={`Phòng đã đủ ${view.room.capacity} bé`}
+      note={view.reason === 'PLAYER_REMOVED' && 'Cô đã mời con ra khỏi phòng.'}>{rejoin}</RoomNotice>
   if (view.seats) {
     const only = view.seats.length === 1 ? view.seats[0].name : null
     return <section className="child-page guest-welcome">
@@ -481,27 +481,6 @@ function renderTeacherBoard(view) {
   </div>
 }
 
-function Notice({ code, teacher, detail, children }) {
-  const { logoUrl } = useWebsiteBranding()
-  const closed = code === 'ROOM_CLOSED'
-  const missing = code === 'ROOM_NOT_FOUND'
-  if (closed) return <section className="room-farewell" data-variant={teacher ? 'teacher' : 'student'}>
-    {teacher ? <span className="room-farewell-icon" aria-hidden="true"><Icon name="check" size={34} /></span> 
-      : <QuestMascot expression="goodbye" size="large" align="center" speechBubble={false} alt="" />}
-    <h1 lang={teacher ? undefined : 'en'}>{teacher ? 'Buổi học đã kết thúc' : 'See you next time!'}</h1>
-    <p>{teacher ? 'Phòng học đã được đóng thành công.' : 'Hẹn gặp lại con trong buổi học tiếp theo nhé!'}</p>
-    {teacher ? <a className="button secondary" href={base + '/'}><Icon name="home" /> Về trang chủ</a> : null}
-
-  </section>
-  return <section className="notice child-page">
-    <BrandMark logoUrl={logoUrl} className="notice-brand" />
-    <h1>{teacher === false && missing ? 'MeYu không tìm thấy phòng của con. Con nhờ cô kiểm tra lại nhé!' : messageFor(code)}</h1>
-    {detail && <p>{messageFor(detail)}</p>}
-    {children}
-    {missing && <a className="button secondary" href={base + '/'}><Icon name="home" /> Về trang chủ</a>}
-  </section>
-}
-
 function useExpiryWarning(expiresAt) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -642,11 +621,10 @@ function Room({ route }) {
     data-reduce-motion={appearance?.reduceMotion || undefined}>
     <Header avatar={view?.avatar} name={view?.name} child={!teacherPage} showName={view?.room.state !== 'LOBBY'}
       theme={teacherPage ? undefined : appearance?.theme} />
-    <main ref={childStage} className={'shell room-content' + (!teacherPage ? ' child-room-content' : '') +
-      (notice === 'ROOM_CLOSED' ? ' room-farewell-main' : '')}>
+    <main ref={childStage} className={'shell room-content' + (!teacherPage ? ' child-room-content' : '')}>
       {view?.role === 'child' && !notice && <TeacherPointerOverlay view={view} connected={connection === 'connected'}
         listener={pointerListener} stage={childStage} />}
-      {notice ? <Notice code={notice} teacher={teacherPage} /> : <>
+      {notice ? <RoomNotice code={notice} teacher={teacherPage} roomCode={route.code} /> : <>
         {['checking', 'reconnecting', 'fallback', 'offline'].includes(connection) &&
           <p className="connection ui-feedback" data-tone={connection === 'fallback' ? 'info' : 'warning'}
             data-connection={connection} role="status"><Icon name="wait" /> {teacherPage ? connectionMessages[connection]
@@ -699,7 +677,10 @@ function App() {
       <TeacherLibrary lessonId={lesson?.[1]} />
     </ErrorBoundary></>
   }
-  return <><Header /><main className="shell"><Notice code="ROOM_NOT_FOUND" /></main></>
+  // A mistyped room link is still about a room; any other address is not.
+  const roomLink = /^\/(join|teacher)(?:\/|$)/i.exec(pathname)?.[1].toLowerCase()
+  return <div className="room-frame"><Header child={roomLink === 'join'} /><main className="shell room-content">
+    <RoomNotice code={roomLink ? 'ROOM_NOT_FOUND' : 'PAGE_NOT_FOUND'} teacher={roomLink === 'teacher'} /></main></div>
 }
 
 function DemoApp() {

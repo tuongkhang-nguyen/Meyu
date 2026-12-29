@@ -335,3 +335,22 @@
   .workspace-nav a:first-child { grid-column: auto; }
   .workspace-nav a { justify-content: center; padding-inline: .15rem; font-size: .8rem; line-height: 1.2; white-space: normal; overflow-wrap: normal; }
 }
+
+/* One place and one size for the teacher code, whichever page asks for it. */
+.workspace-shell:has(> .teacher-gate) { display: block; padding-block: clamp(1rem, 7vh, 4rem) 1.5rem; }
+.teacher-gate {
+  display: grid; justify-items: center; gap: .85rem; box-sizing: border-box;
+  inline-size: min(100%, 28rem); margin-inline: auto; padding: clamp(1.1rem, 4vw, 1.75rem); text-align: center;
+}
+.teacher-gate > * { min-inline-size: 0; max-inline-size: 100%; margin: 0; overflow-wrap: anywhere; }
+.teacher-gate-icon {
+  display: grid; place-items: center; inline-size: 52px; block-size: 52px; border-radius: 50%;
+  background: var(--brand-soft); color: var(--brand);
+}
+.teacher-gate h1 { color: var(--brand); font-size: clamp(1.5rem, 3vw, 1.9rem); line-height: 1.2; }
+.teacher-gate > p:not(.error) { color: var(--ink-muted); }
+.teacher-gate form { display: grid; gap: .85rem; inline-size: 100%; }
+.teacher-gate label { display: grid; gap: .4rem; font-weight: 800; text-align: start; }
+.teacher-gate :is(input, form .button) { inline-size: 100%; min-block-size: 46px; }
+.teacher-gate .error { margin: 0; text-align: start; }
+.teacher-gate-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }

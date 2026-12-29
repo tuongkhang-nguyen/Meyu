@@ -325,7 +325,7 @@ test('one teacher and two children finish the three rounds against the real serv
     const invalid = await browser.newPage()
     try {
       await invalid.goto(baseURL + '/join/INVALID')
-      await expect(invalid.getByRole('heading', { name: 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.' })).toBeVisible()
+      await expect(invalid.getByRole('heading', { name: 'Chưa tìm thấy phòng học' })).toBeVisible()
     } finally {
       await invalid.close()
     }

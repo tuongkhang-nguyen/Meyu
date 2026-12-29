@@ -29,6 +29,38 @@ test('the teacher sees when to retry a temporarily limited access code', async (
   expect(attempts).toBe(1)
 })
 
+test('every menu item asks for the teacher code in the same place and way', async ({ page }) => {
+  await page.route('**/api/teacher-settings', route => route.fulfill({
+    json: { requiresAccessCode: true, supportsLibrary: true, teacher: false, child: false },
+  }))
+  await page.route('**/api/teacher-session', route => route.fulfill({ status: 403, json: { code: 'TEACHER_ACCESS_CODE' } }))
+  const menu = [['/lessons?view=study', 'Bắt đầu buổi học'], ['/lessons?view=curricula', 'Giáo trình'], ['/lessons', 'Bài học của tôi'],
+    ['/lessons?view=world', 'Không gian của bé'], ['/website-settings', 'Cài đặt']]
+  for (const [width, height] of [[1280, 720], [360, 720]]) {
+    await page.setViewportSize({ width, height })
+    let first
+    for (const [url, label] of menu) {
+      await page.goto(url)
+      const gate = page.getByRole('region', { name: label })
+      await gate.getByLabel('Mã giáo viên').fill('wrong')
+      await gate.getByRole('button', { name: 'Xác nhận mã', exact: true }).click()
+      await expect(gate.getByRole('alert')).toHaveText('Mã giáo viên chưa đúng. Cô kiểm tra lại nhé.')
+      const boxes = await Promise.all([gate, gate.getByLabel('Mã giáo viên'), gate.getByRole('alert'),
+        gate.getByRole('button', { name: 'Xác nhận mã' })].map(async item => {
+        const { x, y, width: w } = await item.boundingBox()
+        return [x, y, w].map(Math.round)
+      }))
+      first ??= boxes
+      expect(boxes, label).toEqual(first)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  }
+  await page.goto('/lessons?view=world')
+  await page.getByRole('button', { name: 'Xem bé mẫu, không cần mã' }).click()
+  await expect(page.getByLabel('Mã giáo viên')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Làm lại bản xem thử' })).toBeVisible()
+})
+
 test('a pupil session cannot start a teacher session from the library', async ({ browser, page, baseURL }) => {
   const teacher = await browser.newPage()
   try {
@@ -62,9 +94,9 @@ test('opening a teacher link from another browser explains how to resume control
     const { room } = await created.json()
     await other.goto(baseURL + '/teacher/' + room.code)
     await expect(other.getByRole('heading', {
-      name: 'Cô mở link điều khiển trong trình duyệt đã dùng để tạo phòng nhé.',
+      name: 'Phòng này mở ở trình duyệt khác',
     })).toBeVisible()
-    await expect(other.getByRole('link', { name: 'Về thư viện bài học' })).toBeVisible()
+    await expect(other.getByRole('link', { name: 'Mở buổi học mới' })).toBeVisible()
   } finally {
     await other.close()
   }

@@ -677,7 +677,7 @@ export function Teacher({ view, connected, connection, action, operation, action
     <dialog ref={closeDialog} className="close-room-dialog" aria-labelledby="close-room-title" aria-describedby="close-room-description">
       <form method="dialog">
         <h2 id="close-room-title">Đóng phòng chơi?</h2>
-        <p id="close-room-description">Link mời sẽ hết hiệu lực. Bài học đã lưu vẫn nằm trong thư viện.</p>
+        <p id="close-room-description">{solo ? 'Bé sẽ' : 'Các bé sẽ'} rời phòng và link mời hết hiệu lực. Bài học đã lưu vẫn nằm trong thư viện.</p>
         <div className="create-actions">
           <button className="button secondary" autoFocus>Ở lại</button>
           <button type="button" className="button end-room-button" disabled={block} onClick={() => {

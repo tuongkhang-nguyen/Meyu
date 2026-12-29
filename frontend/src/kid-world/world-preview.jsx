@@ -2,6 +2,7 @@ import { base } from '../base.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from '../art.jsx'
 import { go, useRouteUrl } from '../navigation.js'
+import { TeacherGate } from '../teacher-gate.jsx'
 import { WorkspaceCrumbs } from '../workspace-navigation.jsx'
 import { spaces } from './catalog.js'
 import { createKid, earn, growFlowers, restoreKids, saveKids, setGender } from './kid-state.js'
@@ -125,6 +126,7 @@ export function WorldPreview({ header }) {
   return <>
     {!full && header}
     <main className="shell workspace-shell workspace-wide world-preview" data-full={full || undefined}>
+      <TeacherGate open={demo} extra={<button type="button" className="button secondary" onClick={() => go(worldPath + '&mode=demo')}>Xem bé mẫu, không cần mã</button>}>
       {!full && <header className="page-heading"><div>
         <WorkspaceCrumbs current="Không gian của bé" />
         <h1>Không gian của bé {demo && <span className="ui-badge" data-tone="info">Bản xem thử</span>}</h1>
@@ -138,6 +140,7 @@ export function WorldPreview({ header }) {
       </header>}
       {demo ? <DemoKids full={full} setFull={setFull} />
         : <PupilKids full={full} setFull={setFull} selected={params.get('kid')} onSelect={id => go(worldPath + '&kid=' + id, { replace: true })} />}
+      </TeacherGate>
     </main>
   </>
 }

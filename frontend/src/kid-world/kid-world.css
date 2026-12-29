@@ -237,7 +237,7 @@ span.kw-actor { pointer-events: none; }
 .world-savings span { color: var(--ink-muted); font-size: 1rem; }
 .world-pupil > [role='status'] { flex: 1 1 100%; color: var(--ink-muted); }
 .world-pupil > [data-tone='bad'] { color: var(--danger); }
-.world-edit, .world-gate, .world-gate form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.world-edit, .world-gate { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .world-edit, .world-gate, .world-empty { padding: 14px; }
 .world-edit label { display: grid; gap: 4px; flex: 1 1 14rem; }
 .world-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

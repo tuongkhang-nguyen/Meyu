@@ -66,10 +66,8 @@ test('the class shares public wheel feedback and says goodbye when the teacher c
       await expect(page.locator('.room-farewell img[data-loaded]')).toHaveAttribute('src', /waving\.webp$/)
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBeTruthy()
     }
-    for (const page of [teacher, child, friend]) {
-      await page.getByRole('link', { name: 'Về trang chủ' }).click()
-      await expect(page).toHaveURL(baseURL + '/')
-    }
+    await teacher.getByRole('link', { name: 'Về trang chủ' }).click()
+    await expect(teacher).toHaveURL(baseURL + '/')
   } finally {
     await Promise.all([child.close(), friend.close()])
   }

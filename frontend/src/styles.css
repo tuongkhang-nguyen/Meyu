@@ -48,7 +48,6 @@ svg { vertical-align: middle; }
 .brand-name { min-width: 0; overflow-wrap: anywhere; }
 .brand .brand-name[data-default] { font-size: 1.3em; font-weight: 950; letter-spacing: -.045em; line-height: 1; }
 .brand-loading { display: flex; align-items: center; gap: .55rem; }
-.notice .notice-brand { width: 72px; height: 72px; margin-inline: auto; }
 .teacher-brand-name { margin: 0; color: var(--brand-strong); font-size: var(--text-sm); font-weight: 850; overflow-wrap: anywhere; }
 .upcoming-game { display: inline-flex; align-items: center; gap: .55rem; max-width: 100%; padding: .4rem .72rem;
   margin-block: .5rem; border-radius: .8rem; background: var(--brand-soft); color: var(--brand-strong); text-align: start; }
@@ -163,8 +162,6 @@ svg { vertical-align: middle; }
 .workspace-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
 .workspace-links { margin-block: 1rem; }
 .workspace-links a { display: flex; align-items: center; gap: .6rem; min-height: 56px; padding: .8rem 1rem; font-weight: 800; }
-.access-code { display: grid; font-weight: 800; gap: 6px; width: min(100%, 290px); }
-.access-code input { width: 100%; }
 .create-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .hero-illustration {
   padding: 8px;
@@ -583,18 +580,18 @@ button.animal-button:not(:disabled) { cursor: pointer; }
 .class-avatar .ready-mark svg { width: 14px; }
 .lobby-avatar { max-width: 180px; margin: 5px auto 20px; border-radius: 42% 50% 44% 50%; }
 .lobby-avatar svg { display: block; width: 100%; }
-.notice { max-width: 570px; }
-.notice h1 { font-size: var(--text-2xl); }
-.room-frame:has(> .room-farewell-main) {
+.room-frame:has(> .room-content > .room-farewell) {
   min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
 }
-.room-content.room-farewell-main {
+.room-content:has(> .room-farewell) {
   flex: 1;
   min-block-size: 0;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: .75rem;
   padding-block: clamp(.7rem, 4dvh, 2rem);
 }
 .room-farewell {
@@ -615,9 +612,14 @@ button.animal-button:not(:disabled) { cursor: pointer; }
 }
 .room-farewell .quest-mascot[data-size="large"] { --mascot-height: clamp(8rem, min(34dvh, 57vw), 19rem); }
 .room-farewell h1 { margin: 0; color: var(--brand-strong); font-size: clamp(1.55rem, 5vw, 2.75rem); line-height: 1.1; }
-.room-farewell[data-variant="teacher"] h1 { font-size: var(--text-2xl); }
+.room-farewell[data-variant="teacher"] h1 { font-size: clamp(1.35rem, 3vw, 1.8rem); line-height: 1.25; }
 .room-farewell p { margin: 0; color: var(--ink-muted); font-size: var(--text-base); }
-.room-farewell .button { margin-block-start: .35rem; }
+.room-farewell > * { min-inline-size: 0; max-inline-size: 100%; }
+.room-farewell :is(h1, p) { text-wrap: balance; overflow-wrap: anywhere; }
+.room-farewell-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-block-start: .5rem; }
+.room-farewell .child-rejoin { margin-block-start: 0; }
+/* A question, what it does, then the choices: h2 and p have no margins of their own. */
+.close-room-dialog > form[method="dialog"] > p { margin-block: .6rem 1.1rem; }
 .room-farewell-icon {
   display: grid; place-items: center; inline-size: 3.7rem; block-size: 3.7rem;
   border-radius: 50%; background: var(--brand-soft); color: var(--brand-strong);
@@ -811,8 +813,7 @@ button.animal-button:not(:disabled) { cursor: pointer; }
 .game-help { color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.4; }
 .game-missing { display: flex; align-items: start; gap: 5px; color: var(--warning); font-size: var(--text-sm); font-weight: 750; }
 .game-missing svg { flex: none; }
-.library-unlock, .lesson-loading { display: grid; justify-items: start; gap: 16px; }
-.library-unlock { padding: 24px; margin-top: 14px; }
+.lesson-loading { display: grid; justify-items: start; gap: 16px; }
 .lesson-list-copy { min-width: 0; overflow-wrap: anywhere; }
 .lesson-list-copy h2 { margin-bottom: 3px; }
 .lesson-list-copy a { text-decoration: none; }

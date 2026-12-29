@@ -18,11 +18,12 @@ import { actionErrorMessage, fetchJson, generationOf, isCancelledRequest, isReco
 import { lessonGames, roomOpeningOptions } from './website.jsx'
 import { RevealOptions } from './reveal-options.jsx'
 import { teachingDefaults } from './website-preferences.js'
+import { TeacherGate } from './teacher-gate.jsx'
 import { WebsiteSettingsPage } from './website-settings.jsx'
 import { ValidationDialog } from './validation-dialog.jsx'
 import { TeacherActionMenu } from './teacher-controls.jsx'
 import { confirmNavigation, go, lessonLibraryPath, restoreScroll, useNavigationGuard, useRouteUrl } from './navigation.js'
-import { queryPath, workspaceRoute } from './navigation-routes.js'
+import { queryPath } from './navigation-routes.js'
 import { WorkspaceCrumbs, useWorkspaceTitle } from './workspace-navigation.jsx'
 import { curriculumApi, gamesPath, studyPath } from './curriculum-data.js'
 import { PupilPicker } from './pupil-picker.jsx'
@@ -122,22 +123,15 @@ export function RoomOptionFields({ options, setOption, disabled, mode, maxLetter
   </>
 }
 
-function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption, mode, cards }) {
+function TeacherNameDialog({ dialogRef, onCreate, options, setOption, mode, cards }) {
   const raceAvailability = useRaceOptions(mode === 'WORD_RACE', { draft: { name: 'Word Race', cards } })
   const needsWords = mode === 'GUESS_PICTURE' && mysteryOptionsInvalid(options.mystery, cards)
     || mode === 'LUCKY_WHEEL' && wheelBlocked(cards, options.wheel)
     || mode === 'WORD_RACE' && !raceCount(options.raceSettings, raceAvailability)
   const [teacherName, setTeacherName] = useState(preferredTeacherName)
-  const [accessCode, setAccessCode] = useState('')
   const pupils = useRoomPupils(mode, options.oneToOne), { seating } = pupils
   const isWheel = mode === 'LUCKY_WHEEL'
-  const teacherFields = <>
-    <TeacherNameField value={teacherName} setValue={setTeacherName} />
-    {needsCode && <label className="teacher-name-field">Mã giáo viên
-      <input type="password" required autoComplete="off" value={accessCode}
-        onChange={event => setAccessCode(event.target.value)} />
-    </label>}
-  </>
+  const teacherFields = <TeacherNameField value={teacherName} setValue={setTeacherName} />
   return <dialog ref={dialogRef} className={'close-room-dialog host-name-dialog' + (isWheel ? ' wheel-preparation' : '')} aria-labelledby="host-name-title">
     <form onSubmit={event => {
       event.preventDefault()
@@ -147,7 +141,6 @@ function TeacherNameDialog({ dialogRef, needsCode, onCreate, options, setOption,
       sessionStorage.setItem(teacherNameKey, name)
       dialogRef.current.close()
       onCreate(name, seating)
-      setAccessCode('')
     }}>
       <h2 id="host-name-title">Đặt tên giáo viên</h2>
       {!isWheel && teacherFields}
@@ -167,11 +160,6 @@ export function TeacherLibrary({ lessonId, websitePage = false }) {
   const url = useRouteUrl()
   const params = new URLSearchParams(url.split('?')[1])
   const view = params.get('view')
-  const [settings, setSettings] = useState(null)
-  const [accessCode, setAccessCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [openingAttempt, setOpeningAttempt] = useState(0)
 
   useEffect(() => {
     if (view !== 'curricula' || (!params.has('start') && !params.has('games'))) return
@@ -183,74 +171,17 @@ export function TeacherLibrary({ lessonId, websitePage = false }) {
       source: params.has('book') ? 'curriculum' : null, q: params.get('q'), level: params.get('level') }), { replace: true })
   }, [url])
 
-  useEffect(() => {
-    if (view === 'games') return
-    const controller = new AbortController()
-    async function openLibrary() {
-      try {
-        let current = await fetchJson(base + '/api/teacher-settings', undefined, controller.signal)
-        if (!current.teacher && !current.child && current.supportsLibrary && !current.requiresAccessCode) {
-          await fetchJson(base + '/api/teacher-session', {}, controller.signal)
-          current = { ...current, teacher: true }
-        }
-        if (!controller.signal.aborted) setSettings(current)
-      } catch (failure) {
-        if (!controller.signal.aborted) setError(failure.message)
-      }
-    }
-    openLibrary()
-    return () => controller.abort()
-  }, [openingAttempt, view === 'games'])
-
-  async function unlock(event) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await fetchJson(base + '/api/teacher-session', { accessCode })
-      setSettings(current => ({ ...current, teacher: true }))
-      setAccessCode('')
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const showUnlock = settings?.supportsLibrary && settings.requiresAccessCode && settings.canUnlock !== false && !settings.child
   return <main className={'shell room-content vocabulary-editor workspace-shell' + (!lessonId && !websitePage ? ' workspace-wide catalog-shell' : '') +
     (websitePage ? ' workspace-wide' : '') +
     (websitePage ? ' settings-workspace' : '')}>
-    {view === 'games' || settings?.teacher ? <>
+    <TeacherGate open={view === 'games'}>
       <Suspense fallback={<CatalogStatus loading>Đang tải nội dung…</CatalogStatus>}>
         {websitePage ? <WebsiteSettingsPage /> : lessonId ? <OpenLesson key={lessonId} id={lessonId} />
           : view === 'curricula' ? <CurriculumLibrary />
             : view === 'study' ? <TeachingWorkflow QuickRoom={QuickRoom} />
               : view === 'games' ? <GameLibrary /> : <LibraryList menuRoute={url} />}
       </Suspense>
-    </>
-      : !settings && !error ? <LoadingState variant="page">{websitePage ? 'Đang mở cài đặt…' : 'Đang mở thư viện…'}</LoadingState> : <>
-      <div className="page-heading"><h1>{workspaceRoute(url)?.label ?? 'Thư viện bài học'}</h1><a className="button secondary" href={base + '/'}><Icon name="home" /> Về trang chủ</a></div>
-      {settings && error && !(websitePage && showUnlock) && <p className="error" role="alert">{error}</p>}
-      {!settings && error && <CatalogStatus page error={error} onRetry={() => {
-        setError('')
-        setOpeningAttempt(attempt => attempt + 1)
-      }} />}
-      {settings && !settings.supportsLibrary && <p className="error" role="alert">{messageFor('VOCABULARY_UNAVAILABLE')}</p>}
-      {settings?.child && <p className="error" role="alert">
-        Trình duyệt này đang dùng phiên học sinh. Cô mở trang chủ bằng cửa sổ ẩn danh hoặc hồ sơ trình duyệt khác để bắt đầu buổi học.
-      </p>}
-      {settings?.canUnlock === false && !settings.child && <p className="error" role="alert">{messageFor('TEACHER_ACCESS_UNCONFIGURED')}</p>}
-      {showUnlock && <form className="panel library-unlock" onSubmit={unlock}>
-        <label className="access-code">Mã giáo viên
-          <input type="password" required autoComplete="off" value={accessCode}
-            aria-describedby={websitePage && error ? 'settings-access-error' : undefined}
-            onChange={event => setAccessCode(event.target.value)} />
-        </label>
-        {websitePage && error && <p id="settings-access-error" className="error" role="alert">{error}</p>}
-        <button className="button primary" disabled={busy}>Xác nhận mã <Icon name="arrow" /></button>
-      </form>}
-    </>}
+    </TeacherGate>
   </main>
 }
 

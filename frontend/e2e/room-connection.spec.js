@@ -1,23 +1,56 @@
 import { expect, test } from '@playwright/test'
-import { nameChild, openTeacherMenu } from './room-entry.js'
+import { endGame, nameChild, openTeacherMenu } from './room-entry.js'
 import { apiHeaders } from './storage-generation.js'
 
 const checking = 'Đang kiểm tra kết nối…'
 const fallback = 'Phòng vẫn hoạt động · Đang cập nhật định kỳ'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 
-test('a missing room lets both roles return home without opening a socket', async ({ page, baseURL }) => {
+test('a missing room offers each role a next step without opening a socket', async ({ page, baseURL }) => {
   const sockets = []
   page.on('websocket', socket => sockets.push(socket.url()))
-  for (const role of ['teacher', 'join']) {
-    await page.goto('/' + role + '/ZZZZ2345')
-    await expect(page.getByRole('heading', { name: role === 'teacher' ? 'Không tìm thấy phòng. Hãy kiểm tra lại link mời.'
-      : 'MeYu không tìm thấy phòng của con. Con nhờ cô kiểm tra lại nhé!' })).toBeVisible()
-    await page.evaluate(() => window.dispatchEvent(new Event('online')))
-    await page.getByRole('link', { name: 'Về trang chủ' }).click()
-    await expect(page).toHaveURL(baseURL + '/')
-  }
+  await page.goto('/teacher/ZZZZ2345')
+  await expect(page.getByRole('heading', { name: 'Phòng không còn hoạt động' })).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.getByRole('link', { name: 'Mở buổi học mới' })).toBeVisible()
+  await page.getByRole('link', { name: 'Về trang chủ' }).click()
+  await expect(page).toHaveURL(baseURL + '/')
+  await page.goto('/join/ZZZZ2345')
+  const missing = page.getByRole('heading', { name: 'Chưa tìm thấy phòng học' })
+  await expect(missing).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Về trang chủ' })).toHaveCount(0)
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Thử lại' }).click()])
+  await expect(missing).toBeVisible()
+  await page.goto('/khong-co')
+  await expect(page.getByRole('heading', { name: 'Không tìm thấy trang' })).toBeVisible()
   expect(sockets.filter(url => url.includes('/ws/rooms/'))).toHaveLength(0)
+})
+
+test('the teacher can go back to the room from its own invite link', async ({ page, baseURL }) => {
+  const created = await page.request.post('/api/rooms', { headers: apiHeaders(baseURL), data: { teacherName: 'Mai' } })
+  const { room } = await created.json()
+  await page.goto('/join/' + room.code)
+  await expect(page.getByRole('heading', { name: 'Cô đang mở link dành cho bé' })).toBeVisible()
+  await page.getByRole('link', { name: 'Quay lại phòng của cô' }).click()
+  await expect(page.locator('.teacher-page')).toBeVisible()
+})
+
+test('a child who arrives after a game gets in when the teacher returns to the lobby', async ({ page: teacher, browser, baseURL }) => {
+  const child = await browser.newPage(), late = await browser.newPage()
+  try {
+    const created = await teacher.request.post('/api/rooms', { headers: apiHeaders(baseURL), data: { teacherName: 'Mai' } })
+    const { room } = await created.json()
+    await child.request.post(baseURL + '/api/rooms/' + room.code + '/join', { headers: apiHeaders(baseURL), data: { avatar: 'rabbit', name: 'An' } })
+    await teacher.goto('/teacher/' + room.code)
+    await button(teacher, 'Bắt đầu').click()
+    await endGame(teacher)
+    await late.goto(baseURL + '/join/' + room.code)
+    await expect(late.getByRole('heading', { name: 'Con chờ cô một chút nhé!' })).toBeVisible()
+    await button(teacher, 'Về phòng chờ').click()
+    await expect(late.getByRole('heading', { name: 'Chào con!' })).toBeVisible()
+  } finally {
+    await Promise.all([child.close(), late.close()])
+  }
 })
 
 async function classroom(browser, baseURL, intercept, play) {
